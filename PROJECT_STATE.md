@@ -1,5 +1,12 @@
 > **กฎเหล็กการใช้สกิล**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills`) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพสูงสุด และต้องบันทึกการเปลี่ยนแปลงลง skill ทุกครั้ง
 
+## สรุปสถานะระบบล่าสุด (2026-11-30)
+
+- **เชื่อมต่อ iApp OpenThai 2.2 Cloud API (`https://api.iapp.co.th/v3/store/ocr/document/markdown`) เข้ากับ `/api/ocr` และหน้าเว็บ `/library` เพื่อรองรับการอัปโหลดไฟล์ใหม่บน Vercel Cloud (2026-11-30)**:
+  - สร้างโมดูล `src/lib/ocr/iappOpenThaiClient.ts` (Pure Node/Fetch, SSRF-safe allowlisted host `api.iapp.co.th`, รองรับสูงสุด 50 MB, normalize สระอำ `U+0E33`, แยกหน้าจาก `pages[]`, แปลง plain text/markdown และ fail-closed ไม่รั่ว API key)
+  - อัปเกรด `src/app/api/ocr/route.ts` เพิ่ม `GET /api/ocr` รายงานสถานะ runtime (`localPythonAvailable`, `iappApiConfigured`, `remoteVllmConfigured`), รองรับ `IAPP_API_KEY` (จาก Vercel Env หรือกรอกชั่วคราวหน้าเว็บ) สำหรับอัปโหลดไฟล์ใหม่บน Vercel และแก้ไขไม่ให้ไฟล์อัปโหลดใหม่ตกไปคืน preset ตัวอย่างผิดไฟล์
+  - อัปเกรด `src/components/library/DocumentOcrWorkbench.tsx` แสดงสถานะการเชื่อมต่อ iApp OpenThai 2.2 Cloud API แบบเรียลไทม์ + ตัวเลือกใช้ Cloud API บน Local + ช่องใส่ `iApp API Key` เมื่อยังไม่ได้ตั้ง `IAPP_API_KEY` บนเซิร์ฟเวอร์ และเพิ่ม unit tests ใน `src/lib/thai-law/iappOpenThaiClient.test.ts` (`npm test` **116/116**, `typecheck` 0 errors, `eslint` 0 errors/0 warnings, `build` 38/38 routes)
+
 ## สรุปสถานะระบบล่าสุด (2026-11-27)
 
 - **อัปเกรดระบบ OCR เป็น OpenThai 2.2 (`iapp/OpenThai2.2-OCR-Text-20261127` v2.2.1 + `iapp/OpenThai2.2-OCR-Markdown-20261127` v2.2.0) ทั้งบนเว็บและสกิลกลาง (2026-11-27)**:

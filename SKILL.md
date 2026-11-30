@@ -13,6 +13,11 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
+### สรุปสถานะระบบล่าสุด (2026-11-30)
+
+- **เชื่อมต่อ iApp OpenThai 2.2 Cloud API (`api.iapp.co.th/v3/store/ocr/document/markdown`) เข้ากับ `/api/ocr` และหน้า `/library` สำหรับอัปโหลดไฟล์ใหม่บน Vercel (2026-11-30)**:
+  - เพิ่ม `src/lib/ocr/iappOpenThaiClient.ts`, `GET/POST /api/ocr` (`src/app/api/ocr/route.ts`) และ UI ใน `DocumentOcrWorkbench.tsx` รองรับทั้ง `IAPP_API_KEY` (Vercel Env) และคีย์ชั่วคราวหน้าเว็บ โดยคงโหมด Local CPU ONNX ฟรี 0 บาทบนเครื่องนี้ และแก้ไม่ให้ไฟล์อัปโหลดใหม่บน Vercel ตกไปคืน preset ผิดไฟล์ (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors/0 warnings, `build` 38/38 routes)
+
 ### สรุปสถานะระบบล่าสุด (2026-11-27)
 
 - **อัปเกรดระบบ OCR เป็น OpenThai 2.2 (`iapp/OpenThai2.2-OCR-Text-20261127` v2.2.1 + `iapp/OpenThai2.2-OCR-Markdown-20261127` v2.2.0) ทั้งบนเว็บและสกิลกลาง (2026-11-27)**:

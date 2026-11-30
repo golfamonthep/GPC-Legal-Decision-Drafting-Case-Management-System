@@ -4,6 +4,11 @@ import path from "path";
 import fs from "fs/promises";
 import os from "os";
 import presetOcrData from "@/data/thai-law/openthai-ocr-presets.json";
+import {
+  callIappOpenThaiOcr,
+  getOcrRuntimeCapabilities,
+  IappOcrError,
+} from "@/lib/ocr/iappOpenThaiClient";
 
 export const dynamic = "force-dynamic";
 
@@ -26,19 +31,34 @@ interface PresetPageEntry {
   line_count?: number;
 }
 
-function getPresetFallback(filePath: string, page: number, engine: string) {
+async function isLocalPythonAvailable(): Promise<boolean> {
+  try {
+    await fs.access(PYTHON_EXECUTABLE);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getPresetFallback(
+  filePath: string,
+  page: number,
+  engine: string,
+  exactOnly = false
+) {
   const presets = presetOcrData as Record<string, Record<string, PresetPageEntry>>;
   const normalizedKey = filePath.replace(/\\/g, "/");
   const docPages =
-    presets[normalizedKey] || presets["scratch/policeworker/circular_2456_2569.pdf"];
+    presets[normalizedKey] ||
+    (exactOnly ? undefined : presets["scratch/policeworker/circular_2456_2569.pdf"]);
   if (!docPages) return null;
-  const pageData = docPages[String(page)] || docPages["1"];
+  const pageData = docPages[String(page)] || (exactOnly ? undefined : docPages["1"]);
   if (!pageData) return null;
 
   const isMarkdown = engine === "openthai-markdown";
   return {
     engine: isMarkdown
-      ? "OpenThai2.2-OCR-Markdown (iapp/OpenThai2.2-OCR-Markdown-20261127 · v2.2.0)"
+      ? "OpenThai2.2-OCR-Markdown (iapp/OpenThai2.2-OCR-Markdown-20261127 · v2.2.2)"
       : engine === "paddle"
         ? "PaddleOCR (via OpenThai2.2 Snapshot)"
         : engine === "typhoon"
@@ -47,7 +67,8 @@ function getPresetFallback(filePath: string, page: number, engine: string) {
     model_id: isMarkdown
       ? "iapp/OpenThai2.2-OCR-Markdown-20261127"
       : "iapp/OpenThai2.2-OCR-Text-20261127",
-    model_version: isMarkdown ? "v2.2.0" : "v2.2.1",
+    model_version: isMarkdown ? "v2.2.2" : "v2.2.1",
+    provider: "preset_snapshot",
     rec2_enabled: true,
     judge9_enabled: true,
     page,
@@ -67,16 +88,56 @@ function getPresetFallback(filePath: string, page: number, engine: string) {
   };
 }
 
+/**
+ * Resolve a preset path safely under public/documents/ so Vercel Serverless
+ * can send non-cached pages of official public PDFs to iApp Cloud API when configured.
+ */
+async function readAllowedPublicPresetFile(
+  rawFilePath: string
+): Promise<{ bytes: Buffer; fileName: string } | null> {
+  const normalized = rawFilePath.replace(/\\/g, "/").replace(/^\/+/, "");
+  const publicDocsRoot = path.resolve(process.cwd(), "public", "documents");
+  const candidateRel = normalized.startsWith("public/documents/")
+    ? normalized.slice("public/documents/".length)
+    : normalized === "scratch/policeworker/circular_2456_2569.pdf"
+      ? "circular_2456_2569.pdf"
+      : null;
+
+  if (!candidateRel) return null;
+  const resolved = path.resolve(publicDocsRoot, candidateRel);
+  if (!resolved.startsWith(publicDocsRoot + path.sep)) return null;
+
+  try {
+    const bytes = await fs.readFile(resolved);
+    return { bytes, fileName: path.basename(resolved) };
+  } catch {
+    return null;
+  }
+}
+
+export async function GET() {
+  const pythonAvailable = await isLocalPythonAvailable();
+  return NextResponse.json({
+    success: true,
+    capabilities: getOcrRuntimeCapabilities(pythonAvailable),
+  });
+}
+
 export async function POST(req: NextRequest) {
+  let targetFilePath = "";
+  let isTempFile = false;
+
   try {
     const contentType = req.headers.get("content-type") || "";
-    let targetFilePath = "";
-    let isTempFile = false;
+    let uploadedBytes: Buffer | null = null;
+    let uploadedFileName = "";
+    let uploadedMimeType = "";
     let engine = "openthai-text";
     let page = 1;
     let lang = "en";
     let apiKey = "";
     let dewarp = false;
+    let useCloudApi = false;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
@@ -86,23 +147,19 @@ export async function POST(req: NextRequest) {
       }
 
       engine = (formData.get("engine") as string) || "openthai-text";
-      page = parseInt((formData.get("page") as string) || "1", 10);
+      page = Math.max(1, parseInt((formData.get("page") as string) || "1", 10) || 1);
       lang = (formData.get("lang") as string) || "en";
-      apiKey = (formData.get("apiKey") as string) || "";
+      apiKey = ((formData.get("apiKey") as string) || "").trim();
       dewarp = (formData.get("dewarp") as string) === "true";
+      useCloudApi = (formData.get("useCloudApi") as string) === "true";
 
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const tempDir = os.tmpdir();
-      const ext = path.extname(file.name) || ".pdf";
-      targetFilePath = path.join(
-        tempDir,
-        `gpc_ocr_${Date.now()}_${Math.random().toString(36).substring(7)}${ext}`
-      );
-      await fs.writeFile(targetFilePath, buffer);
+      uploadedBytes = Buffer.from(await file.arrayBuffer());
+      uploadedFileName = file.name || "uploaded.pdf";
+      uploadedMimeType = file.type || "";
       isTempFile = true;
     } else {
       const body = await req.json();
-      targetFilePath = body.filePath;
+      targetFilePath = String(body.filePath || "");
       if (!targetFilePath) {
         return NextResponse.json(
           { error: "กรุณาระบุ filePath หรืออัปโหลดไฟล์" },
@@ -110,26 +167,77 @@ export async function POST(req: NextRequest) {
         );
       }
       engine = body.engine || "openthai-text";
-      page = body.page || 1;
+      page = Math.max(1, parseInt(String(body.page || "1"), 10) || 1);
       lang = body.lang || "en";
-      apiKey = body.apiKey || "";
+      apiKey = String(body.apiKey || "").trim();
       dewarp = Boolean(body.dewarp);
+      useCloudApi = Boolean(body.useCloudApi);
     }
 
-    let pythonAvailable = false;
-    try {
-      await fs.access(PYTHON_EXECUTABLE);
-      pythonAvailable = true;
-    } catch {
-      pythonAvailable = false;
-    }
+    const pythonAvailable = await isLocalPythonAvailable();
+    const isOpenThaiEngine =
+      engine === "openthai-text" || engine === "openthai-markdown";
+    const resolvedIappKey = isOpenThaiEngine
+      ? apiKey || process.env.IAPP_API_KEY?.trim() || ""
+      : "";
 
-    if (!pythonAvailable) {
-      if (isTempFile && targetFilePath) {
-        try {
-          await fs.unlink(targetFilePath);
-        } catch {}
+    // 1. Direct iApp OpenThai 2.2 Cloud API path (works natively on Vercel Serverless AND Local when requested)
+    const shouldUseIappCloud =
+      isOpenThaiEngine &&
+      Boolean(resolvedIappKey) &&
+      (useCloudApi ||
+        Boolean(apiKey) ||
+        !pythonAvailable);
+
+    if (shouldUseIappCloud) {
+      // For preset files on Cloud: return instant 0-cost pre-extracted OpenThai 2.2.1 page first unless user forced cloud
+      if (!isTempFile && !useCloudApi) {
+        const exactPreset = getPresetFallback(targetFilePath, page, engine, true);
+        if (exactPreset) {
+          return NextResponse.json({ success: true, data: exactPreset });
+        }
       }
+
+      if (isTempFile && uploadedBytes) {
+        const cloudResult = await callIappOpenThaiOcr({
+          bytes: uploadedBytes,
+          fileName: uploadedFileName,
+          mimeType: uploadedMimeType,
+          apiKey: resolvedIappKey,
+          engine: engine as "openthai-text" | "openthai-markdown",
+          page,
+        });
+        return NextResponse.json({ success: true, data: cloudResult });
+      }
+
+      if (!isTempFile) {
+        const publicDoc = await readAllowedPublicPresetFile(targetFilePath);
+        if (publicDoc) {
+          const cloudResult = await callIappOpenThaiOcr({
+            bytes: publicDoc.bytes,
+            fileName: publicDoc.fileName,
+            mimeType: "application/pdf",
+            apiKey: resolvedIappKey,
+            engine: engine as "openthai-text" | "openthai-markdown",
+            page,
+          });
+          return NextResponse.json({ success: true, data: cloudResult });
+        }
+      }
+    }
+
+    // 2. Cloud Serverless without local Python (Vercel)
+    if (!pythonAvailable) {
+      if (isTempFile) {
+        return NextResponse.json(
+          {
+            error:
+              "เว็บออนไลน์ (Vercel) ต้องใช้ iApp OpenThai 2.2 Cloud API สำหรับไฟล์อัปโหลดใหม่ — กรุณาตั้งค่า IAPP_API_KEY ใน Vercel Environment Variables หรือใส่ iApp API Key ในช่องด้านซ้ายเพื่อถอดข้อความทันที",
+          },
+          { status: 400 }
+        );
+      }
+
       const presetRes = getPresetFallback(targetFilePath, page, engine);
       if (presetRes) {
         return NextResponse.json({
@@ -137,19 +245,25 @@ export async function POST(req: NextRequest) {
           data: presetRes,
         });
       }
-      return NextResponse.json({
-        success: true,
-        data: {
-          engine:
-            engine === "openthai-markdown"
-              ? "OpenThai2.2-OCR-Markdown (v2.2.0)"
-              : "OpenThai2.2-OCR-Text (v2.2.1)",
-          page,
-          text: "ระบบ Cloud Serverless รองรับการอ่านเอกสารตัวอย่างที่ถอดข้อความด้วย OpenThai 2.2.1 ไว้ล่วงหน้า สำหรับไฟล์อัปโหลดใหม่ขนาดใหญ่ กรุณารันผ่านเครื่อง Local Engine (OpenThai2.2-OCR-Text ONNX Runtime + rec2.onnx + judge9.onnx)",
-          lines: [],
-          line_count: 0,
+
+      return NextResponse.json(
+        {
+          error:
+            "ไม่พบข้อมูลหน้าที่เลือกในแคชตัวอย่าง และยังไม่ได้ตั้งค่า IAPP_API_KEY สำหรับเรียก OpenThai 2.2 Cloud API",
         },
-      });
+        { status: 400 }
+      );
+    }
+
+    // 3. Local Engine (Offline CPU ONNX OpenThai 2.2.1 with rec2.onnx + judge9.onnx)
+    if (isTempFile && uploadedBytes) {
+      const tempDir = os.tmpdir();
+      const ext = path.extname(uploadedFileName) || ".pdf";
+      targetFilePath = path.join(
+        tempDir,
+        `gpc_ocr_${Date.now()}_${Math.random().toString(36).substring(7)}${ext}`
+      );
+      await fs.writeFile(targetFilePath, uploadedBytes);
     }
 
     const scriptPath = path.resolve(process.cwd(), "scripts/ocr_processor.py");
@@ -229,7 +343,17 @@ export async function POST(req: NextRequest) {
       data: ocrResult,
     });
   } catch (error: unknown) {
+    if (isTempFile && targetFilePath) {
+      try {
+        await fs.unlink(targetFilePath);
+      } catch {
+        // ignore cleanup error
+      }
+    }
     console.error("OCR API error:", error);
+    if (error instanceof IappOcrError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     return NextResponse.json(
       {
         error:

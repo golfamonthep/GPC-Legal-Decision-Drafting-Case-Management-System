@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   FileText, 
   Upload, 
@@ -11,7 +11,9 @@ import {
   AlertCircle, 
   ShieldCheck, 
   Layers,
-  ExternalLink
+  ExternalLink,
+  Cloud,
+  KeyRound
 } from "lucide-react";
 
 interface OcrLineItem {
@@ -22,14 +24,23 @@ interface OcrLineItem {
 
 interface OcrResultPayload {
   engine: string;
+  provider?: string;
   text: string;
+  markdown?: string;
   lines?: OcrLineItem[];
   line_count?: number;
+  total_pages?: number;
   avg_confidence?: number;
   rec2_enabled?: boolean;
   judge9_enabled?: boolean;
   dpi?: number;
   low_confidence_lines?: OcrLineItem[];
+}
+
+interface OcrCapabilities {
+  localPythonAvailable: boolean;
+  iappApiConfigured: boolean;
+  remoteVllmConfigured: boolean;
 }
 
 const PRESET_FILES = [
@@ -66,11 +77,30 @@ export default function DocumentOcrWorkbench() {
   const [engine, setEngine] = useState<"openthai-text" | "openthai-markdown" | "paddle" | "typhoon">("openthai-text");
   const [page, setPage] = useState(1);
   const [dewarp, setDewarp] = useState(false);
+  const [useCloudApi, setUseCloudApi] = useState(false);
   const [apiKey, setApiKey] = useState("");
+  const [capabilities, setCapabilities] = useState<OcrCapabilities | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ocrResult, setOcrResult] = useState<OcrResultPayload | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/ocr")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.capabilities) {
+          setCapabilities(json.capabilities);
+        }
+      })
+      .catch(() => {
+        // Ignore capability probe error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRunOcr = async () => {
     setIsLoading(true);
@@ -87,7 +117,8 @@ export default function DocumentOcrWorkbench() {
         formData.append("engine", engine);
         formData.append("page", page.toString());
         if (dewarp) formData.append("dewarp", "true");
-        if (apiKey) formData.append("apiKey", apiKey);
+        if (useCloudApi) formData.append("useCloudApi", "true");
+        if (apiKey.trim()) formData.append("apiKey", apiKey.trim());
 
         const res = await fetch("/api/ocr", {
           method: "POST",
@@ -108,7 +139,8 @@ export default function DocumentOcrWorkbench() {
             engine,
             page,
             dewarp,
-            apiKey
+            useCloudApi,
+            apiKey: apiKey.trim() || undefined
           })
         });
         const json = await res.json();
@@ -365,6 +397,61 @@ export default function DocumentOcrWorkbench() {
                 </label>
               )}
 
+              {(engine === "openthai-text" || engine === "openthai-markdown") && (
+                <div className="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                      <Cloud className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                      iApp OpenThai 2.2 Cloud API (DFlash2)
+                    </span>
+                    {capabilities?.iappApiConfigured ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 font-semibold">
+                        เชื่อมคีย์เซิร์ฟเวอร์แล้ว
+                      </span>
+                    ) : capabilities?.localPythonAvailable ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300 font-semibold">
+                        ใช้ Local CPU ฟรี (0 บาท)
+                      </span>
+                    ) : (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-semibold">
+                        ต้องใส่คีย์เมื่ออัปโหลดไฟล์ใหม่
+                      </span>
+                    )}
+                  </div>
+
+                  {capabilities?.localPythonAvailable && (
+                    <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={useCloudApi}
+                        onChange={(e) => setUseCloudApi(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>ใช้ iApp Cloud API (OpenThai 2.2 Markdown VLM 0.6B · ตาราง HTML 95.0%) แทน Local CPU</span>
+                    </label>
+                  )}
+
+                  {(!capabilities?.iappApiConfigured && (!capabilities?.localPythonAvailable || useCloudApi)) && (
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                        <KeyRound className="h-3 w-3 text-indigo-500" />
+                        iApp API Key (หรือตั้งค่า <code className="font-mono">IAPP_API_KEY</code> ใน Vercel)
+                      </label>
+                      <input
+                        type="password"
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder="วาง iApp API Key จาก iapp.co.th (ไม่บันทึกคีย์ลงฐานข้อมูล)"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      />
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        เรียกตรงไปยัง <code className="font-mono">api.iapp.co.th/v3/store/ocr/document/markdown</code> (0.15 IC/หน้า · รองรับ PDF/รูปภาพสูงสุด 50 MB)
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {engine === "typhoon" && (
                 <div>
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
@@ -478,6 +565,8 @@ export default function DocumentOcrWorkbench() {
                       <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 px-1">
                         <span>
                           ตรวจพบข้อความทั้งหมด {ocrResult.line_count || ocrResult.lines.length} บรรทัด
+                          {ocrResult.provider === "iapp_cloud_api" ? " · iApp OpenThai 2.2 Cloud API" : ""}
+                          {ocrResult.total_pages && ocrResult.total_pages > 1 ? ` · เอกสาร ${ocrResult.total_pages} หน้า` : ""}
                           {ocrResult.rec2_enabled ? " · Dual-Recognizer (rec2)" : ""}
                           {ocrResult.judge9_enabled ? " · judge9 (๙/๕)" : ""}
                           {ocrResult.dpi ? ` · ${ocrResult.dpi} DPI` : ""}
