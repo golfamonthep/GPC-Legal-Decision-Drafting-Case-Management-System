@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-30T08:17:37.701Z",
+  "updatedAt": "2026-11-30T09:54:34.551Z",
   "summary": {
     "total": 220,
     "complaint": 107,
@@ -2992,7 +2992,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "พ.ต.ต.วัฒนา สุระพัฒน์",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ทท.1\n6ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์ภายใน10วัน \n24 พ.ย.69 ขอสำเนารายงานการประชุม",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ทท.1\n6ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์ภายใน10วัน \n24 พ.ย.69 ขอสำเนารายงานการประชุม\n30พ.ย.69 แจ้งข้อกฎหมายและข้อเท็จจริงให้ผู้ร้องทุกข์",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3008,7 +3008,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-25T06:44:58.120Z"
+      "updatedAt": "2026-11-30T09:54:34.551Z"
     },
     {
       "id": "case-complaint-58-69",
@@ -6613,6 +6613,14 @@
   ],
   "recentChanges": [
     {
+      "type": "ร้องทุกข์",
+      "blackNumber": "53/69",
+      "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "30พ.ย.69 แจ้งข้อกฎหมายและข้อเท็จจริงให้ผู้ร้องทุกข์",
+      "updatedAt": "2026-11-30T09:54:34.551Z"
+    },
+    {
       "type": "อุทธรณ์",
       "blackNumber": "13/2569",
       "petitionerName": "ส.ต.อ.จกฤช เรืองศรี",
@@ -6691,14 +6699,6 @@
       "changeLabel": "นิติกร: ร.ต.ท.ณัฐ ธีระวัฒน์",
       "proceedingSnippet": null,
       "updatedAt": "2026-11-26T08:14:51.990Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "53/69",
-      "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "24 พ.ย.69 ขอสำเนารายงานการประชุม",
-      "updatedAt": "2026-11-25T06:44:58.120Z"
     },
     {
       "type": "ร้องทุกข์",
