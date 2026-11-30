@@ -44,6 +44,12 @@ test('PoliceWorker regulations dataset loads and contains priority 2569-2570 reg
   assert.equal(order515.year, 2569);
   assert.equal(order515.isNew, true);
   assert.equal(order515.sourceUrl, '/library?act=tr-order-515-2569');
+
+  const circularV7 = items.find((i: Record<string, unknown>) => i.id === 'police-circular-v7-2562');
+  assert.ok(circularV7, 'Must contain หนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒');
+  assert.equal(circularV7.year, 2562);
+  assert.equal(circularV7.isNew, true);
+  assert.equal(circularV7.sourceUrl, '/library?act=tr-circular-v7-2562');
 });
 
 test('OCR python processor script and OpenThai 2.2 OCR models (Text v2.2.1 & Markdown v2.2.2) are installed', async () => {

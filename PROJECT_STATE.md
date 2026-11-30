@@ -2,6 +2,10 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-11-30)
 
+- **นำเข้าหนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลงวันที่ ๓๑ มกราคม ๒๕๖๒ เรื่อง แนวทางปฏิบัติในการตรวจสอบคนต่างด้าว (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓) เข้าสู่หน้าคลังความรู้กฎหมาย `/library` (2026-11-30)**:
+  - คัดแยกเฉพาะเนื้อหาบันทึกข้อความหน้า ๒–๑๓ (๑๒ หน้า, ยกเลิก ว ๘๕/๒๕๕๘, ลงนาม พล.ต.อ.จักรทิพย์ ชัยจินดา ผบ.ตร.) เป็น `public/documents/laws/tr_circular_v7_2562.pdf` และนำเข้าตัวบทครบทั้ง บทนำ + ข้อ ๑–๖ (`tr-circular-v7-2562`, ๑๒ รายการ, 0 broken sara-am) ใน `src/data/thai-law/police-laws.json` (รวม ๔๒ ฉบับ · ๒,๖๓๗ มาตรา/ข้อ) และ `src/data/thai-law/policeworker-regulations.json` (รวม ๔๖๗ ฉบับ)
+  - ผูก `SHORT_TITLES`, `NEW_ACT_IDS`, `OFFICIAL_PDF_BY_ACT` ใน `src/lib/thai-law/search.ts`, ปักหมุดใน `src/components/library/PoliceLawCatalog.tsx` ให้กดอ่านและเปิด PDF ต้นฉบับได้ใน ๑ คลิก และเพิ่มการตรวจสอบใน `thai-law.test.ts` + `policeworker.test.ts` (`npm test` **116/116**, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+
 - **เชื่อมต่อ iApp OpenThai 2.2 Cloud API (`https://api.iapp.co.th/v3/store/ocr/document/markdown`) เข้ากับ `/api/ocr` และหน้าเว็บ `/library` เพื่อรองรับการอัปโหลดไฟล์ใหม่บน Vercel Cloud (2026-11-30)**:
   - สร้างโมดูล `src/lib/ocr/iappOpenThaiClient.ts` (Pure Node/Fetch, SSRF-safe allowlisted host `api.iapp.co.th`, รองรับสูงสุด 50 MB, normalize สระอำ `U+0E33`, แยกหน้าจาก `pages[]`, แปลง plain text/markdown และ fail-closed ไม่รั่ว API key)
   - อัปเกรด `src/app/api/ocr/route.ts` เพิ่ม `GET /api/ocr` รายงานสถานะ runtime (`localPythonAvailable`, `iappApiConfigured`, `remoteVllmConfigured`), รองรับ `IAPP_API_KEY` (จาก Vercel Env หรือกรอกชั่วคราวหน้าเว็บ) สำหรับอัปโหลดไฟล์ใหม่บน Vercel และแก้ไขไม่ให้ไฟล์อัปโหลดใหม่ตกไปคืน preset ตัวอย่างผิดไฟล์

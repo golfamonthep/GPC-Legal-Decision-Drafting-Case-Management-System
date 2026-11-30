@@ -241,7 +241,7 @@ test('Legal Data Integrity Guard: 0 duplicate IDs, clean Police Act 2565 (181 se
   const qualAct = acts.find(a => a.id === 'ktr-qualifications-2547');
   assert.notEqual(qualAct?.gpcScope, 'grievance_appointment');
 
-  // 7. All 7 core laws have verified local Royal Gazette / official PDFs staged under public/
+  // 7. All 8 core/pinned laws have verified local Royal Gazette / official PDFs staged under public/
   const corePdfActs = [
     'police-act-2565',
     'ktr-discipline-2569',
@@ -250,6 +250,7 @@ test('Legal Data Integrity Guard: 0 duplicate IDs, clean Police Act 2565 (181 se
     'kpkt-grievance-2567',
     'ktr-appointment-2567',
     'tr-circular-2456-2569',
+    'tr-circular-v7-2562',
   ];
   for (const id of corePdfActs) {
     const act = acts.find(a => a.id === id);
@@ -257,4 +258,15 @@ test('Legal Data Integrity Guard: 0 duplicate IDs, clean Police Act 2565 (181 se
     const diskPath = path.join(process.cwd(), 'public', act.officialPdfUrl.replace(/^\//, ''));
     assert.ok(fs.existsSync(diskPath), `Official PDF missing on disk for ${id}: ${diskPath}`);
   }
+
+  // 8. Circular ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒ (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓)
+  const v7Act = acts.find(a => a.id === 'tr-circular-v7-2562');
+  assert.ok(v7Act, 'Circular ว 7/2562 must exist in catalog');
+  assert.equal(v7Act?.gpcScope, 'security');
+  assert.equal(v7Act?.sectionCount, 12);
+  const v7Search = searchPoliceLaws({ q: 'ตรวจสอบคนต่างด้าว', actId: 'tr-circular-v7-2562', pageSize: 20 });
+  assert.ok(v7Search.total > 0, 'Must search Circular ว 7/2562');
+  assert.ok(getSectionById('tr-circular-v7-2562-intro').section?.content.includes('๐๐๒๙.๑๓๒/ว ๗'));
+  assert.ok(getSectionById('tr-circular-v7-2562-4').section?.content.includes('๔.๒๑'));
+  assert.ok(getSectionById('tr-circular-v7-2562-6').section?.content.includes('๐๐๒๙.๑๓๒/ว ๘๕'));
 });

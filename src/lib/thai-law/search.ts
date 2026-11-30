@@ -25,6 +25,7 @@ const SHORT_TITLES: Record<string, string> = {
   'tr-order-515-2569': 'คำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ (มอบอำนาจวินัย)',
   'ktr-discipline-2569': 'กฎ ก.ตร. การดำเนินการทางวินัย พ.ศ. ๒๕๖๙',
   'tr-circular-2456-2569': 'ว ๒๔๕๖ (แต่งตั้ง รอง ผบก.–สว. ๒๕๖๙)',
+  'tr-circular-v7-2562': 'หนังสือ ตร. ว ๗/๒๕๖๒ (ตรวจสอบคนต่างด้าว)',
   'police-act-2565': 'พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕',
   'ktr-appointment-2567': 'กฎ ก.ตร. แต่งตั้ง พ.ศ. ๒๕๖๗',
   'kpkt-appeal-2567': 'กฎ ก.พ.ค.ตร. อุทธรณ์ พ.ศ. ๒๕๖๗',
@@ -62,6 +63,7 @@ const NEW_ACT_IDS = new Set([
   'tr-order-515-2569',
   'ktr-discipline-2569',
   'tr-circular-2456-2569',
+  'tr-circular-v7-2562',
 ]);
 
 const OFFICIAL_PDF_BY_ACT: Record<string, { url: string; label: string }> = {
@@ -92,6 +94,10 @@ const OFFICIAL_PDF_BY_ACT: Record<string, { url: string; label: string }> = {
   'tr-circular-2456-2569': {
     url: '/documents/circular_2456_2569.pdf',
     label: 'PDF หนังสือ ตร. ต้นฉบับ (ว ๒๔๕๖ · ๑๑ หน้า)',
+  },
+  'tr-circular-v7-2562': {
+    url: '/documents/laws/tr_circular_v7_2562.pdf',
+    label: 'PDF หนังสือ ตร. ต้นฉบับ (ว ๗/๒๕๖๒ · หน้า ๒–๑๓ · ๑๒ หน้า)',
   },
 };
 

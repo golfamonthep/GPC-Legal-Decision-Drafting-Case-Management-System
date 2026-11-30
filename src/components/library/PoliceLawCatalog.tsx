@@ -37,6 +37,7 @@ const PINNED_ACT_IDS = [
   "kpkt-grievance-2567",
   "ktr-appointment-2567",
   "tr-circular-2456-2569",
+  "tr-circular-v7-2562",
 ];
 
 const SCOPE_LABELS: Record<LawGpcScope, string> = {

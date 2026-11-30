@@ -15,6 +15,9 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-11-30)
 
+- **นำเข้าหนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒ เรื่อง แนวทางปฏิบัติในการตรวจสอบคนต่างด้าว (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓) เข้าคลังกฎหมาย `/library` พร้อมไฟล์ PDF ต้นฉบับ (2026-11-30)**:
+  - ตัดคัดเฉพาะเนื้อหาหนังสือหน้า ๒–๑๓ เป็น PDF ๑๒ หน้า (`public/documents/laws/tr_circular_v7_2562.pdf`) และถอดตัวบทครบทั้งบทนำและข้อ ๑–๖ (`tr-circular-v7-2562`, ๑๒ รายการ, 0 broken sara-am) ลง `police-laws.json` (๔๒ ฉบับ · ๒,๖๓๗ มาตรา/ข้อ), `policeworker-regulations.json` (๔๖๗ ฉบับ), `search.ts` (`SHORT_TITLES`, `NEW_ACT_IDS`, `OFFICIAL_PDF_BY_ACT`) และปักหมุดคลิกเดียวบน `PoliceLawCatalog.tsx` (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+
 - **เชื่อมต่อ iApp OpenThai 2.2 Cloud API (`api.iapp.co.th/v3/store/ocr/document/markdown`) เข้ากับ `/api/ocr` และหน้า `/library` สำหรับอัปโหลดไฟล์ใหม่บน Vercel (2026-11-30)**:
   - เพิ่ม `src/lib/ocr/iappOpenThaiClient.ts`, `GET/POST /api/ocr` (`src/app/api/ocr/route.ts`) และ UI ใน `DocumentOcrWorkbench.tsx` รองรับทั้ง `IAPP_API_KEY` (Vercel Env) และคีย์ชั่วคราวหน้าเว็บ โดยคงโหมด Local CPU ONNX ฟรี 0 บาทบนเครื่องนี้ และแก้ไม่ให้ไฟล์อัปโหลดใหม่บน Vercel ตกไปคืน preset ผิดไฟล์ (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors/0 warnings, `build` 38/38 routes)
 

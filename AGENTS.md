@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **นำเข้าหนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒ เรื่อง แนวทางปฏิบัติในการตรวจสอบคนต่างด้าว (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓) เข้าสู่ `/library` (2026-11-30)**:
+  - คัดแยก PDF เฉพาะหน้า ๒–๑๓ (`public/documents/laws/tr_circular_v7_2562.pdf`, ๑๒ หน้า) และเพิ่มตัวบทครบ บทนำ + ข้อ ๑–๖ (`tr-circular-v7-2562`, ๑๒ รายการ) ใน `police-laws.json` (๔๒ ฉบับ · ๒,๖๓๗ มาตรา/ข้อ), `policeworker-regulations.json` (๔๖๗ ฉบับ), `search.ts`, `PoliceLawCatalog.tsx`, `thai-law.test.ts` และ `policeworker.test.ts` (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+
 - **เชื่อมต่อ iApp OpenThai 2.2 Cloud API (`api.iapp.co.th/v3/store/ocr/document/markdown`) เข้ากับ `/api/ocr` และ `/library` (2026-11-30)**:
   - เพิ่ม `src/lib/ocr/iappOpenThaiClient.ts` (Pure Node/Fetch, SSRF-safe, U+0E33 normalization, 50 MB guard), `GET /api/ocr` runtime capabilities, และรองรับ `IAPP_API_KEY` บน Vercel/UI ใน `route.ts` + `DocumentOcrWorkbench.tsx` พร้อม `iappOpenThaiClient.test.ts` (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors/0 warnings, `build` 38/38 routes)
 
