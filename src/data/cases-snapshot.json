@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-30T09:54:34.551Z",
+  "updatedAt": "2026-12-01T04:01:22.923Z",
   "summary": {
     "total": 220,
     "complaint": 107,
@@ -3052,7 +3052,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.หญิง พิชญา ราญสระน้อย",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ข่าวกรองยาเสพติด บช.ปส.\n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ข่าวกรองยาเสพติด บช.ปส.\n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n1ธ.ค.69 ส่งสำเนาคำแก้",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3068,7 +3068,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-16T03:28:05.449Z"
+      "updatedAt": "2026-12-01T04:01:22.923Z"
     },
     {
       "id": "case-complaint-61-69",
@@ -6614,6 +6614,14 @@
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
+      "blackNumber": "60/69",
+      "petitionerName": "พ.ต.อ.ชิตภพ โตเหมือน",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "1ธ.ค.69 ส่งสำเนาคำแก้",
+      "updatedAt": "2026-12-01T04:01:22.923Z"
+    },
+    {
+      "type": "ร้องทุกข์",
       "blackNumber": "53/69",
       "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
       "changeLabel": "อัปเดตการดำเนินการ",
@@ -6762,14 +6770,6 @@
       "petitionerName": "ร.ต.อ.ทองสุข ต้นพุฒ",
       "changeLabel": "นิติกร: พ.ต.ต.สุรพัตร์ วัลลา",
       "proceedingSnippet": "ผู้ร้องยื่นถอนคำร้องทุกข์เมื่อ ๑๙ ก.พ.๖๗",
-      "updatedAt": "2026-11-16T03:28:05.449Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "97/66",
-      "petitionerName": "ร.ต.อ.ทูลใจ มะโนขันธ์",
-      "changeLabel": "นิติกร: พ.ต.ต.สุรพัตร์ วัลลา",
-      "proceedingSnippet": "ประชุมครั้งที่ ๓๗/๖๗ เมื่อวันที่ ๒๕ ก.ค.๖๗",
       "updatedAt": "2026-11-16T03:28:05.449Z"
     }
   ]
