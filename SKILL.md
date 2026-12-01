@@ -13,6 +13,12 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
+### สรุปสถานะระบบล่าสุด (2026-12-01)
+
+- **แก้ไขเปิดดูไฟล์ PDF ในกรอบไม่ได้ทุกฉบับ (`X-Frame-Options: DENY`) และเชื่อมซิงค์กฎหมาย ตร. สดจาก `policeworker.one` (2026-12-01)**:
+  - แก้ `next.config.ts` (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, `Content-Disposition: inline` สำหรับ `/documents/:path*` และ `/api/documents/:path*`) + ยกเว้น `documents/` ใน `src/proxy.ts`
+  - สร้าง `src/lib/thai-law/policeworkerLive.ts`, `GET /api/thai-law/policeworker`, อัปเดต `policeworker-regulations.json` สดจาก `policeworker.one` ครบ ๑๒ หมวด **๖๐๔ ฉบับ** (ลบลิงก์เสีย/อักขระเพี้ยนเดิมหมด) และอัปเกรด `LawPdfViewerModal.tsx`, `search.ts` (เพิ่ม PDF จาก PoliceWorker.one ๘ ฉบับ รวม ๑๖ ฉบับ), `PoliceWorkerRegulations.tsx` (ปุ่มเปิดดู PDF ในหน้าต่าง + ซิงค์อัปเดตสด) (`npm test` 117/117, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+
 ### สรุปสถานะระบบล่าสุด (2026-11-30)
 
 - **นำเข้าหนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒ เรื่อง แนวทางปฏิบัติในการตรวจสอบคนต่างด้าว (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓) เข้าคลังกฎหมาย `/library` พร้อมไฟล์ PDF ต้นฉบับ (2026-11-30)**:

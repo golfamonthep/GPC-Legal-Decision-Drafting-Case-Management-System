@@ -41,6 +41,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **แก้ไขเปิดดูไฟล์ PDF ในกรอบไม่ได้ทุกฉบับ (`X-Frame-Options: DENY`) และเชื่อมซิงค์กฎหมาย ตร. สดจาก `policeworker.one` (2026-12-01)**:
+  - แก้ `next.config.ts` (`SAMEORIGIN` + `frame-ancestors 'self'` สำหรับ `/documents/:path*` และ `/api/documents/:path*`) และ `src/proxy.ts` (ยกเว้น `documents/`)
+  - เพิ่ม `src/lib/thai-law/policeworkerLive.ts`, `GET /api/thai-law/policeworker`, รีเฟรช `policeworker-regulations.json` สดครบ ๑๒ หมวด **๖๐๔ ฉบับ**, อัปเกรด `LawPdfViewerModal.tsx` (รองรับ `/documents/*` + Google Drive `/preview`), `search.ts` (๑๖ ฉบับมี PDF), `PoliceWorkerRegulations.tsx` (ปุ่มเปิดดู PDF + ซิงค์สด) (`npm test` 117/117, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+
 - **นำเข้าหนังสือ ตร. ที่ ๐๐๒๙.๑๓๒/ว ๗ ลง ๓๑ ม.ค. ๒๕๖๒ เรื่อง แนวทางปฏิบัติในการตรวจสอบคนต่างด้าว (เฉพาะเนื้อหาหนังสือ หน้า ๒–๑๓) เข้าสู่ `/library` (2026-11-30)**:
   - คัดแยก PDF เฉพาะหน้า ๒–๑๓ (`public/documents/laws/tr_circular_v7_2562.pdf`, ๑๒ หน้า) และเพิ่มตัวบทครบ บทนำ + ข้อ ๑–๖ (`tr-circular-v7-2562`, ๑๒ รายการ) ใน `police-laws.json` (๔๒ ฉบับ · ๒,๖๓๗ มาตรา/ข้อ), `policeworker-regulations.json` (๔๖๗ ฉบับ), `search.ts`, `PoliceLawCatalog.tsx`, `thai-law.test.ts` และ `policeworker.test.ts` (`npm test` 116/116, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
 

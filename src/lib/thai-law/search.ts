@@ -99,6 +99,39 @@ const OFFICIAL_PDF_BY_ACT: Record<string, { url: string; label: string }> = {
     url: '/documents/laws/tr_circular_v7_2562.pdf',
     label: 'PDF หนังสือ ตร. ต้นฉบับ (ว ๗/๒๕๖๒ · หน้า ๒–๑๓ · ๑๒ หน้า)',
   },
+  // Verified Google Drive PDFs linked directly from PoliceWorker.one
+  'narcotics-code-2564': {
+    url: 'https://drive.google.com/file/d/1lF43QGrxYN9uujiEIPjjsUaFSCaCxjvF/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (ประมวลกฎหมายยาเสพติด ๒๕๖๔)',
+  },
+  'cybercrime-act-2550': {
+    url: 'https://drive.google.com/file/d/1YdRTcFBIKo7JRR4zRRbl_LNHv5qwLey4/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (พ.ร.บ.คอมพิวเตอร์ ๒๕๕๐)',
+  },
+  'anti-money-laundering-2542': {
+    url: 'https://drive.google.com/file/d/1KB-EI13zQOovRXE4h9kZWu-7Keec6WDG/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (พ.ร.บ.ป้องกันและปราบปรามการฟอกเงิน ๒๕๔๒)',
+  },
+  'anti-corruption-2561': {
+    url: 'https://drive.google.com/file/d/1XFyrqBNT2yAgx7zXYdxeGeI1vVoUM2QQ/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (พ.ร.ป.ป.ป.ช. ๒๕๖๑)',
+  },
+  'entertainment-act-2509': {
+    url: 'https://drive.google.com/file/d/1Zn5Vkwc7XfL5-DSZGMk0G2AYlAUnJiZP/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (พ.ร.บ.สถานบริการ ๒๕๐๙)',
+  },
+  'ktr-qualifications-2547': {
+    url: 'https://drive.google.com/file/d/1wgMd0HAUUqBxGLkO39o_ZRJRzyjJGeua/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (กฎ ก.ตร. คุณสมบัติและลักษณะต้องห้าม ๒๕๔๗)',
+  },
+  'ktr-regular-reserve-2548': {
+    url: 'https://docs.google.com/document/d/1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R/edit',
+    label: 'เอกสารต้นฉบับจาก PoliceWorker.one (กฎ ก.ตร. ประจำ ตร./สำรองราชการ ๒๕๔๘)',
+  },
+  'ktr-ethics-2551': {
+    url: 'https://drive.google.com/file/d/1P3-m1KgsM1U81m7WCI-lE0GU4JJVRFCU/view',
+    label: 'PDF ต้นฉบับจาก PoliceWorker.one (จริยธรรมและจรรยาบรรณตำรวจ)',
+  },
 };
 
 function inferGpcScope(act: PoliceLawAct): Exclude<LawGpcScope, 'all'> {

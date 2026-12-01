@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  resolvePdfViewerInfo,
+  extractPoliceWorkerLinksFromHtml,
+} from './policeworkerLive';
 
 test('PoliceWorker regulations dataset loads and contains priority 2569-2570 regulations', async () => {
   const filePath = path.resolve(process.cwd(), 'src/data/thai-law/policeworker-regulations.json');
@@ -86,4 +90,64 @@ test('OCR python processor script and OpenThai 2.2 OCR models (Text v2.2.1 & Mar
   assert.ok(circularPages['1'].text.includes('ตร.'), 'OpenThai 2.2.1 @ 200 DPI must recover ส่วนราชการ ตร.');
   assert.ok(!circularPages['1'].text.includes('กฏ ก.ตร'), 'OpenThai 2.2.1 @ 200 DPI must not misread กฎ ก.ตร. as กฏ');
   assert.ok(circularPages['1'].markdown.includes('# บันทึกข้อความ'), 'OCR markdown must include # บันทึกข้อความ');
+});
+
+test('PDF iframe headers and PoliceWorker PDF embed resolver allow same-origin and Google Drive previews', () => {
+  // 1. next.config.ts must allow SAMEORIGIN iframe embedding for /documents/* and /api/documents/*
+  const nextConfigSrc = fs.readFileSync(path.resolve(process.cwd(), 'next.config.ts'), 'utf8');
+  assert.ok(nextConfigSrc.includes("source: '/documents/:path*'"), 'next.config.ts must override headers for /documents/:path*');
+  assert.ok(nextConfigSrc.includes("value: 'SAMEORIGIN'"), 'next.config.ts must set X-Frame-Options: SAMEORIGIN for document paths');
+  assert.ok(nextConfigSrc.includes("frame-ancestors 'self'"), 'next.config.ts must set CSP frame-ancestors self for document paths');
+
+  // 2. src/proxy.ts must exclude static public /documents/ from auth redirect matcher
+  const proxySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/proxy.ts'), 'utf8');
+  assert.ok(proxySrc.includes('documents/'), 'src/proxy.ts matcher must exclude public /documents/ static PDFs');
+
+  // 3. resolvePdfViewerInfo converts local, Drive file, Drive folder, and Docs URLs cleanly
+  const localInfo = resolvePdfViewerInfo('/documents/laws/police_act_2565.pdf');
+  assert.equal(localInfo.sourceKind, 'local');
+  assert.equal(localInfo.embedUrl, '/documents/laws/police_act_2565.pdf#view=FitH&toolbar=1&navpanes=0');
+  assert.equal(localInfo.downloadUrl, '/documents/laws/police_act_2565.pdf');
+
+  const driveInfo = resolvePdfViewerInfo('https://drive.google.com/file/d/1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-/view?usp=share_link');
+  assert.equal(driveInfo.sourceKind, 'google_drive');
+  assert.equal(driveInfo.embedUrl, 'https://drive.google.com/file/d/1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-/preview');
+  assert.equal(driveInfo.downloadUrl, 'https://drive.google.com/uc?export=download&id=1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-');
+
+  const folderInfo = resolvePdfViewerInfo('https://drive.google.com/drive/folders/11f86a9G8YzD51-c73PKeECmBB0qAXlhG?usp=drive_link');
+  assert.equal(folderInfo.sourceKind, 'google_drive_folder');
+  assert.equal(folderInfo.embedUrl, 'https://drive.google.com/embeddedfolderview?id=11f86a9G8YzD51-c73PKeECmBB0qAXlhG#list');
+  assert.equal(folderInfo.downloadUrl, null);
+
+  const docInfo = resolvePdfViewerInfo('https://docs.google.com/document/d/1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R/edit');
+  assert.equal(docInfo.sourceKind, 'google_docs');
+  assert.equal(docInfo.embedUrl, 'https://docs.google.com/document/d/1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R/preview');
+
+  // 4. HTML extractor filters junk labels and extracts clean Drive PDFs
+  const sampleHtml = `
+    <a href="https://drive.google.com/file/d/ABC123/view?usp=drive_link">NEW</a>
+    <a href="https://drive.google.com/file/d/ABC123/view?usp=drive_link">1 ต.ค.69</a>
+    <a href="https://drive.google.com/file/d/ABC123/view?usp=drive_link">กฎ ก.ตร. ว่าด้วยการดำเนินการทางวินัย พ.ศ. 2569</a>
+    <a href="/คมอ-หนงสอ-app">คู่มือ-หนังสือ-App</a>
+  `;
+  const extracted = extractPoliceWorkerLinksFromHtml(sampleHtml, {
+    path: '/กฎหมายระเบยบประกาศ',
+    section: 'กฎหมาย ระเบียบ ประกาศ ตร.',
+    isHome: false,
+  });
+  assert.equal(extracted.length, 1);
+  assert.equal(extracted[0].title, 'กฎ ก.ตร. ว่าด้วยการดำเนินการทางวินัย พ.ศ. 2569');
+
+  // 5. policeworker-regulations.json has zero broken relative links and zero replacement characters
+  const raw = fs.readFileSync(path.resolve(process.cwd(), 'src/data/thai-law/policeworker-regulations.json'), 'utf8');
+  assert.ok(!raw.includes('\uFFFD'), 'policeworker-regulations.json must not contain mojibake replacement chars');
+  const items = JSON.parse(raw) as Array<{ sourceUrl: string; title: string }>;
+  const brokenLinks = items.filter(
+    (i) =>
+      !i.sourceUrl.startsWith('https://') &&
+      !i.sourceUrl.startsWith('http://') &&
+      !i.sourceUrl.startsWith('/documents/') &&
+      !i.sourceUrl.startsWith('/library?act=')
+  );
+  assert.equal(brokenLinks.length, 0, `Found broken non-PDF relative links: ${brokenLinks.slice(0, 3).map((b) => b.sourceUrl).join(', ')}`);
 });
