@@ -1,8 +1,19 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { X, ExternalLink, Download, FileText, ShieldCheck, Loader2, Globe } from "lucide-react";
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  X,
+  ExternalLink,
+  Download,
+  FileText,
+  ShieldCheck,
+  Loader2,
+  Globe,
+  Eye,
+  Monitor,
+} from "lucide-react";
 import { resolvePdfViewerInfo } from "@/lib/thai-law/policeworkerLive";
+import PdfCanvasPreview from "./PdfCanvasPreview";
 
 export interface LawPdfViewerTarget {
   title: string;
@@ -17,7 +28,11 @@ interface LawPdfViewerModalProps {
 }
 
 export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModalProps) {
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [loadedIframeUrl, setLoadedIframeUrl] = useState<string | null>(null);
+  const [viewModeOverride, setViewModeOverride] = useState<{
+    url: string;
+    mode: "canvas" | "iframe";
+  } | null>(null);
 
   useEffect(() => {
     if (!target) return;
@@ -28,11 +43,23 @@ export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModal
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [target, onClose]);
 
+  const handleFallbackToIframe = useCallback(() => {
+    if (!target) return;
+    setViewModeOverride({ url: target.pdfUrl, mode: "iframe" });
+  }, [target]);
+
   if (!target) return null;
 
   const viewer = resolvePdfViewerInfo(target.pdfUrl);
-  const isLoading = loadedUrl !== viewer.embedUrl;
   const isLocal = viewer.sourceKind === "local";
+  const hasCanvasPreview = Boolean(viewer.canvasFetchUrl);
+  const activeMode: "canvas" | "iframe" =
+    viewModeOverride && viewModeOverride.url === target.pdfUrl
+      ? viewModeOverride.mode
+      : hasCanvasPreview
+        ? "canvas"
+        : "iframe";
+  const isIframeLoading = activeMode === "iframe" && loadedIframeUrl !== viewer.embedUrl;
 
   return (
     <div
@@ -81,7 +108,36 @@ export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModal
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            {hasCanvasPreview && viewer.canEmbed && (
+              <button
+                type="button"
+                onClick={() =>
+                  setViewModeOverride({
+                    url: target.pdfUrl,
+                    mode: activeMode === "canvas" ? "iframe" : "canvas",
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#202028] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                title={
+                  activeMode === "canvas"
+                    ? "สลับไปใช้ตัวแสดงผลกรอบเบราว์เซอร์"
+                    : "สลับกลับมาใช้ตัวแสดงผล PDF.js (แนะนำ)"
+                }
+              >
+                {activeMode === "canvas" ? (
+                  <>
+                    <Monitor className="h-3.5 w-3.5" />
+                    <span className="hidden md:inline">โหมดเบราว์เซอร์</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    <span className="hidden md:inline">พรีวิว PDF.js</span>
+                  </>
+                )}
+              </button>
+            )}
             <a
               href={viewer.openUrl}
               target="_blank"
@@ -115,11 +171,17 @@ export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModal
           </div>
         </div>
 
-        {/* Embedded PDF / Google Drive Preview */}
-        <div className="flex-1 bg-slate-100 dark:bg-[#0d0d10] relative">
-          {viewer.canEmbed ? (
+        {/* Built-in PDF.js Canvas Preview (Primary — works on 100% of browsers without iframe plugin issues) */}
+        <div className="flex-1 min-h-0 bg-slate-100 dark:bg-[#0d0d10] relative">
+          {activeMode === "canvas" && viewer.canvasFetchUrl ? (
+            <PdfCanvasPreview
+              fetchUrl={viewer.canvasFetchUrl}
+              openUrl={viewer.openUrl}
+              onFallbackToIframe={viewer.canEmbed ? handleFallbackToIframe : undefined}
+            />
+          ) : viewer.canEmbed ? (
             <>
-              {isLoading && (
+              {isIframeLoading && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-100/90 dark:bg-[#0d0d10]/90 text-slate-600 dark:text-slate-300 pointer-events-none">
                   <Loader2 className="h-6 w-6 animate-spin text-[#d62839]" />
                   <span className="text-xs font-medium">กำลังโหลดเอกสารต้นฉบับ...</span>
@@ -131,7 +193,7 @@ export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModal
                 title={target.title}
                 className="w-full h-full border-0"
                 allow="autoplay"
-                onLoad={() => setLoadedUrl(viewer.embedUrl)}
+                onLoad={() => setLoadedIframeUrl(viewer.embedUrl)}
               />
             </>
           ) : (
@@ -158,11 +220,12 @@ export default function LawPdfViewerModal({ target, onClose }: LawPdfViewerModal
           )}
         </div>
 
-        {/* Subtle Footer Fallback */}
+        {/* Subtle Footer */}
         <div className="px-4 sm:px-6 py-2.5 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#18181e] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <span>
-            หากเบราว์เซอร์บนมือถือไม่แสดงไฟล์ในกรอบ สามารถกด &ldquo;เปิดแท็บใหม่&rdquo;
-            {viewer.downloadUrl ? " หรือ \"ดาวน์โหลด PDF\"" : ""} เพื่อเปิดอ่านได้ทันที
+            {activeMode === "canvas"
+              ? "แสดงพรีวิว PDF โดยตรงบนหน้าเว็บด้วย PDF.js (เลื่อนอ่านได้ทุกหน้า ซูมเข้า-ออก และดาวน์โหลดได้ทันที)"
+              : "สามารถกด \"เปิดแท็บใหม่\" หรือ \"ดาวน์โหลด PDF\" เพื่อเปิดอ่านแบบเต็มหน้าจอได้ทันที"}
           </span>
           <button
             type="button"

@@ -21,6 +21,7 @@ export interface PdfViewerInfo {
   embedUrl: string;
   openUrl: string;
   downloadUrl: string | null;
+  canvasFetchUrl: string | null;
   canEmbed: boolean;
   sourceKind: "local" | "google_drive" | "google_docs" | "google_drive_folder" | "external";
   badgeLabel: string;
@@ -253,6 +254,7 @@ export function resolvePdfViewerInfo(rawUrl: string): PdfViewerInfo {
       embedUrl: `${url}#view=FitH&toolbar=1&navpanes=0`,
       openUrl: url,
       downloadUrl: url,
+      canvasFetchUrl: url,
       canEmbed: true,
       sourceKind: "local",
       badgeLabel: "ไฟล์ต้นฉบับราชกิจจานุเบกษา / ทางการ",
@@ -268,6 +270,7 @@ export function resolvePdfViewerInfo(rawUrl: string): PdfViewerInfo {
       embedUrl: `https://drive.google.com/file/d/${driveFileId}/preview`,
       openUrl: `https://drive.google.com/file/d/${driveFileId}/view`,
       downloadUrl: `https://drive.google.com/uc?export=download&id=${driveFileId}`,
+      canvasFetchUrl: `/api/thai-law/pdf-proxy?kind=gdrive&id=${encodeURIComponent(driveFileId)}`,
       canEmbed: true,
       sourceKind: "google_drive",
       badgeLabel: "ไฟล์ PDF จาก PoliceWorker.one (Google Drive)",
@@ -283,6 +286,7 @@ export function resolvePdfViewerInfo(rawUrl: string): PdfViewerInfo {
       embedUrl: `https://drive.google.com/embeddedfolderview?id=${driveFolderId}#list`,
       openUrl: `https://drive.google.com/drive/folders/${driveFolderId}`,
       downloadUrl: null,
+      canvasFetchUrl: null,
       canEmbed: true,
       sourceKind: "google_drive_folder",
       badgeLabel: "โฟลเดอร์เอกสารจาก PoliceWorker.one (Google Drive)",
@@ -300,10 +304,15 @@ export function resolvePdfViewerInfo(rawUrl: string): PdfViewerInfo {
       kind === "document" || kind === "spreadsheets"
         ? `https://docs.google.com/${kind}/d/${docId}/export?format=pdf`
         : null;
+    const proxyKind =
+      kind === "document" ? "gdocs" : kind === "spreadsheets" ? "gsheets" : null;
     return {
       embedUrl: `https://docs.google.com/${kind}/d/${docId}/preview`,
       openUrl: url,
       downloadUrl: exportUrl,
+      canvasFetchUrl: proxyKind
+        ? `/api/thai-law/pdf-proxy?kind=${proxyKind}&id=${encodeURIComponent(docId)}`
+        : null,
       canEmbed: true,
       sourceKind: "google_docs",
       badgeLabel: "เอกสารออนไลน์จาก PoliceWorker.one (Google Docs)",
@@ -318,6 +327,7 @@ export function resolvePdfViewerInfo(rawUrl: string): PdfViewerInfo {
     embedUrl: safeUrl,
     openUrl: safeUrl,
     downloadUrl: /\.pdf(\?|$)/i.test(safeUrl) ? safeUrl : null,
+    canvasFetchUrl: null,
     canEmbed: isHttpsPdf,
     sourceKind: "external",
     badgeLabel: "เอกสารอ้างอิงภายนอก",

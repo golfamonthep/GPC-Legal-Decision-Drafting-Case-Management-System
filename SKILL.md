@@ -16,8 +16,8 @@ description: >-
 ### สรุปสถานะระบบล่าสุด (2026-12-01)
 
 - **แก้ไขเปิดดูไฟล์ PDF ในกรอบไม่ได้ทุกฉบับ (`X-Frame-Options: DENY`) และเชื่อมซิงค์กฎหมาย ตร. สดจาก `policeworker.one` (2026-12-01)**:
-  - แก้ `next.config.ts` (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, `Content-Disposition: inline` สำหรับ `/documents/:path*` และ `/api/documents/:path*`) + ยกเว้น `documents/` ใน `src/proxy.ts`
-  - สร้าง `src/lib/thai-law/policeworkerLive.ts`, `GET /api/thai-law/policeworker`, อัปเดต `policeworker-regulations.json` สดจาก `policeworker.one` ครบ ๑๒ หมวด **๖๐๔ ฉบับ** (ลบลิงก์เสีย/อักขระเพี้ยนเดิมหมด) และอัปเกรด `LawPdfViewerModal.tsx`, `search.ts` (เพิ่ม PDF จาก PoliceWorker.one ๘ ฉบับ รวม ๑๖ ฉบับ), `PoliceWorkerRegulations.tsx` (ปุ่มเปิดดู PDF ในหน้าต่าง + ซิงค์อัปเดตสด) (`npm test` 117/117, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
+  - แก้ `next.config.ts` (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, `Content-Disposition: inline` สำหรับ `/documents/:path*` และ `/api/documents/:path*`) + ยกเว้น `documents/` และ `pdfjs/` ใน `src/proxy.ts`
+  - สร้าง `PdfCanvasPreview.tsx` (`pdfjs-dist@4.10.38` + `public/pdfjs/` + SSRF-safe `GET /api/thai-law/pdf-proxy`) แสดงพรีวิว PDF ลง `<canvas>` ทุกหน้าพร้อมซูม/ข้ามหน้าได้ทุกเบราว์เซอร์โดยไม่พึ่งปลั๊กอิน iframe พร้อม `policeworkerLive.ts`, `GET /api/thai-law/policeworker`, อัปเดต `policeworker-regulations.json` สดจาก `policeworker.one` ครบ ๑๒ หมวด **๖๐๔ ฉบับ**, `search.ts` (๑๖ ฉบับมี PDF), และ `PoliceWorkerRegulations.tsx` (`npm test` 117/117, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
 
 ### สรุปสถานะระบบล่าสุด (2026-11-30)
 

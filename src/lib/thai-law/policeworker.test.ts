@@ -99,29 +99,35 @@ test('PDF iframe headers and PoliceWorker PDF embed resolver allow same-origin a
   assert.ok(nextConfigSrc.includes("value: 'SAMEORIGIN'"), 'next.config.ts must set X-Frame-Options: SAMEORIGIN for document paths');
   assert.ok(nextConfigSrc.includes("frame-ancestors 'self'"), 'next.config.ts must set CSP frame-ancestors self for document paths');
 
-  // 2. src/proxy.ts must exclude static public /documents/ from auth redirect matcher
+  // 2. src/proxy.ts must exclude static public /documents/ and /pdfjs/ from auth redirect matcher
   const proxySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/proxy.ts'), 'utf8');
   assert.ok(proxySrc.includes('documents/'), 'src/proxy.ts matcher must exclude public /documents/ static PDFs');
+  assert.ok(proxySrc.includes('pdfjs/'), 'src/proxy.ts matcher must exclude public /pdfjs/ worker assets');
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), 'public/pdfjs/pdf.worker.min.mjs')), 'public/pdfjs/pdf.worker.min.mjs must be staged');
 
   // 3. resolvePdfViewerInfo converts local, Drive file, Drive folder, and Docs URLs cleanly
   const localInfo = resolvePdfViewerInfo('/documents/laws/police_act_2565.pdf');
   assert.equal(localInfo.sourceKind, 'local');
   assert.equal(localInfo.embedUrl, '/documents/laws/police_act_2565.pdf#view=FitH&toolbar=1&navpanes=0');
   assert.equal(localInfo.downloadUrl, '/documents/laws/police_act_2565.pdf');
+  assert.equal(localInfo.canvasFetchUrl, '/documents/laws/police_act_2565.pdf');
 
   const driveInfo = resolvePdfViewerInfo('https://drive.google.com/file/d/1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-/view?usp=share_link');
   assert.equal(driveInfo.sourceKind, 'google_drive');
   assert.equal(driveInfo.embedUrl, 'https://drive.google.com/file/d/1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-/preview');
   assert.equal(driveInfo.downloadUrl, 'https://drive.google.com/uc?export=download&id=1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-');
+  assert.equal(driveInfo.canvasFetchUrl, '/api/thai-law/pdf-proxy?kind=gdrive&id=1JYrU-vfHSVWl7XJvGnekVhXLtUmCxEQ-');
 
   const folderInfo = resolvePdfViewerInfo('https://drive.google.com/drive/folders/11f86a9G8YzD51-c73PKeECmBB0qAXlhG?usp=drive_link');
   assert.equal(folderInfo.sourceKind, 'google_drive_folder');
   assert.equal(folderInfo.embedUrl, 'https://drive.google.com/embeddedfolderview?id=11f86a9G8YzD51-c73PKeECmBB0qAXlhG#list');
   assert.equal(folderInfo.downloadUrl, null);
+  assert.equal(folderInfo.canvasFetchUrl, null);
 
   const docInfo = resolvePdfViewerInfo('https://docs.google.com/document/d/1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R/edit');
   assert.equal(docInfo.sourceKind, 'google_docs');
   assert.equal(docInfo.embedUrl, 'https://docs.google.com/document/d/1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R/preview');
+  assert.equal(docInfo.canvasFetchUrl, '/api/thai-law/pdf-proxy?kind=gdocs&id=1GzWyRUa6HfDmhnbCHkWWzYoJB2U6cM9R');
 
   // 4. HTML extractor filters junk labels and extracts clean Drive PDFs
   const sampleHtml = `
