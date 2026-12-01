@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T04:01:22.923Z",
+  "updatedAt": "2026-12-01T04:01:39.653Z",
   "summary": {
     "total": 220,
     "complaint": 107,
@@ -3052,7 +3052,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.หญิง พิชญา ราญสระน้อย",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ข่าวกรองยาเสพติด บช.ปส.\n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n1ธ.ค.69 ส่งสำเนาคำแก้",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ข่าวกรองยาเสพติด บช.ปส.\n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n1 ธ.ค.69 ส่งสำเนาคำแก้",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3068,7 +3068,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-12-01T04:01:22.923Z"
+      "updatedAt": "2026-12-01T04:01:39.653Z"
     },
     {
       "id": "case-complaint-61-69",
@@ -6617,8 +6617,8 @@
       "blackNumber": "60/69",
       "petitionerName": "พ.ต.อ.ชิตภพ โตเหมือน",
       "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "1ธ.ค.69 ส่งสำเนาคำแก้",
-      "updatedAt": "2026-12-01T04:01:22.923Z"
+      "proceedingSnippet": "1 ธ.ค.69 ส่งสำเนาคำแก้",
+      "updatedAt": "2026-12-01T04:01:39.653Z"
     },
     {
       "type": "ร้องทุกข์",
