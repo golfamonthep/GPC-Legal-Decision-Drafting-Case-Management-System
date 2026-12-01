@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T04:01:39.653Z",
+  "updatedAt": "2026-12-01T04:02:53.777Z",
   "summary": {
     "total": 220,
     "complaint": 107,
@@ -3142,7 +3142,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "พ.ต.ท.สุรพัตร์ วัลลา",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบช.สตส.\n7 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์ภายใน 7 วัน",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบช.สตส.\n7 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์ภายใน 7 วัน \n1ธ.ค.69 รับคำแก้คำร้องทุกข์",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3158,7 +3158,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-16T03:28:05.449Z"
+      "updatedAt": "2026-12-01T04:02:53.777Z"
     },
     {
       "id": "case-complaint-99-69",
@@ -6614,6 +6614,14 @@
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
+      "blackNumber": "71/69",
+      "petitionerName": "พล.ต.ต.ลักขณา ศักดิแพทย์",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "1ธ.ค.69 รับคำแก้คำร้องทุกข์",
+      "updatedAt": "2026-12-01T04:02:53.777Z"
+    },
+    {
+      "type": "ร้องทุกข์",
       "blackNumber": "60/69",
       "petitionerName": "พ.ต.อ.ชิตภพ โตเหมือน",
       "changeLabel": "อัปเดตการดำเนินการ",
@@ -6763,14 +6771,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "17 พ.ย.69 ให้คู่กรณีทำคำแก้",
       "updatedAt": "2026-11-17T10:21:30.645Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "79/66",
-      "petitionerName": "ร.ต.อ.ทองสุข ต้นพุฒ",
-      "changeLabel": "นิติกร: พ.ต.ต.สุรพัตร์ วัลลา",
-      "proceedingSnippet": "ผู้ร้องยื่นถอนคำร้องทุกข์เมื่อ ๑๙ ก.พ.๖๗",
-      "updatedAt": "2026-11-16T03:28:05.449Z"
     }
   ]
 }
