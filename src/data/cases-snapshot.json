@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T05:05:54.903Z",
+  "updatedAt": "2026-12-02T05:01:44.649Z",
   "summary": {
     "total": 220,
     "complaint": 107,
@@ -6502,7 +6502,7 @@
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "ว่าที่ ร.ต.ท.พิชญรัช ระวังวงศ์",
       "committeeOwnerName": null,
-      "proceedingNote": "5 พ.ย.69 ให้คู่กรณีทำคำแก้",
+      "proceedingNote": "5 พ.ย.69 ให้คู่กรณีทำคำแก้\n2 ธ.ค. 69 ขอขยายเวลาออก 30 วัน ถึงวันที่ 8 ม.ค.70",
       "receivedDate": "2026-11-02T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": null,
@@ -6518,7 +6518,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-11-05T09:22:45.181Z"
+      "updatedAt": "2026-12-02T05:01:44.649Z"
     },
     {
       "id": "case-appeal-162-69",
@@ -6612,6 +6612,14 @@
     }
   ],
   "recentChanges": [
+    {
+      "type": "อุทธรณ์",
+      "blackNumber": "150/69",
+      "petitionerName": "ส.ต.ท.มหิธร กันทะวงษ์",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "2 ธ.ค. 69 ขอขยายเวลาออก 30 วัน ถึงวันที่ 8 ม.ค.70",
+      "updatedAt": "2026-12-02T05:01:44.649Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "48/69",
@@ -6763,14 +6771,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "18 พ.ย.69 จัดส่งคำแก้ให้ผู้ร้องทุกข์ทราบ",
       "updatedAt": "2026-11-18T05:30:34.691Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "163/69",
-      "petitionerName": "ร.ต.อ.ชวนากรณ์ คูณเพชรนาค",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "17 พ.ย.69 ให้คู่กรณีทำคำแก้",
-      "updatedAt": "2026-11-17T10:21:30.645Z"
     }
   ]
 }
