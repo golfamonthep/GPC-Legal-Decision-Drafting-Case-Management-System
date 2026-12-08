@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-02T05:01:44.649Z",
+  "updatedAt": "2026-12-08T06:32:27.679Z",
   "summary": {
     "total": 220,
     "complaint": 107,
     "appeal": 113,
-    "completed": 171,
-    "pending": 49,
+    "completed": 170,
+    "pending": 50,
     "withProceedingNotes": 198,
     "adminCourt": 15
   },
@@ -5145,14 +5145,14 @@
       "type": "อุทธรณ์",
       "blackNumber": "279/67",
       "redNumber": null,
-      "registryRedText": "แดงแล้ว",
+      "registryRedText": null,
       "petitionerName": "ร.ต.ท. ไชยวัฒน์  เวชสุวรรณสา",
       "respondentName": "ผบก.ภ.จว.ชัยภูมิ",
       "subject": "ภ.จว.ชัยภูมิ ที่ 1096/67 ลง 19 พ.ย.67 ไล่ออก",
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "พ.ต.ท.วิสุทธิ์ พรบุญญพัฒน์",
       "committeeOwnerName": null,
-      "proceedingNote": "(18ก.บ.69)\n3 ก.ค.69 เสนอเข้าประชุม\n21 สค. 69 ผู้ร้อง ขอเลื่อนประชุมเหตุรอฟังคำพิพากษาศาลอาญาคดีทุจริต\n25 ส.ค.69 ถอนเข้าประชุม สรุปใหม่หลึงศาลมรีคำพิพากษา ให้กำหนดวันสิ้นสุดได้แล้ว\n22 ก.ย.69 เข้าประชุม 29 ต.ค.๖๙\nกลับความเห็นตามเสียงข้างมากฟังขึ้น",
+      "proceedingNote": "(18ก.บ.69)\n3 ก.ค.69 เสนอเข้าประชุม\n21 สค. 69 ผู้ร้อง ขอเลื่อนประชุมเหตุรอฟังคำพิพากษาศาลอาญาคดีทุจริต\n25 ส.ค.69 ถอนเข้าประชุม สรุปใหม่หลึงศาลมรีคำพิพากษา ให้กำหนดวันสิ้นสุดได้แล้ว\n22 ก.ย.69 เข้าประชุม 29 ต.ค.๖๙\nกลับความเห็นตามเสียงข้างมากฟังขึ้น\n8 ธค 69 ร่างคำวินิจฉัย",
       "receivedDate": "2024-12-17T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": null,
@@ -5160,7 +5160,7 @@
       "dueDate120": null,
       "dueDate240": "2025-08-14T17:17:56.000Z",
       "meetingDate": null,
-      "currentStatus": "เสร็จสิ้น",
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
       "decisionResult": null,
       "oneDriveUrl": "https://1drv.ms/f/c/54761941eeb3c9f6/EhFM0JgF_jdFgKGmacdqKnUBDPDyJ7GQLuI44_0D8aG3gg?e=Q6ubEI",
       "remarks": null,
@@ -5168,7 +5168,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-11-13T09:04:51.693Z"
+      "updatedAt": "2026-12-08T06:32:27.679Z"
     },
     {
       "id": "case-appeal-1-68",
@@ -6614,6 +6614,14 @@
   "recentChanges": [
     {
       "type": "อุทธรณ์",
+      "blackNumber": "279/67",
+      "petitionerName": "ร.ต.ท. ไชยวัฒน์ เวชสุวรรณสา",
+      "changeLabel": "อัปเดตการดำเนินการ, เรื่องแดง: -",
+      "proceedingSnippet": "8 ธค 69 ร่างคำวินิจฉัย",
+      "updatedAt": "2026-12-08T06:32:27.679Z"
+    },
+    {
+      "type": "อุทธรณ์",
       "blackNumber": "150/69",
       "petitionerName": "ส.ต.ท.มหิธร กันทะวงษ์",
       "changeLabel": "อัปเดตการดำเนินการ",
@@ -6763,14 +6771,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "18 พ.ย.69 กำหนดวันสิ้นสุด 15 ธ.ค.69",
       "updatedAt": "2026-11-18T06:53:35.179Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "99/69",
-      "petitionerName": "พ.ต.อ.ศรีศักดิ์ พรหมบุญ",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "18 พ.ย.69 จัดส่งคำแก้ให้ผู้ร้องทุกข์ทราบ",
-      "updatedAt": "2026-11-18T05:30:34.691Z"
     }
   ]
 }
