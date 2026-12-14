@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T05:05:59.171Z",
+  "updatedAt": "2026-12-14T07:49:36.007Z",
   "summary": {
     "total": 221,
     "complaint": 108,
@@ -3022,7 +3022,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "พ.ต.ท.หญิง กมลวรรณ บรรลือหาญ",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ทท.3 เลื่อนขึ้น ผบก.กต.7 \n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ทท.3 เลื่อนขึ้น ผบก.กต.7 \n6 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n14 ธ.ต.69 ส่งคำแก้ให้ผู้ร้องทราบ",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3038,7 +3038,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-13T05:18:51.167Z"
+      "updatedAt": "2026-12-14T07:49:36.007Z"
     },
     {
       "id": "case-complaint-60-69",
@@ -6644,6 +6644,14 @@
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
+      "blackNumber": "58/69",
+      "petitionerName": "พ.ต.อ.อำนาจ โฉมฉาย",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "14 ธ.ต.69 ส่งคำแก้ให้ผู้ร้องทราบ",
+      "updatedAt": "2026-12-14T07:49:36.007Z"
+    },
+    {
+      "type": "ร้องทุกข์",
       "blackNumber": "60/69",
       "petitionerName": "พ.ต.อ.ชิตภพ โตเหมือน",
       "changeLabel": "อัปเดตการดำเนินการ",
@@ -6793,14 +6801,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "23 พ.ย.69 ส่งสำเนาคำแก้",
       "updatedAt": "2026-11-24T03:06:43.996Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "61/69",
-      "petitionerName": "พ.ต.ท.สุดเขตต์ บุญญนานันท์",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "(ทราบว่าอาจจะจำหน่าย  อนุ วินัย )",
-      "updatedAt": "2026-11-18T07:02:09.172Z"
     }
   ]
 }
