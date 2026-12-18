@@ -8,18 +8,30 @@ export const INTAKE_GATE_MAX_AGE_SECONDS = 60 * 60 * 12; // 12 hours
 
 export interface GateConfigStatus {
   passcodeConfigured: boolean;
+  usernameRequired: boolean;
   passcodeSource: "DECISION_INTAKE_PASSCODE" | "MVP_ACCESS_CODE" | "none";
   siteAuthMode: string;
   requiresPasscode: boolean;
   misconfiguredInProd: boolean;
 }
 
-function getConfiguredPasscode(): { code: string; source: GateConfigStatus["passcodeSource"] } {
-  const dedicated = (process.env.DECISION_INTAKE_PASSCODE || "").trim();
-  if (dedicated) return { code: dedicated, source: "DECISION_INTAKE_PASSCODE" };
-  const shared = (process.env.MVP_ACCESS_CODE || "").trim();
-  if (shared) return { code: shared, source: "MVP_ACCESS_CODE" };
-  return { code: "", source: "none" };
+function getConfiguredCredentials(): {
+  username: string;
+  password: string;
+  source: GateConfigStatus["passcodeSource"];
+} {
+  const dedicatedPass = (process.env.DECISION_INTAKE_PASSCODE || "").trim();
+  if (dedicatedPass) {
+    const dedicatedUser =
+      (process.env.DECISION_INTAKE_USERNAME || process.env.MVP_USERNAME || "").trim();
+    return { username: dedicatedUser, password: dedicatedPass, source: "DECISION_INTAKE_PASSCODE" };
+  }
+  const sharedPass = (process.env.MVP_ACCESS_CODE || "").trim();
+  if (sharedPass) {
+    const sharedUser = (process.env.MVP_USERNAME || "").trim();
+    return { username: sharedUser, password: sharedPass, source: "MVP_ACCESS_CODE" };
+  }
+  return { username: "", password: "", source: "none" };
 }
 
 function getSigningSecret(): string {
@@ -29,22 +41,26 @@ function getSigningSecret(): string {
     (process.env.NEXTAUTH_SECRET || "").trim() ||
     (process.env.AUTH_SECRET || "").trim();
   if (explicit) return explicit;
-  const { code } = getConfiguredPasscode();
-  if (code) {
-    return crypto.createHash("sha256").update(`gpc-intake-gate:${code}`).digest("hex");
+  const { username, password } = getConfiguredCredentials();
+  if (password) {
+    return crypto
+      .createHash("sha256")
+      .update(`gpc-intake-gate:${username}:${password}`)
+      .digest("hex");
   }
   return "";
 }
 
 export function getGateConfigStatus(): GateConfigStatus {
-  const { code, source } = getConfiguredPasscode();
+  const { username, password, source } = getConfiguredCredentials();
   const siteAuthMode = getAuthMode();
   const isProd = process.env.NODE_ENV === "production";
-  const passcodeConfigured = Boolean(code);
+  const passcodeConfigured = Boolean(password);
   const requiresPasscode = passcodeConfigured;
   const misconfiguredInProd = isProd && !passcodeConfigured && siteAuthMode === "none";
   return {
     passcodeConfigured,
+    usernameRequired: Boolean(username),
     passcodeSource: source,
     siteAuthMode,
     requiresPasscode,
@@ -59,10 +75,20 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+export function verifySuppliedCredentials(username: string, password: string): boolean {
+  const expected = getConfiguredCredentials();
+  if (!expected.password || !password) return false;
+  const passOk = timingSafeStringEqual(password.trim(), expected.password);
+  if (!expected.username) return passOk;
+  if (!username) return false;
+  const userOk = timingSafeStringEqual(username.trim(), expected.username);
+  return userOk && passOk;
+}
+
 export function verifySuppliedPasscode(candidate: string): boolean {
-  const { code } = getConfiguredPasscode();
-  if (!code || !candidate) return false;
-  return timingSafeStringEqual(candidate.trim(), code);
+  const expected = getConfiguredCredentials();
+  if (!expected.password || !candidate) return false;
+  return timingSafeStringEqual(candidate.trim(), expected.password);
 }
 
 function signPayload(payload: string): string {
@@ -118,7 +144,7 @@ export async function isIntakeRequestAuthorized(req: NextRequest): Promise<{
     if (verifySignedIntakeGateToken(token)) {
       return { authorized: true, status };
     }
-    // If passcode came from shared MVP_ACCESS_CODE and user already holds a valid site mvp_session cookie, honor it
+    // If credentials came from shared MVP_ACCESS_CODE and user already holds a valid site mvp_session cookie, honor it
     if (status.passcodeSource === "MVP_ACCESS_CODE") {
       const mvpToken = req.cookies.get(MVP_SESSION_COOKIE)?.value;
       if (await verifySignedMvpSessionToken(mvpToken)) {
@@ -128,6 +154,5 @@ export async function isIntakeRequestAuthorized(req: NextRequest): Promise<{
     return { authorized: false, status };
   }
 
-  // Local development (or site already protected by Microsoft Entra) without dedicated passcode
   return { authorized: true, status };
 }

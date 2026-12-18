@@ -54,6 +54,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 interface AuthStatus {
   authorized: boolean;
   passcodeConfigured: boolean;
+  usernameRequired: boolean;
   passcodeSource: string;
   requiresPasscode: boolean;
   misconfiguredInProd: boolean;
@@ -73,6 +74,7 @@ interface OcrCapabilities {
 export default function DecisionIntakeClient() {
   // Passcode Gate State
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [usernameInput, setUsernameInput] = useState("");
   const [passcodeInput, setPasscodeInput] = useState("");
   const [authError, setAuthError] = useState("");
   const [unlocking, setUnlocking] = useState(false);
@@ -198,6 +200,7 @@ export default function DecisionIntakeClient() {
         setAuthStatus({
           authorized: false,
           passcodeConfigured: false,
+          usernameRequired: true,
           passcodeSource: "none",
           requiresPasscode: true,
           misconfiguredInProd: true,
@@ -249,13 +252,14 @@ export default function DecisionIntakeClient() {
       const res = await fetch("/api/decision-intake/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: passcodeInput }),
+        body: JSON.stringify({ username: usernameInput, password: passcodeInput, passcode: passcodeInput }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setAuthError(data.error || "รหัสผ่านไม่ถูกต้อง");
+        setAuthError(data.error || "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง");
         return;
       }
+      setUsernameInput("");
       setPasscodeInput("");
       setAuthStatus(data);
       await refreshCases();
@@ -630,7 +634,8 @@ export default function DecisionIntakeClient() {
                 Variables บน Vercel:
               </p>
               <ul className="mt-2 list-disc pl-5 font-mono text-xs">
-                <li>DECISION_INTAKE_PASSCODE = รหัสผ่านสำหรับนิติกร</li>
+                <li>DECISION_INTAKE_USERNAME = ชื่อผู้ใช้</li>
+                <li>DECISION_INTAKE_PASSCODE = รหัสผ่าน</li>
                 <li>DECISION_INTAKE_SECRET = คีย์สุ่ม 32+ ตัวอักษร</li>
               </ul>
             </div>
@@ -641,19 +646,37 @@ export default function DecisionIntakeClient() {
                   {authError}
                 </div>
               )}
+              {authStatus.usernameRequired && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    ชื่อผู้ใช้ (User)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    autoComplete="username"
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
+                    placeholder="กรอกชื่อผู้ใช้..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              )}
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  รหัสเข้าใช้งาน (Access Passcode)
+                  รหัสผ่าน (Password)
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="password"
                     required
-                    autoFocus
+                    autoFocus={!authStatus.usernameRequired}
+                    autoComplete="current-password"
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
-                    placeholder="กรอกรหัสผ่านเพื่อเข้าสู่ระบบ..."
+                    placeholder="กรอกรหัสผ่าน..."
                     className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
@@ -664,7 +687,7 @@ export default function DecisionIntakeClient() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#12233a] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1c3354] disabled:opacity-50"
               >
                 {unlocking ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                ยืนยันรหัสผ่านและเข้าใช้งาน
+                เข้าสู่ระบบ
               </button>
             </form>
           )}

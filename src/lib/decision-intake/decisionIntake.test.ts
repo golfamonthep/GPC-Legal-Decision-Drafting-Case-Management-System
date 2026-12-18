@@ -5,6 +5,7 @@ import {
   createSignedIntakeGateToken,
   getGateConfigStatus,
   verifySignedIntakeGateToken,
+  verifySuppliedCredentials,
   verifySuppliedPasscode,
 } from "./accessGate";
 import {
@@ -20,16 +21,23 @@ import { appendDocumentToDraftPure } from "./draftComposer";
 import { buildOfficialDecisionDocxBuffer } from "./docxExporter";
 import { DEFAULT_COMMITTEE_MEMBERS, type IntakeCase } from "./types";
 
-test("Passcode Gate signs, verifies, rejects tampering and wrong passcode", () => {
+test("Passcode Gate signs, verifies, rejects tampering and wrong username/password", () => {
+  const prevUser = process.env.DECISION_INTAKE_USERNAME;
   const prevCode = process.env.DECISION_INTAKE_PASSCODE;
   const prevSecret = process.env.DECISION_INTAKE_SECRET;
   try {
+    process.env.DECISION_INTAKE_USERNAME = "officer_test";
     process.env.DECISION_INTAKE_PASSCODE = "gpc-2569-secret";
     process.env.DECISION_INTAKE_SECRET = "0123456789abcdef0123456789abcdef";
 
     const st = getGateConfigStatus();
     assert.equal(st.passcodeConfigured, true);
+    assert.equal(st.usernameRequired, true);
     assert.equal(st.requiresPasscode, true);
+    assert.equal(verifySuppliedCredentials("officer_test", "gpc-2569-secret"), true);
+    assert.equal(verifySuppliedCredentials("wrong_user", "gpc-2569-secret"), false);
+    assert.equal(verifySuppliedCredentials("officer_test", "wrong-code"), false);
+    assert.equal(verifySuppliedCredentials("", "gpc-2569-secret"), false);
     assert.equal(verifySuppliedPasscode("gpc-2569-secret"), true);
     assert.equal(verifySuppliedPasscode("wrong-code"), false);
 
@@ -38,6 +46,8 @@ test("Passcode Gate signs, verifies, rejects tampering and wrong passcode", () =
     assert.equal(verifySignedIntakeGateToken(`${token}tampered`), false);
     assert.equal(verifySignedIntakeGateToken("v1.1000.abc.fake"), false);
   } finally {
+    if (prevUser === undefined) delete process.env.DECISION_INTAKE_USERNAME;
+    else process.env.DECISION_INTAKE_USERNAME = prevUser;
     if (prevCode === undefined) delete process.env.DECISION_INTAKE_PASSCODE;
     else process.env.DECISION_INTAKE_PASSCODE = prevCode;
     if (prevSecret === undefined) delete process.env.DECISION_INTAKE_SECRET;
