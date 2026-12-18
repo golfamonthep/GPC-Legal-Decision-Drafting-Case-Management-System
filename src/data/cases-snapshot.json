@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T05:17:03.860Z",
+  "updatedAt": "2026-12-18T09:42:14.526Z",
   "summary": {
     "total": 221,
     "complaint": 108,
@@ -4162,7 +4162,7 @@
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "พ.ต.ท.พิจักษณ์กร โปตระนันทน์",
       "committeeOwnerName": null,
-      "proceedingNote": "14 ม.ค.69 สิ้นสุดแสวงหาข้อเท็จจริง 30 ม.ค.69 \nวันประชุม 24 ก.พ. 69",
+      "proceedingNote": "ตัวอย่างให้ออกจากราชการไว้ก่อน ประชุมมีมติครั้งที่ ๕๔/๖๘ เมื่อ ๒๕ พ.ย.๖๘",
       "receivedDate": "2024-04-02T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": "2024-11-27T17:17:56.000Z",
@@ -4178,7 +4178,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-11-13T09:04:51.693Z"
+      "updatedAt": "2026-12-18T09:42:14.526Z"
     },
     {
       "id": "case-appeal-73-67",
@@ -4192,7 +4192,7 @@
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "พ.ต.ท.พิจักษณ์กร โปตระนันทน์",
       "committeeOwnerName": null,
-      "proceedingNote": "14 ม.ค.69 สิ้นสุดแสวงหาข้อเท็จจริง 30 ม.ค.69 \nวันประชุม 24 ก.พ.",
+      "proceedingNote": "14 ม.ค.69 สิ้นสุดแสวงหาข้อเท็จจริง 30 ม.ค.69 \nวันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ",
       "receivedDate": "2024-04-02T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": "2024-11-27T17:17:56.000Z",
@@ -4208,7 +4208,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-11-13T09:04:51.693Z"
+      "updatedAt": "2026-12-18T09:42:14.526Z"
     },
     {
       "id": "case-appeal-76-67",
@@ -6644,6 +6644,22 @@
   "recentChanges": [
     {
       "type": "อุทธรณ์",
+      "blackNumber": "72/67",
+      "petitionerName": "ร.ต.อ.อนุพงศ์ กุลโล",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตัวอย่างให้ออกจากราชการไว้ก่อน ประชุมมีมติครั้งที่ ๕๔/๖๘ เมื่อ ๒๕ พ.ย.๖๘",
+      "updatedAt": "2026-12-18T09:42:14.526Z"
+    },
+    {
+      "type": "อุทธรณ์",
+      "blackNumber": "73/67",
+      "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ",
+      "updatedAt": "2026-12-18T09:42:14.526Z"
+    },
+    {
+      "type": "อุทธรณ์",
       "blackNumber": "11/2569",
       "petitionerName": "ด.ต.ชาญฉลอง วงษ์ละคร",
       "changeLabel": "อัปเดตการดำเนินการ",
@@ -6785,22 +6801,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "1 ธ.ค.69 ส่งคำแพร้อมเอกสารให้ผู้ร้องทุกข์ทราบ",
       "updatedAt": "2026-12-01T05:05:54.903Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "71/69",
-      "petitionerName": "พล.ต.ต.ลักขณา ศักดิแพทย์",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "1ธ.ค.69 รับคำแก้คำร้องทุกข์",
-      "updatedAt": "2026-12-01T04:02:53.777Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "53/69",
-      "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "30พ.ย.69 แจ้งข้อกฎหมายและข้อเท็จจริงให้ผู้ร้องทุกข์",
-      "updatedAt": "2026-11-30T09:54:34.551Z"
     }
   ]
 }
