@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T10:07:02.941Z",
+  "updatedAt": "2026-12-18T10:08:55.637Z",
   "summary": {
     "total": 221,
     "complaint": 108,
@@ -7,7 +7,7 @@
     "completed": 172,
     "pending": 49,
     "withProceedingNotes": 199,
-    "adminCourt": 15
+    "adminCourt": 16
   },
   "cases": [
     {
@@ -4192,7 +4192,7 @@
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "พ.ต.ท.พิจักษณ์กร โปตระนันทน์",
       "committeeOwnerName": null,
-      "proceedingNote": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ.ค.๖๙​ศาลปาครองสุงสุดให้ทำ",
+      "proceedingNote": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ.ค.๖๙​ศาลปาครองสุงสุดให้ทำ\n18 ธ.ค.69 ศาลปกครองสูงสุด ทำคำให้การแก้คำฟ้องภายใน 14 ม.ค.70",
       "receivedDate": "2024-04-02T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": "2024-11-27T17:17:56.000Z",
@@ -4204,11 +4204,11 @@
       "decisionResult": null,
       "oneDriveUrl": "https://1drv.ms/f/c/54761941eeb3c9f6/Ers_R79yus9IvqhnM0lPdDkBNsfoFMsaRlQU-VXHcmHfnA?e=UrfBoz",
       "remarks": "เดิม: พ.ต.ท.พิจักษ์กร โปตระนันท์",
-      "isOrangeRow": false,
-      "isAdminCourt": false,
-      "adminCourtSource": null,
+      "isOrangeRow": true,
+      "isAdminCourt": true,
+      "adminCourtSource": "both",
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-12-18T10:07:02.941Z"
+      "updatedAt": "2026-12-18T10:08:55.637Z"
     },
     {
       "id": "case-appeal-76-67",
@@ -6646,9 +6646,9 @@
       "type": "อุทธรณ์",
       "blackNumber": "73/67",
       "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ.ค.๖๙​ศาลปาครองสุงสุดให้ทำ",
-      "updatedAt": "2026-12-18T10:07:02.941Z"
+      "changeLabel": "ฟ้องศาลปกครอง, อัปเดตการดำเนินการ",
+      "proceedingSnippet": "18 ธ.ค.69 ศาลปกครองสูงสุด ทำคำให้การแก้คำฟ้องภายใน 14 ม.ค.70",
+      "updatedAt": "2026-12-18T10:08:55.637Z"
     },
     {
       "type": "อุทธรณ์",
