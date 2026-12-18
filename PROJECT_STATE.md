@@ -2,6 +2,11 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-18)
 
+- **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าเว็บ (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:
+  - เพิ่มระบบรหัสเข้าใช้งานก่อนเข้าเว็บ (`src/lib/decision-intake/accessGate.ts`, `/api/decision-intake/auth`) ใช้ HMAC-SHA256 signed `HttpOnly` cookie (`gpc_intake_gate`) รองรับ `DECISION_INTAKE_PASSCODE` (หรือ `MVP_ACCESS_CODE`) แบบ fail-closed พร้อมปุ่มล็อกหน้าจอ และเพิ่มเมนู `"จัดทำฉบับร่างคำวินิจฉัย (PDF)"` ใน `Sidebar.tsx`
+  - สร้างเอนจิน TypeScript ครบวงจรใน `src/lib/decision-intake/` (`proofreader.ts` ตรวจคำผิด ก.พ.ค.ตร. + ดักปี พ.ศ. ผิดปกติ/เลขข้ามเอกสาร, `draftComposer.ts` ต่อท้ายฉบับร่างแบบไม่ทับส่วนที่ล็อกแก้, `docxExporter.ts` ส่งออก `.docx` ๑๘ pt `TH SarabunPSK` + ตราครุฑ `public/documents/garuda.png` + เลขไทยทั้งฉบับ, `store.ts` เก็บ PostgreSQL ตาราง `gpc_decision_intake_cases` อัตโนมัติ + local fallback)
+  - พัฒนา `DecisionIntakeClient.tsx` + `pdfClientProcessor.ts` ใช้ `PDF.js` ดึงข้อความ PDF ดิจิทัลฟรีและแบ่งส่งภาพ PDF สแกนทีละหน้าเข้า `/api/ocr` (รองรับไฟล์ใหญ่เกิน 4.5 MB บน Vercel) พร้อมเก็บภาพหน้า PDF เทียบข้างใน IndexedDB (`decisionIntake.test.ts` **3/3**, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่านทุก routes)
+
 - **สร้างโปรแกรมติดตั้งในเครื่องแบบออฟไลน์ ๑๐๐% (`decision-intake-app/`) สำหรับสนับสนุนนิติกรจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. จากไฟล์ PDF ตามลำดับเวลา (2026-12-18)**:
   - พัฒนาแอปเดี่ยว Python 3.11 stdlib + SQLite WAL (`decision-intake-app/app/db.py`, `server.py`, `Start-Decision-Intake.cmd`, พอร์ต `127.0.0.1:4320`) ไม่พึ่งคลาวด์/ค่า API เก็บงานสำนวนและเอกสารค้างไว้รออัปโหลดเพิ่มในรอบถัดไปได้ต่อเนื่องจนเสร็จ
   - รองรับกล่องรับเอกสารครบ ๖ ประเภท (คำร้องทุกข์, คำแก้คำร้องทุกข์ คู่กรณีที่ ๑/๒/๓... ครั้งที่ ๑, คำชี้แจงคำร้องทุกข์, คำโต้แย้ง/คัดค้านคำแก้คำร้องทุกข์, คำแก้ฯ และคำโต้แย้งครั้งที่ ๒, ๓... เพิ่มรอบได้ไม่จำกัด)

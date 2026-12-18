@@ -15,6 +15,11 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-18)
 
+- **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าหน้า (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:
+  - เพิ่มระบบล็อกรหัสผ่านก่อนเข้าใช้งาน (`src/lib/decision-intake/accessGate.ts`, `/api/decision-intake/auth`, signed `HttpOnly` cookie รองรับ `DECISION_INTAKE_PASSCODE` หรือ `MVP_ACCESS_CODE` แบบ fail-closed พร้อมปุ่มล็อกหน้าจอ)
+  - สร้างเอนจินครบชุดใน `src/lib/decision-intake/` (`types.ts`, `proofreader.ts`, `draftComposer.ts`, `docxExporter.ts` ๑๘ pt `TH SarabunPSK` + `public/documents/garuda.png`, `store.ts` เก็บ PostgreSQL `gpc_decision_intake_cases` อัตโนมัติ + fallback) และ API `/api/decision-intake/cases/**`
+  - พัฒนา UI `/decision-intake` (`DecisionIntakeClient.tsx`, `pdfClientProcessor.ts`, เพิ่มเมนูใน `Sidebar.tsx`) ใช้ `PDF.js` อ่าน PDF ดิจิทัลฟรีในเบราว์เซอร์และแบ่งส่งภาพ PDF สแกนทีละหน้าเข้า `/api/ocr` (แก้ลิมิต 4.5 MB ของ Vercel) พร้อมเก็บภาพเทียบข้างใน IndexedDB (`decisionIntake.test.ts` 3/3 ผ่าน, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่านครบทุก routes)
+
 - **สร้างโปรแกรมติดตั้งในเครื่องแบบออฟไลน์ `decision-intake-app/` สำหรับสนับสนุนนิติกรนำไฟล์ PDF เข้าฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (2026-12-18)**:
   - ออกแบบตามรูปแบบคำวินิจฉัยจริงของ ก.พ.ค.ตร. ปี ๒๕๖๘–๒๕๖๙ (A4, `TH SarabunPSK` ๑๘ pt, ตราครุฑหน้าแรก, เลขหน้าหัวกระดาษ, `thaiDistribute`, เลขไทย `๐–๙` ทั้งฉบับ, ลายมือชื่อกรรมการ ๗ ท่าน, เว้นโครงส่วนดุลยพินิจไว้ให้นิติกรเติมต่อเอง)
   - ฐานข้อมูล SQLite WAL (`app/db.py`) เก็บสำนวนค้างรอเอกสารรอบใหม่ครบทั้ง ๖ กล่อง (คำร้องทุกข์, คำแก้ฯ ครั้งที่ ๑, คำชี้แจง, คำโต้แย้ง, คำแก้ฯ/คำโต้แย้งครั้งถัดไป), เอนจิน OpenThai 2.2.1 OCR (`app/ocr_engine.py`, `judge9.onnx`, 200/250 DPI rescue + Mojibake guard + ภาพหน้า PDF เทียบข้าง), ระบบตรวจคำผิดเฉพาะทางและ "ตัวเลขห้ามผิด" ข้ามเอกสาร (`app/proofreader.py`), ตัวต่อท้ายฉบับร่างแบบไม่เขียนทับส่วนที่นิติกรล็อกแก้ (`app/draft_composer.py`), ตัวส่งออก Word ๑๘ pt (`app/docx_exporter.py`), หน้าจอเว็บ `web/` และตัวเปิด ๑ คลิก `Start-Decision-Intake.cmd` (`http://127.0.0.1:4320`, `unittest` 5/5 ผ่าน, ตรวจ E2E บนเบราว์เซอร์ 0 console errors)

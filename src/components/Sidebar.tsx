@@ -13,6 +13,7 @@ import {
   Scale,
   UserSearch,
   Users,
+  FilePlus2,
 } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/currentUser";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -38,6 +39,11 @@ const navigation = [
       { name: "๒. ร้องทุกข์ — รอง ผบก.–สว.", href: "/analysis?tier=sub_general" },
       { name: "๓. อุทธรณ์ — วินัย/ออกจากราชการ", href: "/analysis?tier=discipline_appeal" },
     ],
+  },
+  {
+    name: "จัดทำฉบับร่างคำวินิจฉัย (PDF)",
+    href: "/decision-intake",
+    icon: FilePlus2,
   },
   { name: "คลังความรู้กฎหมาย", href: "/library", icon: Library },
   { name: "ผู้ใช้งานระบบ", href: "/admin/users", icon: Users, permission: "MANAGE_USERS" as any },

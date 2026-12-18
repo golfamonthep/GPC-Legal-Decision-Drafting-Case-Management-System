@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าหน้า (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:
+  - เพิ่ม `src/lib/decision-intake/` (`accessGate.ts`, `proofreader.ts`, `draftComposer.ts`, `docxExporter.ts` + `public/documents/garuda.png`, `store.ts` PostgreSQL auto-table), API `/api/decision-intake/**`, หน้าเว็บ `/decision-intake` (`DecisionIntakeClient.tsx`, `pdfClientProcessor.ts`, เมนู `Sidebar.tsx`) และ `decisionIntake.test.ts` (`3/3` ผ่าน, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่านครบทุก routes)
+
 - **สร้างโปรแกรมติดตั้งในเครื่องแบบออฟไลน์ `decision-intake-app/` สำหรับสนับสนุนนิติกรนำไฟล์ PDF เข้าฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (2026-12-18)**:
   - รองรับเปิดงานสำนวนเก็บใน SQLite WAL (`app/db.py`), กล่องรับ PDF ๖ ประเภทตามลำดับเวลา (หลายคู่กรณี/หลายรอบ), OpenThai 2.2.1 OCR (`judge9.onnx`, 200/250 DPI rescue, ภาพ PDF เทียบข้าง), ตรวจคำผิดเฉพาะทาง + "ตัวเลขห้ามผิด" ข้ามเอกสาร (`app/proofreader.py`), ต่อท้ายฉบับร่างแบบไม่ทับส่วนที่นิติกรล็อกแก้ (`app/draft_composer.py`), ส่งออก Word `.docx` ๑๘ pt ตรงแบบ ก.พ.ค.ตร. พร้อมตราครุฑ (`app/docx_exporter.py`) และเปิดใช้งาน ๑ คลิก `Start-Decision-Intake.cmd` (`http://127.0.0.1:4320`, `unittest` 5/5, ตรวจ E2E บนเบราว์เซอร์ 0 errors)
 
