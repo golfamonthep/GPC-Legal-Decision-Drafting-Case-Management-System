@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T09:42:14.526Z",
+  "updatedAt": "2026-12-18T10:07:02.941Z",
   "summary": {
     "total": 221,
     "complaint": 108,
@@ -4192,7 +4192,7 @@
       "legalCategory": "อุทธรณ์คำสั่ง",
       "legalOfficerName": "พ.ต.ท.พิจักษณ์กร โปตระนันทน์",
       "committeeOwnerName": null,
-      "proceedingNote": "14 ม.ค.69 สิ้นสุดแสวงหาข้อเท็จจริง 30 ม.ค.69 \nวันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ",
+      "proceedingNote": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ.ค.๖๙​ศาลปาครองสุงสุดให้ทำ",
       "receivedDate": "2024-04-02T17:17:56.000Z",
       "dueDate30": null,
       "dueDate60": "2024-11-27T17:17:56.000Z",
@@ -4208,7 +4208,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.657Z",
-      "updatedAt": "2026-12-18T09:42:14.526Z"
+      "updatedAt": "2026-12-18T10:07:02.941Z"
     },
     {
       "id": "case-appeal-76-67",
@@ -6644,18 +6644,18 @@
   "recentChanges": [
     {
       "type": "อุทธรณ์",
+      "blackNumber": "73/67",
+      "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ.ค.๖๙​ศาลปาครองสุงสุดให้ทำ",
+      "updatedAt": "2026-12-18T10:07:02.941Z"
+    },
+    {
+      "type": "อุทธรณ์",
       "blackNumber": "72/67",
       "petitionerName": "ร.ต.อ.อนุพงศ์ กุลโล",
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตัวอย่างให้ออกจากราชการไว้ก่อน ประชุมมีมติครั้งที่ ๕๔/๖๘ เมื่อ ๒๕ พ.ย.๖๘",
-      "updatedAt": "2026-12-18T09:42:14.526Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "73/67",
-      "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "วันประชุม 24 ก.พ.เมื่ออังคารที่ ๑๕ ธ",
       "updatedAt": "2026-12-18T09:42:14.526Z"
     },
     {
