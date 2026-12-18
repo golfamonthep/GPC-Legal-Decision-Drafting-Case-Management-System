@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>โปรแกรมสนับสนุนนิติกร จัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <img src="/assets/garuda.png" alt="ตราครุฑ" class="topbar-emblem" />
+        <div>
+          <div class="topbar-title">ระบบสนับสนุนนิติกร จัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.</div>
+          <div class="topbar-subtitle">อัปโหลด PDF ตามลำดับเวลา · OpenThai 2.2 OCR ออฟไลน์ · ตรวจคำผิดและตัวเลขห้ามผิด · ส่งออก Word ๑๘ pt</div>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span id="ocrEngineBadge" class="pill pill-neutral">กำลังตรวจ OpenThai 2.2 OCR...</span>
+        <span class="pill pill-safe">ออฟไลน์ ๑๐๐% · เก็บฐานข้อมูลในเครื่อง</span>
+      </div>
+    </header>
+
+    <div class="workspace-grid">
+      <!-- Left Rail: Persistent Cases List -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <button id="btnNewCase" class="btn btn-primary btn-full">+ เปิดงานใหม่ (ผู้ร้องทุกข์)</button>
+          <input id="caseSearchInput" type="search" class="input" placeholder="ค้นหาชื่อผู้ร้องทุกข์ / เรื่องดำ..." />
+        </div>
+        <div class="sidebar-section-label">งานสำนวนที่บันทึกไว้ในฐานข้อมูล (<span id="caseCount">0</span>)</div>
+        <div id="caseList" class="case-list"></div>
+      </aside>
+
+      <!-- Main Area -->
+      <main class="main-panel">
+        <!-- Empty State -->
+        <section id="emptyState" class="empty-hero">
+          <div class="empty-hero-card">
+            <img src="/assets/garuda.png" alt="ตราครุฑ" class="hero-emblem" />
+            <h1>จัดทำฉบับร่างคำวินิจฉัยเรื่องร้องทุกข์</h1>
+            <p class="hero-desc">
+              เปิดงานสำนวนไว้เป็นฐานข้อมูลในเครื่อง อัปโหลดไฟล์ PDF ที่ได้รับตามลำดับเวลา
+              (คำร้องทุกข์ · คำแก้ · คำชี้แจง · คำโต้แย้ง) ให้ระบบอ่าน OCR ตรวจคำผิด–ตัวเลขห้ามผิด
+              แล้วนำไปต่อท้ายในฉบับร่างคำวินิจฉัยตามแบบ ก.พ.ค.ตร. ได้ต่อเนื่องจนเสร็จ
+            </p>
+            <div class="hero-steps">
+              <div class="hero-step"><span>๑</span> เปิดงานใหม่ระบุชื่อผู้ร้องทุกข์</div>
+              <div class="hero-step"><span>๒</span> อัปโหลด PDF ลงกล่องเอกสารตามรอบที่ได้รับ</div>
+              <div class="hero-step"><span>๓</span> ตรวจคำผิด–ตัวเลขเทียบภาพ PDF แล้วต่อท้ายร่าง</div>
+              <div class="hero-step"><span>๔</span> ส่งออก Word (.docx) ฟอนต์ ๑๘ pt พร้อมตราครุฑ</div>
+            </div>
+            <button id="btnNewCaseHero" class="btn btn-primary btn-lg">+ เปิดงานสำนวนใหม่</button>
+          </div>
+        </section>
+
+        <!-- Active Case Workspace -->
+        <section id="caseWorkspace" class="case-workspace hidden">
+          <!-- Case Banner -->
+          <div class="case-banner">
+            <div class="case-banner-main">
+              <div class="case-banner-eyebrow">
+                <span id="hdrBlackNo" class="badge badge-navy">เรื่องดำที่ รท. —</span>
+                <span id="hdrDocStats" class="badge badge-slate">๐ เอกสาร</span>
+                <span id="hdrAlertStats" class="badge badge-ok">ไม่มีตัวเลขแจ้งเตือน</span>
+              </div>
+              <h2 id="hdrPetitioner" class="case-banner-title">—</h2>
+              <div id="hdrSubject" class="case-banner-subject">ยังไม่ได้ระบุชื่อเรื่อง (กรอกได้ในข้อมูลหัวเรื่อง หรือให้ OCR ดึงจากคำร้องทุกข์)</div>
+            </div>
+            <div class="case-banner-actions">
+              <button id="btnEditCaseMeta" class="btn btn-secondary">ข้อมูลหัวเรื่อง / คู่กรณี</button>
+              <button id="btnExportDocxTop" class="btn btn-gold">ส่งออก Word (.docx)</button>
+            </div>
+          </div>
+
+          <!-- Cross-Document Number Discrepancy Banner -->
+          <div id="discrepancyBanner" class="alert-banner alert-danger hidden"></div>
+
+          <!-- Navigation Tabs -->
+          <nav class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="intake">
+              ๑. กล่องรับเอกสาร PDF ตามลำดับเวลา
+            </button>
+            <button class="tab-btn" data-tab="review">
+              ๒. ตรวจ OCR · คำผิด · ตัวเลขห้ามผิด
+              <span id="tabReviewBadge" class="tab-badge hidden">0</span>
+            </button>
+            <button class="tab-btn" data-tab="draft">
+              ๓. ฉบับร่างคำวินิจฉัย &amp; ส่งออก Word
+              <span id="tabDraftBadge" class="tab-badge">0</span>
+            </button>
+          </nav>
+
+          <!-- TAB 1: 6-Slot Upload & Chronological Document Queue -->
+          <div id="tab-intake" class="tab-pane active">
+            <div class="section-header">
+              <div>
+                <h3>เลือกกล่องเอกสารที่ต้องการอัปโหลด (รองรับเพิ่มคู่กรณีและเพิ่มรอบได้ไม่จำกัด)</h3>
+                <p class="muted">คลิกเลือกกล่องหรือลากไฟล์ PDF มาวางในกล่องที่ตรงกับเอกสารที่เพิ่งได้รับ ระบบจะอ่าน OpenThai 2.2 OCR แล้วเก็บเข้าสำนวนนี้ทันที</p>
+              </div>
+            </div>
+
+            <div id="slotGrid" class="slot-grid"></div>
+
+            <!-- Upload Drawer / Panel -->
+            <div id="uploadPanel" class="card upload-panel hidden">
+              <div class="upload-panel-head">
+                <div>
+                  <span id="uploadSlotBadge" class="badge badge-navy">กล่องที่ ๑</span>
+                  <h4 id="uploadSlotTitle">อัปโหลดไฟล์ PDF</h4>
+                </div>
+                <button id="btnCloseUpload" class="btn btn-ghost btn-sm">ปิด</button>
+              </div>
+              <form id="uploadForm" class="upload-form">
+                <input type="hidden" id="upSlotType" name="slot_type" />
+                <div class="form-grid">
+                  <div class="field field-wide">
+                    <label>ไฟล์เอกสาร (PDF หรือภาพสแกน PNG/JPG · สูงสุด 50 MB) <span class="req">*</span></label>
+                    <div id="dropZone" class="drop-zone">
+                      <input type="file" id="upFile" name="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp" required />
+                      <div id="dropZoneLabel" class="drop-zone-label">คลิกเลือกไฟล์ PDF หรือลากไฟล์มาวางตรงนี้</div>
+                    </div>
+                  </div>
+                  <div id="upRespondentGroup" class="field">
+                    <label>คู่กรณีในการร้องทุกข์</label>
+                    <select id="upRespondentSelect" class="input"></select>
+                  </div>
+                  <div id="upRespondentNameGroup" class="field">
+                    <label>ชื่อตำแหน่งคู่กรณี (กรณีพิมพ์เพิ่ม/แก้ไข)</label>
+                    <input id="upRespondentName" name="respondent_name" class="input" placeholder="เช่น ผู้บัญชาการตำรวจแห่งชาติ" />
+                  </div>
+                  <div id="upRepGroup" class="field">
+                    <label>โดย / ผู้จัดทำแทน (ถ้ามี)</label>
+                    <input id="upRepresentative" name="representative_name" class="input" placeholder="เช่น ผู้บัญชาการสำนักงานกำลังพล" />
+                  </div>
+                  <div class="field">
+                    <label>ครั้งที่ (รอบเอกสาร)</label>
+                    <input id="upRoundNo" name="round_no" type="number" min="1" max="20" value="1" class="input" />
+                  </div>
+                  <div class="field">
+                    <label>ลงวันที่หนังสือ (เว้นว่างให้ OCR ดึงอัตโนมัติได้)</label>
+                    <input id="upDocDate" name="doc_date_text" class="input" placeholder="เช่น ๔ มีนาคม ๒๕๖๙" />
+                  </div>
+                  <div class="field">
+                    <label>เลขที่หนังสือ (ถ้ามี)</label>
+                    <input id="upDocNo" name="doc_number" class="input" placeholder="เช่น ๐๐๐๙.๒๓๑/๑๒๓๔" />
+                  </div>
+                  <div id="upVerbGroup" class="field hidden">
+                    <label>ถ้อยคำขึ้นต้นในคำวินิจฉัย</label>
+                    <select id="upVerbStyle" name="verb_style" class="input">
+                      <option value="โต้แย้ง">โต้แย้งคำแก้คำร้องทุกข์</option>
+                      <option value="คัดค้าน">คัดค้านคำแก้คำร้องทุกข์</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="upload-options">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="upTrimBoilerplate" name="trim_boilerplate" checked />
+                    ตัดหัวบันทึกข้อความ/เลขหน้า/ลงชื่อท้ายอัตโนมัติ (คงต้นฉบับเต็มไว้ตรวจสอบเสมอ)
+                  </label>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="upForceOcr" name="force_ocr" />
+                    บังคับอ่านด้วย OpenThai 2.2 OCR ทุกหน้า (ใช้เมื่อ PDF มีชั้นข้อความเพี้ยน)
+                  </label>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="upDewarp" name="dewarp" />
+                    แก้ภาพถ่ายกระดาษเอียง/โค้ง (Dewarp · สำหรับภาพถ่ายมือถือ)
+                  </label>
+                </div>
+                <div class="upload-actions">
+                  <button type="submit" id="btnStartUpload" class="btn btn-primary">อัปโหลดและเริ่ม OCR ทันที</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Document Timeline -->
+            <div class="card timeline-card">
+              <div class="card-header">
+                <div>
+                  <h3>ลำดับเอกสารในสำนวนนี้ (เรียงตามลำดับการรับเข้า)</h3>
+                  <p class="muted">เมื่อมีเอกสารรอบใหม่ส่งมาเพิ่มในวันหลัง ให้อัปโหลดเพิ่มด้านบนแล้วกด <strong>"นำเข้าต่อท้ายฉบับร่าง"</strong> ได้ทันที</p>
+                </div>
+              </div>
+              <div id="docTimeline" class="doc-timeline"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Side-by-Side OCR, Spellcheck & Numeric Verification -->
+          <div id="tab-review" class="tab-pane">
+            <div id="reviewEmpty" class="card empty-inline">
+              ยังไม่ได้เลือกเอกสารสำหรับตรวจทาน — กรุณาอัปโหลด PDF หรือคลิก <strong>"ตรวจทาน &amp; นำลงร่าง"</strong> ที่เอกสารในแท็บ ๑
+            </div>
+            <div id="reviewWorkspace" class="review-workspace hidden">
+              <div class="review-toolbar card">
+                <div class="review-doc-switcher">
+                  <label for="reviewDocSelect">เอกสารที่กำลังตรวจ:</label>
+                  <select id="reviewDocSelect" class="input select-wide"></select>
+                  <span id="reviewEnginePill" class="pill pill-neutral">—</span>
+                </div>
+                <div class="review-toolbar-actions">
+                  <button id="btnAutoFix" class="btn btn-secondary">แก้คำผิดอัตโนมัติ &amp; แปลงเลขไทย</button>
+                  <button id="btnReOcrForce" class="btn btn-ghost">อ่าน OCR ใหม่ (ทุกหน้า)</button>
+                  <button id="btnSaveReview" class="btn btn-primary">บันทึกการแก้ไข</button>
+                  <button id="btnAppendToDraft" class="btn btn-success">นำเข้าต่อท้ายฉบับร่าง →</button>
+                </div>
+              </div>
+
+              <!-- Document Metadata Quick Edit -->
+              <div class="card review-meta-bar">
+                <div class="mini-field">
+                  <label>ประเภทกล่อง</label>
+                  <select id="revSlotType" class="input input-sm"></select>
+                </div>
+                <div class="mini-field">
+                  <label>คู่กรณีที่ / ชื่อคู่กรณี</label>
+                  <input id="revRespondentName" class="input input-sm" placeholder="ชื่อตำแหน่งคู่กรณี" />
+                </div>
+                <div class="mini-field">
+                  <label>โดย (ผู้รับมอบ)</label>
+                  <input id="revRepresentative" class="input input-sm" placeholder="ถ้ามี" />
+                </div>
+                <div class="mini-field mini-sm">
+                  <label>ครั้งที่</label>
+                  <input id="revRoundNo" type="number" min="1" class="input input-sm" />
+                </div>
+                <div class="mini-field">
+                  <label>ลงวันที่หนังสือ</label>
+                  <input id="revDocDate" class="input input-sm" placeholder="๔ มีนาคม ๒๕๖๙" />
+                </div>
+                <div class="mini-field">
+                  <label>เลขที่หนังสือ</label>
+                  <input id="revDocNo" class="input input-sm" placeholder="๐๐๐๙.๒๓๑/..." />
+                </div>
+              </div>
+
+              <!-- 3-Column Side-by-Side Auditor -->
+              <div class="review-split">
+                <!-- Left: Original PDF Page Scan -->
+                <div class="card viewer-pane">
+                  <div class="pane-head">
+                    <strong>ภาพหน้า PDF ต้นฉบับ</strong>
+                    <div class="page-nav">
+                      <button id="btnPrevPage" class="btn btn-ghost btn-xs">◀ ก่อนหน้า</button>
+                      <span id="pageIndicator">หน้า 1 / 1</span>
+                      <button id="btnNextPage" class="btn btn-ghost btn-xs">ถัดไป ▶</button>
+                      <button id="btnZoomOut" class="btn btn-ghost btn-xs" title="ย่อ">−</button>
+                      <button id="btnZoomIn" class="btn btn-ghost btn-xs" title="ขยาย">+</button>
+                    </div>
+                  </div>
+                  <div id="pageMetaStrip" class="page-meta-strip"></div>
+                  <div class="image-stage">
+                    <img id="pdfPageImage" alt="หน้าเอกสารต้นฉบับ" />
+                  </div>
+                </div>
+
+                <!-- Center: Editable OCR Text -->
+                <div class="card editor-pane">
+                  <div class="pane-head">
+                    <strong>ข้อความที่จะนำเข้าฉบับร่างคำวินิจฉัย</strong>
+                    <div class="pane-head-right">
+                      <button id="btnRestoreRaw" class="btn btn-ghost btn-xs">ดู/ดึงต้นฉบับ OCR เต็ม</button>
+                    </div>
+                  </div>
+                  <div id="autoFixBanner" class="inline-notice hidden"></div>
+                  <textarea id="reviewTextEditor" class="ocr-editor" spellcheck="false" placeholder="ข้อความที่อ่านได้จาก OCR จะแสดงที่นี่..."></textarea>
+                </div>
+
+                <!-- Right: Numeric Integrity + Spellcheck Panel -->
+                <div class="card audit-pane">
+                  <div class="audit-tabs">
+                    <button class="audit-tab-btn active" data-audit-tab="numbers">
+                      ตัวเลขห้ามผิด (<span id="numCountBadge">0</span>)
+                    </button>
+                    <button class="audit-tab-btn" data-audit-tab="spelling">
+                      ตรวจคำผิด (<span id="spellCountBadge">0</span>)
+                    </button>
+                  </div>
+
+                  <div id="auditNumbersPane" class="audit-list-wrap">
+                    <div class="audit-actions-bar">
+                      <span id="numVerifySummary" class="muted-sm">ยืนยันแล้ว 0/0</span>
+                      <button id="btnVerifyAllNums" class="btn btn-ghost btn-xs">ติ๊กยืนยันทั้งหมด</button>
+                    </div>
+                    <div id="numericAuditList" class="audit-list"></div>
+                  </div>
+
+                  <div id="auditSpellingPane" class="audit-list-wrap hidden">
+                    <div class="audit-actions-bar">
+                      <span id="spellSummaryText" class="muted-sm">ไม่พบคำผิด</span>
+                      <button id="btnAutoFixInline" class="btn btn-ghost btn-xs">แก้คำผิดทั้งหมด</button>
+                    </div>
+                    <div id="spellingIssueList" class="audit-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Draft Blocks & Official A4 Preview + DOCX Export -->
+          <div id="tab-draft" class="tab-pane">
+            <div class="draft-toolbar card">
+              <div>
+                <h3>ฉบับร่างคำวินิจฉัย (ต่อท้ายตามลำดับเวลา · ไม่เขียนทับส่วนที่นิติกรแก้ไขแล้ว)</h3>
+                <p class="muted">เฉพาะส่วนนำเข้าข้อเท็จจริงจากเอกสาร ๑–๖ · ส่วนองค์ประชุม/พิเคราะห์/พิจารณา/ดุลยพินิจเว้นโครงร่างมาตรฐานไว้ให้นิติกรเติมต่อเอง</p>
+              </div>
+              <div class="draft-toolbar-actions">
+                <button id="btnAddTransition" class="btn btn-secondary">+ เพิ่มข้อความกระบวนพิจารณา</button>
+                <button id="btnExportDocx" class="btn btn-gold">ดาวน์โหลด Word (.docx · ๑๘ pt)</button>
+              </div>
+            </div>
+
+            <div class="draft-split">
+              <!-- Left: Editable Ordered Blocks -->
+              <div class="card draft-blocks-pane">
+                <div class="pane-head">
+                  <strong>ลำดับบล็อกเนื้อหาในฉบับร่าง</strong>
+                  <span class="muted-sm">แก้ไขแล้วล็อกอัตโนมัติ</span>
+                </div>
+                <div id="draftBlockList" class="draft-block-list"></div>
+                <div class="export-history-box">
+                  <div class="pane-subhead">ประวัติการส่งออก Word ล่าสุด</div>
+                  <div id="exportHistoryList" class="export-history-list"></div>
+                </div>
+              </div>
+
+              <!-- Right: Official ก.พ.ค.ตร. A4 Paper Preview -->
+              <div class="a4-preview-stage">
+                <div id="a4PreviewSheet" class="a4-sheet"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Case Header Metadata -->
+  <div id="caseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="caseModalTitle">เปิดงานสำนวนใหม่</h3>
+        <button id="btnCloseCaseModal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="caseForm" class="modal-body">
+        <input type="hidden" id="cfCaseId" />
+        <div class="form-grid">
+          <div class="field field-wide">
+            <label>ชื่อ–นามสกุลผู้ร้องทุกข์ (ชื่องานหลัก) <span class="req">*</span></label>
+            <input id="cfPetitionerName" class="input" required placeholder="เช่น พันตำรวจเอก สมชาย  ใจดี (ระบุยศเต็มตามแบบคำวินิจฉัย)" />
+          </div>
+          <div class="field field-wide">
+            <label>ตำแหน่งของผู้ร้องทุกข์ (เว้นว่างให้ OCR ดึงจากคำร้องทุกข์ได้)</label>
+            <input id="cfPetitionerPos" class="input" placeholder="เช่น รองผู้บังคับการ ตำรวจภูธรจังหวัด..." />
+          </div>
+          <div class="field">
+            <label>เรื่องดำที่ รท.</label>
+            <input id="cfBlackNo" class="input" placeholder="เช่น ๗๑/๒๕๖๙" />
+          </div>
+          <div class="field">
+            <label>เรื่องแดงที่ รท. (เว้นว่างได้)</label>
+            <input id="cfRedNo" class="input" placeholder="เว้นว่างไว้เติมหลังมีมติ" />
+          </div>
+          <div class="field">
+            <label>เดือน (หัวคำวินิจฉัย)</label>
+            <input id="cfMonth" class="input" placeholder="เช่น ธันวาคม" />
+          </div>
+          <div class="field">
+            <label>ปี พ.ศ.</label>
+            <input id="cfYear" class="input" value="๒๕๖๙" />
+          </div>
+          <div class="field field-wide">
+            <label>เรื่อง (หัวคำวินิจฉัย)</label>
+            <input id="cfSubject" class="input" placeholder="เช่น ร้องทุกข์กรณีไม่ได้รับความเป็นธรรมในการแต่งตั้งข้าราชการตำรวจ วาระประจำปี ๒๕๖๙" />
+          </div>
+          <div class="field field-wide">
+            <label>รายชื่อคู่กรณีในการร้องทุกข์ (เรียงทีละบรรทัดเป็น ที่ ๑, ที่ ๒, ที่ ๓...)</label>
+            <textarea id="cfRespondents" class="input textarea-sm" rows="3" placeholder="คณะกรรมการข้าราชการตำรวจ&#10;ผู้บัญชาการตำรวจแห่งชาติ&#10;ผู้บัญชาการตำรวจภูธรภาค ๖"></textarea>
+            <span class="field-hint">พิมพ์คู่กรณีบรรทัดละ ๑ ตำแหน่ง หากมีมากกว่า ๑ ราย ระบบจะเรียง ที่ ๑, ที่ ๒, ที่ ๓ ให้อัตโนมัติตามแบบ ก.พ.ค.ตร.</span>
+          </div>
+          <div class="field">
+            <label>ประชุม ก.พ.ค.ตร. ครั้งที่ (เว้นว่างได้)</label>
+            <input id="cfMeetingNo" class="input" placeholder="เช่น .../๒๕๖๙" />
+          </div>
+          <div class="field">
+            <label>วันที่ประชุม (เว้นว่างได้)</label>
+            <input id="cfMeetingDate" class="input" placeholder="เว้นว่างไว้เติมทีหลัง" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="btnDeleteCase" class="btn btn-danger-ghost hidden">ลบงานนี้</button>
+          <div class="modal-foot-right">
+            <button type="button" id="btnCancelCaseModal" class="btn btn-secondary">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary">บันทึกงานสำนวน</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

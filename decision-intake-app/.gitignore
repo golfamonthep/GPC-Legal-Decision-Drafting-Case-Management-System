@@ -1,0 +1,7 @@
+# Local database, uploaded confidential PDFs, rendered pages, and exports
+data/
+__pycache__/
+*.pyc
+*.log
+*.pid
+.pytest_cache/

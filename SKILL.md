@@ -13,6 +13,12 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
+### สรุปสถานะระบบล่าสุด (2026-12-18)
+
+- **สร้างโปรแกรมติดตั้งในเครื่องแบบออฟไลน์ `decision-intake-app/` สำหรับสนับสนุนนิติกรนำไฟล์ PDF เข้าฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (2026-12-18)**:
+  - ออกแบบตามรูปแบบคำวินิจฉัยจริงของ ก.พ.ค.ตร. ปี ๒๕๖๘–๒๕๖๙ (A4, `TH SarabunPSK` ๑๘ pt, ตราครุฑหน้าแรก, เลขหน้าหัวกระดาษ, `thaiDistribute`, เลขไทย `๐–๙` ทั้งฉบับ, ลายมือชื่อกรรมการ ๗ ท่าน, เว้นโครงส่วนดุลยพินิจไว้ให้นิติกรเติมต่อเอง)
+  - ฐานข้อมูล SQLite WAL (`app/db.py`) เก็บสำนวนค้างรอเอกสารรอบใหม่ครบทั้ง ๖ กล่อง (คำร้องทุกข์, คำแก้ฯ ครั้งที่ ๑, คำชี้แจง, คำโต้แย้ง, คำแก้ฯ/คำโต้แย้งครั้งถัดไป), เอนจิน OpenThai 2.2.1 OCR (`app/ocr_engine.py`, `judge9.onnx`, 200/250 DPI rescue + Mojibake guard + ภาพหน้า PDF เทียบข้าง), ระบบตรวจคำผิดเฉพาะทางและ "ตัวเลขห้ามผิด" ข้ามเอกสาร (`app/proofreader.py`), ตัวต่อท้ายฉบับร่างแบบไม่เขียนทับส่วนที่นิติกรล็อกแก้ (`app/draft_composer.py`), ตัวส่งออก Word ๑๘ pt (`app/docx_exporter.py`), หน้าจอเว็บ `web/` และตัวเปิด ๑ คลิก `Start-Decision-Intake.cmd` (`http://127.0.0.1:4320`, `unittest` 5/5 ผ่าน, ตรวจ E2E บนเบราว์เซอร์ 0 console errors)
+
 ### สรุปสถานะระบบล่าสุด (2026-12-01)
 
 - **แก้ไขเปิดดูไฟล์ PDF ในกรอบไม่ได้ทุกฉบับ (`X-Frame-Options: DENY`) และเชื่อมซิงค์กฎหมาย ตร. สดจาก `policeworker.one` (2026-12-01)**:

@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **สร้างโปรแกรมติดตั้งในเครื่องแบบออฟไลน์ `decision-intake-app/` สำหรับสนับสนุนนิติกรนำไฟล์ PDF เข้าฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (2026-12-18)**:
+  - รองรับเปิดงานสำนวนเก็บใน SQLite WAL (`app/db.py`), กล่องรับ PDF ๖ ประเภทตามลำดับเวลา (หลายคู่กรณี/หลายรอบ), OpenThai 2.2.1 OCR (`judge9.onnx`, 200/250 DPI rescue, ภาพ PDF เทียบข้าง), ตรวจคำผิดเฉพาะทาง + "ตัวเลขห้ามผิด" ข้ามเอกสาร (`app/proofreader.py`), ต่อท้ายฉบับร่างแบบไม่ทับส่วนที่นิติกรล็อกแก้ (`app/draft_composer.py`), ส่งออก Word `.docx` ๑๘ pt ตรงแบบ ก.พ.ค.ตร. พร้อมตราครุฑ (`app/docx_exporter.py`) และเปิดใช้งาน ๑ คลิก `Start-Decision-Intake.cmd` (`http://127.0.0.1:4320`, `unittest` 5/5, ตรวจ E2E บนเบราว์เซอร์ 0 errors)
+
 - **แก้ไขเปิดดูไฟล์ PDF ในกรอบไม่ได้ทุกฉบับ (`X-Frame-Options: DENY`) และเชื่อมซิงค์กฎหมาย ตร. สดจาก `policeworker.one` (2026-12-01)**:
   - แก้ `next.config.ts` (`SAMEORIGIN` + `frame-ancestors 'self'` สำหรับ `/documents/:path*` และ `/api/documents/:path*`) และ `src/proxy.ts` (ยกเว้น `documents/`, `pdfjs/`)
   - เพิ่มตัวพรีวิว **PDF.js Canvas** (`PdfCanvasPreview.tsx`, `pdfjs-dist@4.10.38`, `public/pdfjs/`, `GET /api/thai-law/pdf-proxy`) + `policeworkerLive.ts`, `GET /api/thai-law/policeworker`, รีเฟรช `policeworker-regulations.json` สดครบ ๑๒ หมวด **๖๐๔ ฉบับ**, `LawPdfViewerModal.tsx`, `search.ts` (๑๖ ฉบับมี PDF), `PoliceWorkerRegulations.tsx` (`npm test` 117/117, `typecheck` 0 errors, `eslint` 0 errors, `build` 38/38 routes)
