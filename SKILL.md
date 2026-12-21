@@ -15,6 +15,11 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-21)
 
+- **สร้างเว็บไซต์แยกอิสระจากเว็บหลักสำหรับนิติกรไม่เกิน ๑๐ คน (`gpc-drafter-web/`) พร้อม Deploy เป็น Vercel Project แยก (2026-12-21)**:
+  - ออกแบบเป็น Next.js 16.4.6 แยกโฟลเดอร์เดี่ยวเต็มรูปแบบ (`gpc-drafter-web/`, `Root Directory = gpc-drafter-web`) แยกโดเมน ฐานข้อมูล และสิทธิ์เข้าถึงออกจากเว็บหลัก ๑๐๐%
+  - ระบบบัญชีนิติกรจำกัดแข็งไม่เกิน **๑๐ คน** (`src/lib/auth.ts`, `src/lib/db.ts`, `src/lib/sessionServer.ts`, `src/proxy.ts`): เข้ารหัสรหัสผ่าน `scrypt` + salt, คุกกี้เซ็น HMAC-SHA256 `HttpOnly`, Brute-force Rate Limiter (๘ ครั้ง/๑๕ นาที), ตรวจ `isActive` ทุก API, Optimistic Concurrency Lock (`409 Conflict`) กันนิติกรเซฟทับกัน, บันทึก Audit Trail ทุกการล็อกอิน/เพิ่มผู้ใช้/แก้ไข/ส่งออก, และหน้าจัดการนิติกร ๑๐ คน + ประวัติการใช้งาน (`AdminUsersModal.tsx`, `/api/users/**`, `/api/audit`) โดยตั้งบัญชีผู้ดูแลเริ่มต้น `wpp` / `wpp`
+  - เชื่อม PostgreSQL (`pg.Pool` สร้างตาราง `drafter_users`, `drafter_cases`, `drafter_audit_logs` อัตโนมัติ) พร้อมโหมดสำรอง `browser_local` (IndexedDB) + ส่งออก Word ๑๘ pt แบบ stateless (`POST /api/export-docx`) ครบทั้ง ๖ กล่อง PDF + OCR รายหน้า + ตรวจคำผิด/ตัวเลขห้ามผิด + ต่อท้ายฉบับร่าง + ส่งออก `.docx` พร้อมตราครุฑ (`npm test` 3/3, `typecheck` 0 errors, `next build` 15 routes, ตรวจ E2E บนเบราว์เซอร์ 0 console/HTTP>=400 errors)
+
 - **ตรวจเช็คและแก้ไขข้อผิดพลาดเชิงลึกทั้งแอปในเครื่อง (`decision-intake-app/`) และหน้าเว็บ Vercel (`/decision-intake`) (2026-12-21)**:
   - แก้บั๊ก `EROFS: read-only file system` บน Vercel เมื่อ PostgreSQL ออฟไลน์ (503) โดยให้ `store.ts` สลับเป็นโหมด `browser_local` (IndexedDB ใน `browserCaseOps.ts` + `pdfClientProcessor.ts`) พร้อมเพิ่ม `POST /api/decision-intake/export-docx` ส่งออก Word ๑๘ pt แบบ stateless ไม่พึ่ง DB
   - บีบอัดข้อมูล `pages[]` ตัด array `lines[]` ซ้ำซ้อนรองรับไฟล์ PDF หนา ๘๐+ หน้าไม่เกินลิมิต 4.5 MB ของ Vercel, แก้ `login/actions.ts` ให้รีไดเรกต์กลับ `callbackUrl` (เช่น `/decision-intake`) หลังล็อกอิน, ล้าง `react-hooks/set-state-in-effect` / `window.location.href` warning
