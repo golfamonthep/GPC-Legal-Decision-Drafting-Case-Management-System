@@ -143,6 +143,15 @@ function LoginFormInner() {
         <p className="mt-6 text-center text-[11px] text-slate-400">
           ระบบบันทึกประวัติการเข้าใช้งานและแก้ไขสำนวนทุกครั้ง (Audit Trail)
         </p>
+
+        <div className="mt-4 border-t border-slate-200 pt-4 text-center">
+          <p className="text-xs font-bold text-[#12233a]">
+            พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-[#8f6114]">
+            ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+          </p>
+        </div>
       </div>
     </div>
   );

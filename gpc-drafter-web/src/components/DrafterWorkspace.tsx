@@ -834,8 +834,8 @@ export default function DrafterWorkspace() {
             <h1 className="text-base font-bold leading-tight sm:text-lg">
               จัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (๖ กล่อง PDF · OCR · ตัวเลขห้ามผิด)
             </h1>
-            <p className="text-xs text-slate-300">
-              นำเข้าเอกสารตามลำดับเวลา · ต่อท้ายฉบับร่างไม่ทับงานเดิม · ส่งออก Word ๑๘ pt พร้อมตราครุฑ
+            <p className="text-xs text-amber-200/95">
+              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
             </p>
           </div>
         </div>
@@ -2618,6 +2618,16 @@ export default function DrafterWorkspace() {
         </div>
       )}
       </div>
+
+      {/* Official Advisor Credit Footer */}
+      <footer className="mt-6 border-t border-slate-200 bg-white/80 px-5 py-3.5 text-center">
+        <p className="text-xs font-bold text-[#12233a]">
+          พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.{" "}
+          <span className="font-semibold text-[#8f6114]">
+            ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+          </span>
+        </p>
+      </footer>
 
       {/* Toast */}
       {toastMsg && (
