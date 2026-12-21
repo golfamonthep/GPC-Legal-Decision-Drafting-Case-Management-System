@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Plus,
   Search,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Upload,
@@ -62,6 +64,12 @@ const CATEGORY_LABELS: Record<string, string> = {
   year: "ปี พ.ศ.",
 };
 
+const OFFICIAL_PROCEDURAL_TEMPLATES = [
+  "กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์ให้ผู้ร้องทุกข์ทราบแล้ว",
+  "คู่กรณีในการร้องทุกข์ไม่ยื่นคำแก้คำร้องทุกข์ภายในกำหนดระยะเวลา",
+  "กรรมการเจ้าของสำนวนได้มีหนังสือแจ้งให้คู่กรณีส่งเอกสารและพยานหลักฐานเพิ่มเติมแล้ว",
+];
+
 interface MeUser {
   id: string;
   username: string;
@@ -104,6 +112,9 @@ export default function DrafterWorkspace() {
 
   // Upload Panel State
   const [selectedSlot, setSelectedSlot] = useState<IntakeSlotType | null>(null);
+  const [draggingSlot, setDraggingSlot] = useState<IntakeSlotType | null>(null);
+  const [showUploadAdvanced, setShowUploadAdvanced] = useState(false);
+  const uploadFormRef = useRef<HTMLFormElement | null>(null);
   const [upFile, setUpFile] = useState<File | null>(null);
   const [upRespIdx, setUpRespIdx] = useState(1);
   const [upRespName, setUpRespName] = useState("");
@@ -134,12 +145,25 @@ export default function DrafterWorkspace() {
   const [numFilter, setNumFilter] = useState<"all" | "alerts" | "unverified">("all");
   const [autoFixNotice, setAutoFixNotice] = useState("");
 
-  // Draft Block Inline Edits
+  // Draft Block Inline Edits & Procedural Template Drawer
   const [blockDrafts, setBlockDrafts] = useState<Record<string, string>>({});
+  const [showProcPanel, setShowProcPanel] = useState(false);
+  const [procInputText, setProcInputText] = useState(OFFICIAL_PROCEDURAL_TEMPLATES[0]);
+
+  // Mistake-Proofing Guard Modal
+  const [safetyGuard, setSafetyGuard] = useState<{
+    kind: "export" | "append";
+    docId?: string;
+    replaceExisting?: boolean;
+    alertCount: number;
+    discrepancyCount: number;
+    targetDocId?: string;
+  } | null>(null);
 
   // Case Modal State
   const [modalOpen, setModalOpen] = useState(false);
   const [editingExisting, setEditingExisting] = useState(false);
+  const [showMoreCaseFields, setShowMoreCaseFields] = useState(false);
   const [cfPetitionerName, setCfPetitionerName] = useState("");
   const [cfPetitionerPos, setCfPetitionerPos] = useState("");
   const [cfBlackNo, setCfBlackNo] = useState("");
@@ -207,7 +231,7 @@ export default function DrafterWorkspace() {
       }
       const res = await fetch(`/api/cases/${caseId}`, { cache: "no-store" });
       if (res.status === 401) {
-        window.location.assign("/login");
+        window.location.assign("/login?expired=1");
         return null;
       }
       const data = await res.json();
@@ -227,7 +251,7 @@ export default function DrafterWorkspace() {
     fetch("/api/auth/me", { cache: "no-store" })
       .then(async (r) => {
         if (r.status === 401) {
-          window.location.assign("/login");
+          window.location.assign("/login?expired=1");
           return null;
         }
         return r.json();
@@ -283,6 +307,7 @@ export default function DrafterWorkspace() {
 
   function openNewCaseModal() {
     setEditingExisting(false);
+    setShowMoreCaseFields(false);
     setCfPetitionerName("");
     setCfPetitionerPos("");
     setCfBlackNo("");
@@ -300,6 +325,7 @@ export default function DrafterWorkspace() {
     if (!bundle) return;
     const c = bundle.case;
     setEditingExisting(true);
+    setShowMoreCaseFields(true);
     setCfPetitionerName(c.petitionerName);
     setCfPetitionerPos(c.petitionerPosition);
     setCfBlackNo(c.blackNumber);
@@ -417,6 +443,7 @@ export default function DrafterWorkspace() {
   function openSlotUpload(slot: IntakeSlotType) {
     const info = INTAKE_SLOT_CATALOG[slot];
     setSelectedSlot(slot);
+    setShowUploadAdvanced(false);
     setUpFile(null);
     setUpRoundNo(info.defaultRound);
     setUpDocDate("");
@@ -426,6 +453,9 @@ export default function DrafterWorkspace() {
     setUpRespIdx(1);
     setUpRespName(firstResp?.name || "");
     setUpRepName(firstResp?.representative || "");
+    setTimeout(() => {
+      uploadFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 40);
   }
 
   async function handleUploadAndOcr(e: React.FormEvent) {
@@ -591,7 +621,7 @@ export default function DrafterWorkspace() {
     }
   }
 
-  async function handleAppendToDraft(docId: string, replaceExisting = false) {
+  async function executeAppendToDraft(docId: string, replaceExisting = false) {
     if (activeDoc?.id === docId && activeTab === "review") {
       await handleSaveReview(true);
     }
@@ -607,12 +637,31 @@ export default function DrafterWorkspace() {
           "เอกสารนี้อยู่ในฉบับร่างแล้ว ต้องการอัปเดตข้อความของเฉพาะเอกสารนี้ทับในร่างหรือไม่? (ส่วนอื่นคงเดิม)",
         )
       ) {
-        await handleAppendToDraft(docId, true);
+        await executeAppendToDraft(docId, true);
       }
       return;
     }
     notify(String(data.message || "นำเข้าต่อท้ายฉบับร่างแล้ว"), "success");
     setActiveTab("draft");
+  }
+
+  async function handleAppendToDraft(docId: string, replaceExisting = false) {
+    const targetDoc = bundle?.case.documents.find((d) => d.id === docId);
+    const critCount = (targetDoc?.numericAudits || []).filter(
+      (a) => !a.verified && a.severity === "critical",
+    ).length;
+    if (critCount > 0) {
+      setSafetyGuard({
+        kind: "append",
+        docId,
+        replaceExisting,
+        alertCount: critCount,
+        discrepancyCount: 0,
+        targetDocId: docId,
+      });
+      return;
+    }
+    await executeAppendToDraft(docId, replaceExisting);
   }
 
   async function handleDeleteDoc(docId: string) {
@@ -631,22 +680,8 @@ export default function DrafterWorkspace() {
     await patchCase({ action: "reorder_blocks", blockIds: arr.map((b) => b.id) });
   }
 
-  async function handleExportDocx() {
+  async function executeExportDocx(alerts: number) {
     if (!activeCaseId || !bundle) return;
-    const alerts = bundle.case.documents.reduce(
-      (s, d) =>
-        s +
-        d.numericAudits.filter(
-          (a) => !a.verified && (a.severity === "critical" || a.severity === "warning"),
-        ).length,
-      0,
-    );
-    if (alerts > 0) {
-      const ok = confirm(
-        `ยังมีตัวเลขแจ้งเตือนที่ยังไม่ติ๊กยืนยันอีก ${alerts} จุด\nต้องการส่งออกไฟล์ Word (.docx) เลยหรือไม่?`,
-      );
-      if (!ok) return;
-    }
     try {
       let res: Response;
       if (storageBackend === "browser_local") {
@@ -708,6 +743,32 @@ export default function DrafterWorkspace() {
     }
   }
 
+  async function handleExportDocx() {
+    if (!activeCaseId || !bundle) return;
+    const alerts = bundle.case.documents.reduce(
+      (s, d) =>
+        s +
+        d.numericAudits.filter(
+          (a) => !a.verified && (a.severity === "critical" || a.severity === "warning"),
+        ).length,
+      0,
+    );
+    const discCount = bundle.discrepancies.length;
+    if (alerts > 0 || discCount > 0) {
+      const alertedDoc = bundle.case.documents.find((d) =>
+        d.numericAudits.some((a) => !a.verified && (a.severity === "critical" || a.severity === "warning")),
+      );
+      setSafetyGuard({
+        kind: "export",
+        alertCount: alerts,
+        discrepancyCount: discCount,
+        targetDocId: alertedDoc?.id || bundle.case.documents[0]?.id,
+      });
+      return;
+    }
+    await executeExportDocx(0);
+  }
+
   // ---------- Render: Loading Session ----------
   if (!me) {
     return (
@@ -733,6 +794,31 @@ export default function DrafterWorkspace() {
 
   const sortedSlotEntries = Object.values(INTAKE_SLOT_CATALOG).sort((a, b) => a.order - b.order);
 
+  const savedActiveDocText = activeDoc
+    ? activeDoc.editedText || activeDoc.cleanedText || activeDoc.rawText || ""
+    : "";
+  const isEditorDirty = Boolean(activeDoc && editorText !== savedActiveDocText);
+
+  const firstAlertDoc = (bundle?.case.documents || []).find((d) =>
+    (d.numericAudits || []).some(
+      (a) => !a.verified && (a.severity === "critical" || a.severity === "warning"),
+    ),
+  );
+  const firstUndraftedDoc = (bundle?.case.documents || []).find((d) => !d.isInDraft);
+
+  const storageLabel =
+    storageBackend === "postgresql"
+      ? "เก็บงานส่วนกลาง (แชร์ทีม)"
+      : storageBackend === "browser_local"
+        ? "โหมดสำรองในเบราว์เซอร์"
+        : "เก็บงานบนเครื่องเซิร์ฟเวอร์";
+
+  const ocrLabel = ocrCaps.localPythonAvailable
+    ? "อ่านเอกสารพร้อมใช้ (OpenThai 2.2)"
+    : ocrCaps.iappApiConfigured || customIappKey
+      ? "อ่านเอกสารคลาวด์พร้อมใช้ (OpenThai 2.2)"
+      : "อ่าน PDF ดิจิทัลพร้อมใช้";
+
   return (
     <div className="min-h-screen bg-[#f4f6f9]">
       {/* Standalone Judicial Top Navbar */}
@@ -755,20 +841,10 @@ export default function DrafterWorkspace() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200">
-            ฐานข้อมูล:{" "}
-            {storageBackend === "postgresql"
-              ? "PostgreSQL (Cloud)"
-              : storageBackend === "browser_local"
-                ? "IndexedDB ในเครื่องนี้ (Cloud DB ออฟไลน์)"
-                : "Local Store"}
+            {storageLabel}
           </span>
           <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200">
-            OCR:{" "}
-            {ocrCaps.localPythonAvailable
-              ? "OpenThai 2.2 Local"
-              : ocrCaps.iappApiConfigured || customIappKey
-                ? "iApp OpenThai 2.2 Cloud"
-                : "PDF ดิจิทัลฟรี (ใส่ iApp Key สำหรับสแกน)"}
+            {ocrLabel}
           </span>
           {!ocrCaps.localPythonAvailable && !ocrCaps.iappApiConfigured && (
             <button
@@ -776,7 +852,7 @@ export default function DrafterWorkspace() {
               onClick={() => setShowKeyBox((v) => !v)}
               className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/30"
             >
-              {customIappKey ? "เปลี่ยน iApp Key" : "ตั้งค่า iApp OCR Key"}
+              {customIappKey ? "เปลี่ยนรหัสอ่านไฟล์สแกน" : "ใส่รหัสอ่านไฟล์สแกน"}
             </button>
           )}
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
@@ -915,7 +991,7 @@ export default function DrafterWorkspace() {
         <section className="min-w-0 space-y-4">
           {!bundle ? (
             <div className="flex min-h-[65vh] items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              <div className="max-w-xl">
+              <div className="w-full max-w-2xl">
                 <img
                   src="/garuda.png"
                   alt="ตราครุฑ"
@@ -925,13 +1001,37 @@ export default function DrafterWorkspace() {
                   จัดทำฉบับร่างคำวินิจฉัยเรื่องร้องทุกข์
                 </h2>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                  เปิดงานสำนวนค้างไว้ในฐานข้อมูล อัปโหลดไฟล์ PDF ที่ได้รับตามลำดับเวลา (๑–๖)
-                  อ่าน OCR ตรวจคำผิดและตัวเลขห้ามผิด แล้วต่อท้ายลงฉบับร่าง Word ๑๘ pt ได้ต่อเนื่องจนเสร็จ
+                  ทำตาม ๔ ขั้นตอนด้านล่างทีละข้อได้เลย ไม่ต้องจัดหน้า Word เอง และกลับมาอัปโหลดเอกสารรอบใหม่ต่อท้ายได้ตลอดเวลา
                 </p>
+
+                <div className="mt-5 grid grid-cols-2 gap-2.5 text-left sm:grid-cols-4">
+                  {[
+                    { no: "๑", title: "เปิดงานใหม่", desc: "ใส่แค่ชื่อผู้ร้องทุกข์" },
+                    { no: "๒", title: "ลาก PDF ลงกล่อง", desc: "เรียงกล่อง ๑–๖ ตามเวลา" },
+                    { no: "๓", title: "ตรวจตัวเลขห้ามผิด", desc: "เทียบภาพต้นฉบับทีละจุด" },
+                    { no: "๔", title: "โหลด Word ๑๘ pt", desc: "ตราครุฑและเลขไทยครบ" },
+                  ].map((s) => (
+                    <div
+                      key={s.no}
+                      className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/60"
+                    >
+                      <div className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#12233a] text-xs font-bold text-white">
+                        {s.no}
+                      </div>
+                      <div className="mt-1.5 text-xs font-bold text-[#12233a] dark:text-white">
+                        {s.title}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                        {s.desc}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={openNewCaseModal}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#12233a] px-6 py-3 text-sm font-bold text-white hover:bg-[#1c3354]"
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#12233a] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1c3354]"
                 >
                   <Plus className="h-4 w-4" />
                   เปิดงานสำนวนใหม่
@@ -1016,6 +1116,91 @@ export default function DrafterWorkspace() {
                 </div>
               )}
 
+              {/* Zero-Learning-Curve Guided Next-Step Bar */}
+              {(() => {
+                if (bundle.case.documents.length === 0) {
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#12233a]/20 bg-[#edf2f8] px-4 py-3">
+                      <div className="text-sm text-[#12233a]">
+                        <span className="font-bold">ขั้นตอนถัดไป (๑/๓):</span>{" "}
+                        อัปโหลดไฟล์ PDF <strong>&ldquo;๑. คำร้องทุกข์&rdquo;</strong> ลงกล่องด้านล่าง หรือคลิกปุ่มขวาเพื่อเลือกไฟล์ทันที
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("intake");
+                          openSlotUpload("complaint");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#12233a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        อัปโหลดคำร้องทุกข์ทันที
+                      </button>
+                    </div>
+                  );
+                }
+                if (firstAlertDoc) {
+                  const slotShort = INTAKE_SLOT_CATALOG[firstAlertDoc.slotType]?.short || "เอกสาร";
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+                      <div className="text-sm text-amber-950">
+                        <span className="font-bold">ขั้นตอนถัดไป (๒/๓):</span> พบจุดตัวเลขรอตรวจยืนยัน{" "}
+                        <strong>{toThaiDigits(String(totalAlerts))} จุด</strong> ใน{" "}
+                        <strong>{slotShort}</strong> — ตรวจเทียบภาพต้นฉบับก่อนนำเข้าฉบับร่าง
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          selectDocForReview(firstAlertDoc);
+                          setAuditSubTab("numbers");
+                          setNumFilter("alerts");
+                          setActiveTab("review");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-800"
+                      >
+                        เปิดตรวจตัวเลขทันที
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                }
+                if (firstUndraftedDoc) {
+                  const slotShort = INTAKE_SLOT_CATALOG[firstUndraftedDoc.slotType]?.short || "เอกสาร";
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3">
+                      <div className="text-sm text-emerald-950">
+                        <span className="font-bold">ขั้นตอนถัดไป (๒/๓):</span>{" "}
+                        <strong>{slotShort}</strong> ผ่านการตรวจแล้ว — กดนำเข้าต่อท้ายฉบับร่างคำวินิจฉัยได้เลย
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleAppendToDraft(firstUndraftedDoc.id, false)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                      >
+                        นำเข้าต่อท้ายร่างทันที
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3">
+                    <div className="text-sm text-emerald-950">
+                      <span className="font-bold">พร้อมใช้งาน (๓/๓):</span>{" "}
+                      นำเข้าเอกสารครบทุกฉบับแล้ว ดาวน์โหลดไฟล์ Word (๑๘ pt) หรืออัปโหลดเอกสารรอบใหม่เพิ่มได้ทันที
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("draft")}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#a8741a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#8f6114]"
+                    >
+                      ดูตัวอย่าง A4 &amp; ดาวน์โหลด Word
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })()}
+
               {/* Navigation Tabs */}
               <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700">
                 {(
@@ -1072,20 +1257,30 @@ export default function DrafterWorkspace() {
                     {sortedSlotEntries.map((slot) => {
                       const count = bundle.case.documents.filter((d) => d.slotType === slot.key).length;
                       const isSel = selectedSlot === slot.key;
+                      const isDraggingHere = draggingSlot === slot.key;
                       return (
                         <div
                           key={slot.key}
                           onClick={() => openSlotUpload(slot.key)}
-                          onDragOver={(e) => e.preventDefault()}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (draggingSlot !== slot.key) setDraggingSlot(slot.key);
+                          }}
+                          onDragLeave={() => {
+                            if (draggingSlot === slot.key) setDraggingSlot(null);
+                          }}
                           onDrop={(e) => {
                             e.preventDefault();
+                            setDraggingSlot(null);
                             openSlotUpload(slot.key);
                             if (e.dataTransfer.files?.[0]) setUpFile(e.dataTransfer.files[0]);
                           }}
                           className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border-2 p-4 transition ${
-                            isSel
-                              ? "border-[#12233a] bg-[#e9eff7] dark:bg-slate-800"
-                              : "border-dashed border-slate-300 bg-white hover:border-[#12233a] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+                            isDraggingHere
+                              ? "border-[#a8741a] bg-amber-50 ring-2 ring-[#a8741a]/40"
+                              : isSel
+                                ? "border-[#12233a] bg-[#e9eff7] dark:bg-slate-800"
+                                : "border-dashed border-slate-300 bg-white hover:border-[#12233a] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
                           }`}
                         >
                           <div>
@@ -1104,12 +1299,12 @@ export default function DrafterWorkspace() {
                               </span>
                             </div>
                             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                              {slot.description}
+                              {isDraggingHere ? "ปล่อยไฟล์ PDF เพื่ออัปโหลดลงกล่องนี้ทันที" : slot.description}
                             </p>
                           </div>
                           <div className="flex items-center justify-between text-xs font-semibold text-[#12233a] dark:text-amber-300">
                             <span className="inline-flex items-center gap-1">
-                              <Upload className="h-3.5 w-3.5" /> อัปโหลด PDF ลงกล่องนี้
+                              <Upload className="h-3.5 w-3.5" /> คลิกหรือลาก PDF มาวาง
                             </span>
                             <span>{slot.actor}</span>
                           </div>
@@ -1121,6 +1316,7 @@ export default function DrafterWorkspace() {
                   {/* Upload Form Panel */}
                   {selectedSlot && (
                     <form
+                      ref={uploadFormRef}
                       onSubmit={handleUploadAndOcr}
                       className="space-y-4 rounded-2xl border-2 border-[#12233a] bg-white p-5 shadow-md dark:bg-slate-900"
                     >
@@ -1236,30 +1432,6 @@ export default function DrafterWorkspace() {
                           />
                         </div>
 
-                        <div>
-                          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                            ลงวันที่หนังสือ (เว้นว่างให้ OCR ดึงอัตโนมัติ)
-                          </label>
-                          <input
-                            value={upDocDate}
-                            onChange={(e) => setUpDocDate(e.target.value)}
-                            placeholder="เช่น ๔ มีนาคม ๒๕๖๙"
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                            เลขที่หนังสือ (ถ้ามี)
-                          </label>
-                          <input
-                            value={upDocNo}
-                            onChange={(e) => setUpDocNo(e.target.value)}
-                            placeholder="เช่น ๐๐๐๙.๒๓๑/๑๒๓๔"
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                          />
-                        </div>
-
                         {(selectedSlot === "rebuttal_1" || selectedSlot === "rebuttal_next") && (
                           <div>
                             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -1277,31 +1449,74 @@ export default function DrafterWorkspace() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap gap-4 border-t border-slate-200 pt-3 text-xs text-slate-700 dark:text-slate-300">
-                        <label className="inline-flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={upTrimBoilerplate}
-                            onChange={(e) => setUpTrimBoilerplate(e.target.checked)}
-                          />
-                          ตัดหัวบันทึกข้อความ/เลขหน้า/ลงชื่อท้ายอัตโนมัติ
-                        </label>
-                        <label className="inline-flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={upForceOcr}
-                            onChange={(e) => setUpForceOcr(e.target.checked)}
-                          />
-                          บังคับอ่านด้วย OpenThai 2.2 OCR ทุกหน้า
-                        </label>
-                        <label className="inline-flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={upDewarp}
-                            onChange={(e) => setUpDewarp(e.target.checked)}
-                          />
-                          แก้ภาพถ่ายมือถือเอียง/โค้ง (Dewarp)
-                        </label>
+                      <div className="border-t border-slate-200 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowUploadAdvanced((v) => !v)}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#12233a]"
+                        >
+                          {showUploadAdvanced ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                          ตั้งค่าเพิ่มเติม (วันที่หนังสือ / เลขที่หนังสือ / โหมดภาพถ่ายมือถือ — ปกติระบบดึงให้อัตโนมัติ)
+                        </button>
+
+                        {showUploadAdvanced && (
+                          <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3.5">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                              <div>
+                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                  ลงวันที่หนังสือ (เว้นว่างให้ OCR ดึงอัตโนมัติ)
+                                </label>
+                                <input
+                                  value={upDocDate}
+                                  onChange={(e) => setUpDocDate(e.target.value)}
+                                  placeholder="เช่น ๔ มีนาคม ๒๕๖๙"
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                  เลขที่หนังสือ (ถ้ามี)
+                                </label>
+                                <input
+                                  value={upDocNo}
+                                  onChange={(e) => setUpDocNo(e.target.value)}
+                                  placeholder="เช่น ๐๐๐๙.๒๓๑/๑๒๓๔"
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                                />
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-4 text-xs text-slate-700">
+                              <label className="inline-flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={upTrimBoilerplate}
+                                  onChange={(e) => setUpTrimBoilerplate(e.target.checked)}
+                                />
+                                ตัดหัวบันทึกข้อความ/เลขหน้า/ลงชื่อท้ายอัตโนมัติ
+                              </label>
+                              <label className="inline-flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={upForceOcr}
+                                  onChange={(e) => setUpForceOcr(e.target.checked)}
+                                />
+                                บังคับอ่านด้วย OpenThai 2.2 OCR ทุกหน้า
+                              </label>
+                              <label className="inline-flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={upDewarp}
+                                  onChange={(e) => setUpDewarp(e.target.checked)}
+                                />
+                                แก้ภาพถ่ายมือถือเอียง/โค้ง (Dewarp)
+                              </label>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {uploadProgress && (
@@ -1465,7 +1680,12 @@ export default function DrafterWorkspace() {
                             ))}
                           </select>
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isEditorDirty && (
+                            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                              มีการแก้ไขที่ยังไม่บันทึก
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => void handleAutoFix()}
@@ -1856,18 +2076,7 @@ export default function DrafterWorkspace() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          const txt = prompt(
-                            "พิมพ์ข้อความกระบวนพิจารณาที่ต้องการเพิ่มต่อท้ายฉบับร่าง:",
-                            "กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์ให้ผู้ร้องทุกข์ทราบแล้ว",
-                          );
-                          if (txt?.trim()) {
-                            void patchCase(
-                              { action: "add_block", title: "ข้อความกระบวนพิจารณา", content: txt.trim() },
-                              "เพิ่มข้อความกระบวนพิจารณาต่อท้ายฉบับร่างแล้ว",
-                            );
-                          }
-                        }}
+                        onClick={() => setShowProcPanel((v) => !v)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
                       >
                         + เพิ่มข้อความกระบวนพิจารณา
@@ -1882,6 +2091,60 @@ export default function DrafterWorkspace() {
                       </button>
                     </div>
                   </div>
+
+                  {showProcPanel && (
+                    <div className="space-y-2.5 rounded-xl border border-[#12233a]/25 bg-white p-4 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#12233a]">
+                          เลือกถ้อยคำกระบวนพิจารณามาตรฐาน ก.พ.ค.ตร. หรือพิมพ์เองเพื่อต่อท้ายร่าง:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowProcPanel(false)}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                        >
+                          ปิด
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {OFFICIAL_PROCEDURAL_TEMPLATES.map((tpl, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setProcInputText(tpl)}
+                            className="rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-left text-[11px] font-semibold text-slate-700 hover:border-[#12233a] hover:bg-[#edf2f8]"
+                          >
+                            {tpl}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          value={procInputText}
+                          onChange={(e) => setProcInputText(e.target.value)}
+                          className="min-w-[260px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!procInputText.trim()) return;
+                            void patchCase(
+                              {
+                                action: "add_block",
+                                title: "ข้อความกระบวนพิจารณา",
+                                content: procInputText.trim(),
+                              },
+                              "เพิ่มข้อความกระบวนพิจารณาต่อท้ายฉบับร่างแล้ว",
+                            );
+                            setShowProcPanel(false);
+                          }}
+                          className="rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                        >
+                          เพิ่มต่อท้ายร่าง
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.9fr_1.15fr]">
                     {/* Left: Ordered Editable Blocks */}
@@ -2124,41 +2387,14 @@ export default function DrafterWorkspace() {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-800">
-                    ตำแหน่งของผู้ร้องทุกข์ (เว้นว่างให้ OCR ดึงจากคำร้องทุกข์ได้)
-                  </label>
-                  <input
-                    value={cfPetitionerPos}
-                    onChange={(e) => setCfPetitionerPos(e.target.value)}
-                    placeholder="เช่น รองผู้บังคับการ ตำรวจภูธรจังหวัด..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
-                </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">เรื่องดำที่ รท.</label>
+                  <label className="mb-1 block text-xs font-bold text-slate-800">
+                    เรื่องดำที่ รท. (เว้นว่างไว้เติมทีหลังได้)
+                  </label>
                   <input
                     value={cfBlackNo}
                     onChange={(e) => setCfBlackNo(e.target.value)}
                     placeholder="เช่น ๗๑/๒๕๖๙"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">เรื่องแดงที่ รท.</label>
-                  <input
-                    value={cfRedNo}
-                    onChange={(e) => setCfRedNo(e.target.value)}
-                    placeholder="เว้นว่างไว้เติมหลังมีมติ"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">เดือน (หัวคำวินิจฉัย)</label>
-                  <input
-                    value={cfMonth}
-                    onChange={(e) => setCfMonth(e.target.value)}
-                    placeholder="เช่น ธันวาคม"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
@@ -2171,44 +2407,95 @@ export default function DrafterWorkspace() {
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-800">เรื่อง (หัวคำวินิจฉัย)</label>
-                  <input
-                    value={cfSubject}
-                    onChange={(e) => setCfSubject(e.target.value)}
-                    placeholder="เช่น ร้องทุกข์กรณีไม่ได้รับความเป็นธรรมในการแต่งตั้งข้าราชการตำรวจ วาระประจำปี ๒๕๖๙"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
-                </div>
-                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-bold text-slate-800">
-                    รายชื่อคู่กรณีในการร้องทุกข์ (บรรทัดละ ๑ ตำแหน่ง เรียงเป็น ที่ ๑, ที่ ๒, ที่ ๓...)
+                    รายชื่อคู่กรณีในการร้องทุกข์ (บรรทัดละ ๑ ตำแหน่ง — เว้นว่างได้)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={cfRespondents}
                     onChange={(e) => setCfRespondents(e.target.value)}
                     placeholder={"คณะกรรมการข้าราชการตำรวจ\nผู้บัญชาการตำรวจแห่งชาติ"}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">ประชุมครั้งที่</label>
-                  <input
-                    value={cfMeetingNo}
-                    onChange={(e) => setCfMeetingNo(e.target.value)}
-                    placeholder="เว้นว่างได้"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
+
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreCaseFields((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#12233a] hover:underline"
+                  >
+                    {showMoreCaseFields ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                    {showMoreCaseFields
+                      ? "ซ่อนรายละเอียดเพิ่มเติม"
+                      : "กรอกรายละเอียดเพิ่มเติม (ตำแหน่ง / เรื่อง / เลขแดง / วันประชุม — ปกติเว้นว่างได้)"}
+                  </button>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">วันที่ประชุม</label>
-                  <input
-                    value={cfMeetingDate}
-                    onChange={(e) => setCfMeetingDate(e.target.value)}
-                    placeholder="เว้นว่างได้"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  />
-                </div>
+
+                {showMoreCaseFields && (
+                  <>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-bold text-slate-800">
+                        ตำแหน่งของผู้ร้องทุกข์ (เว้นว่างให้ OCR ดึงจากคำร้องทุกข์ได้)
+                      </label>
+                      <input
+                        value={cfPetitionerPos}
+                        onChange={(e) => setCfPetitionerPos(e.target.value)}
+                        placeholder="เช่น รองผู้บังคับการ ตำรวจภูธรจังหวัด..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-800">เรื่องแดงที่ รท.</label>
+                      <input
+                        value={cfRedNo}
+                        onChange={(e) => setCfRedNo(e.target.value)}
+                        placeholder="เว้นว่างไว้เติมหลังมีมติ"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-800">เดือน (หัวคำวินิจฉัย)</label>
+                      <input
+                        value={cfMonth}
+                        onChange={(e) => setCfMonth(e.target.value)}
+                        placeholder="เช่น ธันวาคม"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-bold text-slate-800">เรื่อง (หัวคำวินิจฉัย)</label>
+                      <input
+                        value={cfSubject}
+                        onChange={(e) => setCfSubject(e.target.value)}
+                        placeholder="เช่น ร้องทุกข์กรณีไม่ได้รับความเป็นธรรมในการแต่งตั้งข้าราชการตำรวจ วาระประจำปี ๒๕๖๙"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-800">ประชุมครั้งที่</label>
+                      <input
+                        value={cfMeetingNo}
+                        onChange={(e) => setCfMeetingNo(e.target.value)}
+                        placeholder="เว้นว่างได้"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-800">วันที่ประชุม</label>
+                      <input
+                        value={cfMeetingDate}
+                        onChange={(e) => setCfMeetingDate(e.target.value)}
+                        placeholder="เว้นว่างได้"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-between border-t border-slate-200 pt-4">
@@ -2251,6 +2538,84 @@ export default function DrafterWorkspace() {
           onClose={() => setAdminModalOpen(false)}
           onNotify={notify}
         />
+      )}
+
+      {/* Mistake-Proofing Safety Guard Modal (Unverified Numbers / Cross-Doc Discrepancies) */}
+      {safetyGuard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  ยังมีจุดตัวเลขเสี่ยงผิดเพี้ยนที่ยังไม่ยืนยัน
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {safetyGuard.alertCount > 0 && (
+                    <>
+                      พบตัวเลขแจ้งเตือนที่ยังไม่ติ๊กยืนยัน{" "}
+                      <strong className="text-red-700">
+                        {toThaiDigits(String(safetyGuard.alertCount))} จุด
+                      </strong>{" "}
+                    </>
+                  )}
+                  {safetyGuard.discrepancyCount > 0 && (
+                    <>
+                      และเลขคำสั่ง/เลขคดีต่างกัน ๑ หลักข้ามเอกสาร{" "}
+                      <strong className="text-red-700">
+                        {toThaiDigits(String(safetyGuard.discrepancyCount))} คู่
+                      </strong>
+                    </>
+                  )}
+                  <br />
+                  แนะนำให้ตรวจเทียบภาพต้นฉบับก่อน เพื่อป้องกันตัวเลขผิดพลาดในฉบับร่างคำวินิจฉัย
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3.5">
+              <button
+                type="button"
+                onClick={() => setSafetyGuard(null)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const guard = safetyGuard;
+                  setSafetyGuard(null);
+                  if (guard.kind === "export") {
+                    void executeExportDocx(guard.alertCount);
+                  } else if (guard.docId) {
+                    void executeAppendToDraft(guard.docId, Boolean(guard.replaceExisting));
+                  }
+                }}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              >
+                {safetyGuard.kind === "export" ? "ดาวน์โหลด Word เลย" : "นำเข้าต่อท้ายร่างเลย"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = bundle?.case.documents.find((d) => d.id === safetyGuard.targetDocId);
+                  setSafetyGuard(null);
+                  if (target) {
+                    selectDocForReview(target);
+                    setAuditSubTab("numbers");
+                    setNumFilter("alerts");
+                    setActiveTab("review");
+                  }
+                }}
+                className="rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+              >
+                กลับไปตรวจตัวเลขก่อน (แนะนำ)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       </div>
 

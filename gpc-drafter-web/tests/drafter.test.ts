@@ -189,7 +189,7 @@ test("Proofreader, statute-year guard, non-destructive append & Official 18pt DO
         pageNo: 1,
         extractionMode: "digital_pdf",
         avgConfidence: 1,
-        text: "พระราชบัญญัติวิธีพิจารณา พ.ศ. ๒๕๐๒ แต่มีวาระประจำปี ๒๕๐๘ ตามคำสั่ง ตร. ที่ ๒๕๖/๒๕๖๘",
+        text: "พระราชบัญญัติวิธีพิจารณา พ.ศ. ๒๕๐๒ แต่มีวาระประจำปี ๒๕๐๘ ตามคำสั่ง ตร. ที่ ๒๕๖/๒๕๖๘ หมู่ที่ ไ ข้อ อ้างอิง",
         lines: [],
       },
     ],
@@ -197,6 +197,8 @@ test("Proofreader, statute-year guard, non-destructive append & Official 18pt DO
   );
   assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๒")), false);
   assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๘")), true);
+  assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue === "หมู่ที่ ไ"), true);
+  assert.equal(audits.some((a) => a.rawValue.includes("ข้อ อ้าง")), false);
 
   const audits2 = extractNumericAudits(
     "d2",

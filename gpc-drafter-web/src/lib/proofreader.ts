@@ -495,6 +495,36 @@ export function extractNumericAudits(
         });
       }
     }
+
+    // OpenThai 2.2 -> 2.3 isolated-digit guard: catch single-char lookalikes after numeric Thai labels
+    // e.g. "หมู่ที่ ไ", "ครั้งที่ ว", "ข้อ อ", "มาตรา O" where OCR misread a digit as Thai/Latin letter
+    const isolatedDigitMisreadRe =
+      /((?:หมู่ที่|ครั้งที่|ข้อ|มาตรา|ลำดับที่|ฉบับที่|ชุดที่|หน้า)\s+[ไวอZlIOSB])(?=\s|$|[.,/)])/g;
+    for (const m of text.matchAll(isolatedDigitMisreadRe)) {
+      const rawVal = (m[1] || "").replace(/\s+/g, " ").trim();
+      const idx = m.index ?? 0;
+      const key = `ocr_digit_misread:${idx}`;
+      if (!rawVal || seen.has(key)) continue;
+      seen.add(key);
+      const ctx = text
+        .slice(Math.max(0, idx - 28), Math.min(text.length, idx + m[0].length + 28))
+        .replace(/\s+/g, " ")
+        .trim();
+      const conf = lookupLineConfidence(rawVal, pg.lines);
+      items.push({
+        id: `${docId}_num_${seq++}`,
+        docId,
+        pageNo: pg.pageNo,
+        category: "statute",
+        rawValue: rawVal,
+        normalizedThai: toThaiDigits(rawVal),
+        context: ctx,
+        lineConfidence: Math.round(conf * 10000) / 10000,
+        severity: "critical",
+        note: "สงสัย OCR อ่านตัวเลขเดี่ยวเพี้ยนเป็นตัวอักษร (เช่น ไ/ว/อ/O/Z แทนตัวเลข) โปรดตรวจเทียบภาพ PDF ต้นฉบับ",
+        verified: prevVerified.has(`${pg.pageNo}:${rawVal}`),
+      });
+    }
   }
   return items;
 }

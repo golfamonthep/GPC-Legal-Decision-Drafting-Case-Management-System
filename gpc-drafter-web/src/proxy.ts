@@ -73,6 +73,17 @@ export default async function proxy(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   if (isPublicPath(pathname)) {
     if (pathname === "/login") {
+      if (req.nextUrl.searchParams.has("expired")) {
+        const res = NextResponse.next();
+        res.cookies.set(SESSION_COOKIE_NAME, "", {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 0,
+        });
+        return res;
+      }
       const ok = await verifyTokenEdge(req.cookies.get(SESSION_COOKIE_NAME)?.value);
       if (ok) {
         const homeUrl = req.nextUrl.clone();

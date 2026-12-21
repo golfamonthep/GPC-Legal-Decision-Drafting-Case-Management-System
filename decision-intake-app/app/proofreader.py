@@ -561,6 +561,30 @@ def extract_numeric_audits(
                     "verified": 0,
                 })
 
+        # OpenThai 2.2 -> 2.3 isolated-digit guard: catch single-char lookalikes after numeric Thai labels
+        iso_re = re.compile(
+            r"((?:หมู่ที่|ครั้งที่|ข้อ|มาตรา|ลำดับที่|ฉบับที่|ชุดที่|หน้า)\s+[ไวอZlIOSB])(?=\s|$|[.,/)])"
+        )
+        for m in iso_re.finditer(text):
+            raw_val = re.sub(r"\s+", " ", m.group(1)).strip()
+            key = ("ocr_digit_misread", m.start())
+            if key in seen_in_page or not raw_val:
+                continue
+            seen_in_page.add(key)
+            ctx = re.sub(r"\s+", " ", text[max(0, m.start() - 28): min(len(text), m.end() + 28)]).strip()
+            conf = _lookup_line_confidence(raw_val, lines)
+            items.append({
+                "page_no": pno,
+                "category": "statute",
+                "raw_value": raw_val,
+                "normalized_thai": to_thai_digits(raw_val),
+                "context": ctx,
+                "line_confidence": round(conf, 4),
+                "severity": "critical",
+                "note": "สงสัย OCR อ่านตัวเลขเดี่ยวเพี้ยนเป็นตัวอักษร (เช่น ไ/ว/อ/O/Z แทนตัวเลข) โปรดตรวจเทียบภาพ PDF ต้นฉบับ",
+                "verified": 0,
+            })
+
     return items
 
 

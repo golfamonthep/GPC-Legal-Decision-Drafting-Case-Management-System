@@ -140,7 +140,7 @@ export default function AdminUsersModal({
               </h3>
               <p className="text-xs text-slate-300">
                 ใช้ไปแล้ว {toThaiDigits(String(users.length))} / {toThaiDigits(String(maxUsers))} บัญชี ·{" "}
-                ฐานข้อมูล: {storage === "postgresql" ? "PostgreSQL Cloud" : storage}
+                {storage === "postgresql" ? "ฐานข้อมูลส่วนกลาง (แชร์ทีม)" : "ฐานข้อมูลในเครื่องเซิร์ฟเวอร์"}
               </p>
             </div>
           </div>
