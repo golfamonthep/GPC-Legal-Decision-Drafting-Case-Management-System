@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T06:48:35.595Z",
+  "updatedAt": "2026-12-21T06:50:43.543Z",
   "summary": {
     "total": 223,
     "complaint": 110,
@@ -6648,7 +6648,7 @@
       "registryRedText": null,
       "petitionerName": "พ.ต.อ.พิษณุ ต๊ะปินตา",
       "respondentName": "ผบช.ภ.1",
-      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ไม่ได้ตำแหน่ง รอง ผบก.ภ.จว.อยุธยา)",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้ง วาระ 2569\n(ไม่ได้ตำแหน่ง รอง ผบก.ภ.จว.อยุธยา)",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
@@ -6678,11 +6678,11 @@
       "registryRedText": null,
       "petitionerName": "พ.ต.ท.สิทธินนท์ เอี่ยมโซ้",
       "respondentName": "ผบช.ภ.1",
-      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ไม่ได้ตำแหน่ง รอง ผบก.ภ.จว.อยุธยา)",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งวาระ 2569\n(ขอย้ายระนาบไป ภ.จว.ลพบุรี)",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ภ.จว.อ่างทอง",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : สว.ฝอ.ภ.จว.สิงห์บุรี",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6698,7 +6698,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-21T06:48:35.595Z",
-      "updatedAt": "2026-12-21T06:48:35.595Z"
+      "updatedAt": "2026-12-21T06:50:43.543Z"
     }
   ],
   "recentChanges": [
@@ -6706,9 +6706,9 @@
       "type": "ร้องทุกข์",
       "blackNumber": "161/69",
       "petitionerName": "พ.ต.ท.สิทธินนท์ เอี่ยมโซ้",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ภ.จว.อ่างทอง",
-      "updatedAt": "2026-12-21T06:48:35.595Z"
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.ฝอ.ภ.จว.สิงห์บุรี",
+      "updatedAt": "2026-12-21T06:50:43.543Z"
     },
     {
       "type": "ร้องทุกข์",
