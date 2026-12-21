@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-21T06:53:42.769Z",
+  "updatedAt": "2026-12-21T06:55:59.761Z",
   "summary": {
     "total": 224,
     "complaint": 111,
     "appeal": 113,
     "completed": 172,
     "pending": 52,
-    "withProceedingNotes": 202,
+    "withProceedingNotes": 203,
     "adminCourt": 16
   },
   "cases": [
@@ -3202,7 +3202,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ ร.ต.อ.วิรุฬห์  ขุนนุรักษ์",
       "committeeOwnerName": null,
-      "proceedingNote": null,
+      "proceedingNote": ".....",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3218,7 +3218,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-16T03:28:05.449Z"
+      "updatedAt": "2026-12-21T06:55:59.761Z"
     },
     {
       "id": "case-appeal-10-66",
@@ -6734,6 +6734,14 @@
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
+      "blackNumber": "115/69",
+      "petitionerName": "พ.ต.อ.พสิษฐ์ ก้อนสิน",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": ".....",
+      "updatedAt": "2026-12-21T06:55:59.761Z"
+    },
+    {
+      "type": "ร้องทุกข์",
       "blackNumber": "1621/69",
       "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
       "changeLabel": "เพิ่มคดีใหม่",
@@ -6880,14 +6888,6 @@
       "type": "อุทธรณ์",
       "blackNumber": "31/68",
       "petitionerName": "ด.ต.สิทธิพร ผดุงเดช",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 15 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
-      "updatedAt": "2026-12-14T08:57:42.159Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "32/68",
-      "petitionerName": "จ.ส.ต.ภราดร คงสวัสดิ์",
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 15 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
       "updatedAt": "2026-12-14T08:57:42.159Z"
