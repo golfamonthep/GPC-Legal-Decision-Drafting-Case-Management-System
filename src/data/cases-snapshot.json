@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T06:15:20.373Z",
+  "updatedAt": "2026-12-21T06:17:48.452Z",
   "summary": {
     "total": 222,
     "complaint": 109,
@@ -6647,12 +6647,12 @@
       "redNumber": null,
       "registryRedText": null,
       "petitionerName": "พ.ต.อ.พิษณุ ต๊ะปินตา",
-      "respondentName": "ผบช.ภ.6",
-      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น รอง ผบก.)",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ไม่ได้ตำแหน่ง รอง ผบก.ภ.จว.อยุธยา)",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ภ.จว.อ่างทอง",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6668,23 +6668,23 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-21T06:15:20.373Z",
-      "updatedAt": "2026-12-21T06:15:20.373Z"
+      "updatedAt": "2026-12-21T06:17:48.452Z"
     }
   ],
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "122/69",
-      "petitionerName": "พ.ต.อ.หญิง สันต์ฤทัย ธนปุณยานันท์",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6",
-      "updatedAt": "2026-12-21T06:15:20.373Z"
+      "blackNumber": "153/69",
+      "petitionerName": "พ.ต.อ.พิษณุ ต๊ะปินตา",
+      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ภ.จว.อ่างทอง",
+      "updatedAt": "2026-12-21T06:17:48.452Z"
     },
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "153/69",
-      "petitionerName": "พ.ต.อ.พิษณุ ต๊ะปินตา",
-      "changeLabel": "เพิ่มคดีใหม่",
+      "blackNumber": "122/69",
+      "petitionerName": "พ.ต.อ.หญิง สันต์ฤทัย ธนปุณยานันท์",
+      "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6",
       "updatedAt": "2026-12-21T06:15:20.373Z"
     },
