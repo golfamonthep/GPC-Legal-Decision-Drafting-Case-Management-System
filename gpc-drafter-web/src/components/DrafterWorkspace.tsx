@@ -933,7 +933,7 @@ export default function DrafterWorkspace() {
             สำนวน ({toThaiDigits(String(cases.length))})
           </div>
 
-          <div className="flex max-h-[66vh] flex-col gap-2 overflow-y-auto">
+          <div className="flex max-h-[54vh] flex-1 flex-col gap-2 overflow-y-auto">
             {cases.length === 0 ? (
               <div className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">
                 ยังไม่มีสำนวน
@@ -985,71 +985,72 @@ export default function DrafterWorkspace() {
               })
             )}
           </div>
+
+          {/* Subtle Bottom-Left Patron Card */}
+          <div className="mt-auto flex items-end gap-2.5 overflow-hidden rounded-xl border border-[#7b1120]/15 bg-[#faf6f6] px-3 pt-2.5">
+            <img
+              src="/wichian-portrait.png"
+              alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+              className="h-20 w-auto shrink-0 object-contain object-bottom"
+            />
+            <div className="min-w-0 pb-2.5 leading-snug">
+              <div className="truncate text-xs font-bold text-[#7b1120]">
+                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+              </div>
+              <div className="text-[11px] font-medium text-stone-700">
+                กรรมการ ก.พ.ค.ตร.
+              </div>
+              <div className="text-[10px] text-stone-500">
+                ผู้สนับสนุนและที่ปรึกษาเว็บไซต์
+              </div>
+            </div>
+          </div>
         </aside>
 
         {/* Right Main Panel */}
         <section className="min-w-0 space-y-4">
           {!bundle ? (
-            <div className="overflow-hidden rounded-2xl border border-[#7b1120]/15 bg-white shadow-xs">
-              <div className="grid grid-cols-1 items-center md:grid-cols-[1.25fr_0.95fr]">
-                <div className="p-7 sm:p-10">
-                  <img
-                    src="/kpkt-logo.png"
-                    alt="ตรา ก.พ.ค.ตร."
-                    className="mb-4 h-16 w-16 object-contain"
-                  />
-                  <h2 className="text-2xl font-bold text-[#7b1120]">
-                    จัดทำฉบับร่างคำวินิจฉัย
-                  </h2>
-                  <p className="mt-1.5 text-sm text-stone-600">
-                    นำเข้าเอกสารตามลำดับเวลา ตรวจคำผิด-ตัวเลข และส่งออก Word
-                  </p>
+            <div className="flex min-h-[62vh] items-center justify-center rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
+              <div className="w-full max-w-xl">
+                <img
+                  src="/kpkt-logo.png"
+                  alt="ตรา ก.พ.ค.ตร."
+                  className="mx-auto mb-3.5 h-16 w-16 object-contain"
+                />
+                <h2 className="text-2xl font-bold text-[#7b1120]">
+                  จัดทำฉบับร่างคำวินิจฉัย
+                </h2>
+                <p className="mt-1.5 text-sm text-stone-600">
+                  นำเข้าเอกสารตามลำดับเวลา ตรวจคำผิด-ตัวเลข และส่งออก Word
+                </p>
 
-                  <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {[
-                      { no: "๑", title: "เปิดงาน" },
-                      { no: "๒", title: "อัปโหลด PDF" },
-                      { no: "๓", title: "ตรวจตัวเลข" },
-                      { no: "๔", title: "โหลด Word" },
-                    ].map((s) => (
-                      <div
-                        key={s.no}
-                        className="flex items-center gap-2 rounded-xl border border-stone-200 bg-[#faf8f8] px-3 py-2.5"
-                      >
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#7b1120] text-xs font-bold text-white">
-                          {s.no}
-                        </span>
-                        <span className="text-xs font-bold text-stone-800">{s.title}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={openNewCaseModal}
-                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#7b1120] px-6 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#5e0c17]"
-                  >
-                    <Plus className="h-4 w-4" />
-                    เปิดงานใหม่
-                  </button>
+                <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {[
+                    { no: "๑", title: "เปิดงาน" },
+                    { no: "๒", title: "อัปโหลด PDF" },
+                    { no: "๓", title: "ตรวจตัวเลข" },
+                    { no: "๔", title: "โหลด Word" },
+                  ].map((s) => (
+                    <div
+                      key={s.no}
+                      className="flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-[#faf8f8] px-3 py-2.5"
+                    >
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#7b1120] text-xs font-bold text-white">
+                        {s.no}
+                      </span>
+                      <span className="text-xs font-bold text-stone-800">{s.title}</span>
+                    </div>
+                  ))}
                 </div>
 
-                {/* Right: Dignified Police Crimson Portrait Showcase (Transparent Cutout) */}
-                <div className="relative flex h-full min-h-[320px] flex-col items-center justify-end overflow-hidden bg-gradient-to-b from-[#8b1424] via-[#7b1120] to-[#560a15] px-6 pt-6 text-white">
-                  <img
-                    src="/wichian-portrait.png"
-                    alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-                    className="h-64 w-auto object-contain object-bottom drop-shadow-[0_12px_22px_rgba(0,0,0,0.35)] sm:h-72"
-                  />
-                  <div className="-mx-6 w-[calc(100%+3rem)] border-t border-white/15 bg-[#460811]/90 px-4 py-3 text-center">
-                    <div className="text-sm font-bold text-white">
-                      พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-                    </div>
-                    <div className="text-xs text-amber-200">
-                      กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
-                    </div>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={openNewCaseModal}
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#7b1120] px-6 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#5e0c17]"
+                >
+                  <Plus className="h-4 w-4" />
+                  เปิดงานใหม่
+                </button>
               </div>
             </div>
           ) : (

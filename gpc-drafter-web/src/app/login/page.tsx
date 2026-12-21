@@ -54,48 +54,16 @@ function LoginFormInner() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f9f7f7] px-4 py-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-[#7b1120]/15 bg-white shadow-xl md:grid-cols-[1.05fr_1fr]">
-        {/* Left: Royal Thai Police Crimson Brand Showcase with Transparent Logo & Portrait */}
-        <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#7b1120] via-[#6b0e1b] to-[#4f0913] px-7 pt-7 text-white">
-          <div className="flex items-center gap-3.5">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 border-t-4 border-t-[#7b1120] bg-white shadow-lg">
+        {/* Main Login Form */}
+        <div className="px-8 pb-6 pt-7">
+          <div className="text-center">
             <img
               src="/kpkt-logo.png"
               alt="ตรา ก.พ.ค.ตร."
-              className="h-16 w-16 shrink-0 object-contain drop-shadow-md"
+              className="mx-auto mb-3 h-16 w-16 object-contain"
             />
-            <div>
-              <div className="text-[11px] font-semibold tracking-wide text-amber-200">
-                สำนักงาน ก.พ.ค.ตร.
-              </div>
-              <div className="text-base font-bold leading-snug">
-                คณะกรรมการพิทักษ์ระบบคุณธรรม
-                <br />
-                ข้าราชการตำรวจ
-              </div>
-            </div>
-          </div>
-
-          <div className="relative mt-4 flex flex-col items-center">
-            <img
-              src="/wichian-portrait.png"
-              alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-              className="h-64 w-auto object-contain object-bottom drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)] sm:h-72"
-            />
-            <div className="w-full border-t border-white/15 bg-[#460811]/85 px-4 py-3 text-center backdrop-blur-xs -mx-7">
-              <div className="text-sm font-bold text-white">
-                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-              </div>
-              <div className="text-xs text-amber-200">
-                กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Crisp White Sign-In Form */}
-        <div className="flex flex-col justify-center bg-white p-8 sm:p-10">
-          <div className="border-l-4 border-[#7b1120] pl-3.5">
-            <h1 className="text-xl font-bold text-[#7b1120]">
+            <h1 className="text-lg font-bold text-[#7b1120]">
               ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
             </h1>
             <p className="mt-1 text-xs text-stone-500">
@@ -109,7 +77,7 @@ function LoginFormInner() {
               <p className="mt-1">กรุณาตั้งค่า SESSION_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD บน Vercel</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
                   {error}
@@ -163,10 +131,26 @@ function LoginFormInner() {
               </button>
             </form>
           )}
+        </div>
 
-          <p className="mt-8 text-center text-[11px] text-stone-400">
-            บันทึกประวัติการเข้าใช้งานอัตโนมัติ
-          </p>
+        {/* Subtle Bottom Patron Credit Strip */}
+        <div className="flex items-end gap-3 border-t border-stone-200/80 bg-[#faf6f6] px-6 pt-3">
+          <img
+            src="/wichian-portrait.png"
+            alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+            className="h-20 w-auto shrink-0 object-contain object-bottom"
+          />
+          <div className="pb-3 text-left leading-snug">
+            <div className="text-xs font-bold text-[#7b1120]">
+              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+            </div>
+            <div className="text-[11px] font-medium text-stone-700">
+              กรรมการ ก.พ.ค.ตร.
+            </div>
+            <div className="text-[11px] text-stone-500">
+              ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+            </div>
+          </div>
         </div>
       </div>
     </div>
