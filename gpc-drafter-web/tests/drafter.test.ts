@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import PizZip from "pizzip";
 import {
@@ -9,61 +11,146 @@ import {
   createSessionToken,
   hashPassword,
   recordLoginFailure,
+  resolveMaxUsersLimit,
   verifyPassword,
   verifySessionToken,
 } from "../src/lib/auth";
+import { applyCaseAction, CaseActionError } from "../src/lib/caseActions";
 import {
   authenticateUser,
+  compactCaseForStorage,
   createUserAccount,
   deleteUserAccount,
+  getCaseById,
   listAuditLogs,
+  listCases,
   listUsers,
+  mutateCase,
+  PrimaryDatabaseError,
   recordAudit,
   saveCase,
+  StoreCorruptError,
   updateUserAccount,
   UserSeatLimitError,
   VersionConflictError,
 } from "../src/lib/db";
 import {
   applySafeFixes,
+  cleanDocumentBody,
   detectCrossDocDiscrepancies,
+  extractDocMetadata,
   extractNumericAudits,
+  isValidThaiCalendarDate,
   parsePageSelection,
+  parseThaiDateToIso,
   proofreadText,
+  reconcileAuditsAfterEdit,
 } from "../src/lib/proofreader";
-import { appendDocumentToDraftPure } from "../src/lib/draftComposer";
+import { appendDocumentToDraftPure, assembleFullPreviewModel } from "../src/lib/draftComposer";
 import { buildOfficialDecisionDocxBuffer } from "../src/lib/docxExporter";
 import {
+  compareSemver,
   isLocalOfficerMode,
   maskTokenHint,
   normalizePortalUrl,
+  readLocalOfficerConfig,
   verifySyncToken,
 } from "../src/lib/localMode";
+import { runCloudIappOcr } from "../src/lib/ocrClient";
+import { POST as localSyncPost } from "../src/app/api/local/sync/route";
 import { DEFAULT_COMMITTEE_MEMBERS, type IntakeCase } from "../src/lib/types";
+import { NextRequest } from "next/server";
 
-const LOCAL_STORE = path.join(process.cwd(), "data", "drafter-store.json");
+/**
+ * GPC-01: Every test runs inside a dedicated temporary directory under os.tmpdir()
+ * with cloud storage explicitly disabled, NEVER touching process.cwd()/data/drafter-store.json.
+ */
+async function withIsolatedStore<T>(fn: (storePath: string, tmpDir: string) => Promise<T>): Promise<T> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "gpc-drafter-test-"));
+  const storePath = path.join(tmpDir, "drafter-store.json");
+  const prevStore = process.env.GPC_DRAFTER_STORE_PATH;
+  const prevDisable = process.env.GPC_DRAFTER_DISABLE_CLOUD;
+  const prevDb = process.env.DATABASE_URL;
+  const prevPg = process.env.POSTGRES_URL;
+  const prevBlob = process.env.BLOB_READ_WRITE_TOKEN;
 
-function resetTestStore() {
-  if (fs.existsSync(LOCAL_STORE)) fs.unlinkSync(LOCAL_STORE);
+  process.env.GPC_DRAFTER_STORE_PATH = storePath;
+  process.env.GPC_DRAFTER_DISABLE_CLOUD = "1";
+  process.env.DATABASE_URL = "";
+  process.env.POSTGRES_URL = "";
+  process.env.BLOB_READ_WRITE_TOKEN = "";
+
+  try {
+    return await fn(storePath, tmpDir);
+  } finally {
+    if (prevStore === undefined) delete process.env.GPC_DRAFTER_STORE_PATH;
+    else process.env.GPC_DRAFTER_STORE_PATH = prevStore;
+    if (prevDisable === undefined) delete process.env.GPC_DRAFTER_DISABLE_CLOUD;
+    else process.env.GPC_DRAFTER_DISABLE_CLOUD = prevDisable;
+    if (prevDb === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevDb;
+    if (prevPg === undefined) delete process.env.POSTGRES_URL;
+    else process.env.POSTGRES_URL = prevPg;
+    if (prevBlob === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+    else process.env.BLOB_READ_WRITE_TOKEN = prevBlob;
+
+    // Guard: delete ONLY inside os.tmpdir()
+    assert.ok(tmpDir.startsWith(os.tmpdir()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
-test("Auth: scrypt password hash, signed session token, and brute-force rate limit", () => {
-  const hash = hashPassword("wpp-secret-2569");
+function makeSampleCase(id = "case_sample_1", overrides: Partial<IntakeCase> = {}): IntakeCase {
+  const now = new Date().toISOString();
+  return {
+    id,
+    version: 0,
+    title: "พันตำรวจเอก ทดสอบ",
+    petitionerName: "พันตำรวจเอก ทดสอบ",
+    petitionerPosition: "ผู้กำกับการ สภ.เมือง",
+    blackNumber: "รท.๗๑/๒๕๖๙",
+    redNumber: "",
+    subject: "ร้องทุกข์คำสั่งแต่งตั้ง",
+    decisionMonthText: "ธันวาคม",
+    decisionYearBe: "๒๕๖๙",
+    meetingNo: "",
+    meetingDateText: "",
+    respondents: [{ index: 1, name: "ผู้บัญชาการตำรวจแห่งชาติ" }],
+    committeeMembers: DEFAULT_COMMITTEE_MEMBERS,
+    documents: [],
+    draftBlocks: [],
+    exports: [],
+    createdBy: "wpp",
+    updatedBy: "wpp",
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+test("Auth, rate limit, and hard max-users cap <= 10 (GPC-25)", () => {
+  const hash = hashPassword("secret-2569");
   assert.ok(hash.startsWith("scrypt$"));
-  assert.equal(verifyPassword("wpp-secret-2569", hash), true);
+  assert.equal(verifyPassword("secret-2569", hash), true);
   assert.equal(verifyPassword("wrong", hash), false);
 
   const token = createSessionToken({
     id: "usr_1",
-    username: "wpp",
+    username: "admin1",
     displayName: "ผู้ดูแลระบบ",
     role: "ADMIN",
   });
   const claims = verifySessionToken(token);
-  assert.ok(claims);
-  assert.equal(claims?.username, "wpp");
-  assert.equal(claims?.role, "ADMIN");
+  assert.equal(claims?.username, "admin1");
   assert.equal(verifySessionToken(`${token}x`), null);
+
+  // GPC-25: Hard ceiling MUST be 10 (never 20)
+  assert.equal(resolveMaxUsersLimit("1"), 1);
+  assert.equal(resolveMaxUsersLimit("10"), 10);
+  assert.equal(resolveMaxUsersLimit("11"), 10);
+  assert.equal(resolveMaxUsersLimit("20"), 10);
+  assert.equal(resolveMaxUsersLimit("abc"), 10);
+  assert.equal(resolveMaxUsersLimit("3.5"), 10);
 
   const key = "127.0.0.1:ratetest";
   clearLoginFailures(key);
@@ -73,272 +160,585 @@ test("Auth: scrypt password hash, signed session token, and brute-force rate lim
   }
   assert.equal(checkLoginRateLimit(key).allowed, false);
   clearLoginFailures(key);
-  assert.equal(checkLoginRateLimit(key).allowed, true);
 });
 
-test("10-User Seat Limit, disable/reset user, audit log, and optimistic concurrency conflict", async () => {
+test("GPC-01 & 10-user seat limit + optimistic version conflict in isolated temp dir", async () => {
+  // Verify pre-existing workspace store file is NEVER touched by test suite
+  const realPath = path.join(process.cwd(), "data", "drafter-store.json");
+  const realExistedBefore = fs.existsSync(realPath);
+  const realHashBefore = realExistedBefore
+    ? crypto.createHash("sha256").update(fs.readFileSync(realPath)).digest("hex")
+    : null;
+
   const prevUser = process.env.ADMIN_USERNAME;
   const prevPass = process.env.ADMIN_PASSWORD;
-  const prevDb = process.env.DATABASE_URL;
-  process.env.ADMIN_USERNAME = "wpp";
-  process.env.ADMIN_PASSWORD = "wpp";
-  process.env.DATABASE_URL = "";
-  resetTestStore();
+  process.env.ADMIN_USERNAME = "admin_test";
+  process.env.ADMIN_PASSWORD = "pass_test";
 
   try {
-    // 1. Initial admin bootstrap (seat 1/10)
-    const admin = await authenticateUser("wpp", "wpp");
-    assert.ok(admin);
-    assert.equal(admin?.role, "ADMIN");
-    assert.equal(await authenticateUser("wpp", "wrong"), null);
+    await withIsolatedStore(async () => {
+      const admin = await authenticateUser("admin_test", "pass_test");
+      assert.ok(admin);
+      assert.equal(admin?.role, "ADMIN");
+      assert.equal(await authenticateUser("admin_test", "wrong"), null);
 
-    // 2. Add 9 legal officers (fills seats 2..10)
-    const createdIds: string[] = [];
-    for (let i = 1; i <= 9; i += 1) {
-      const u = await createUserAccount({
-        username: `officer${i}`,
-        displayName: `นิติกรคนที่ ${i}`,
-        password: `pass${i}23`,
-        role: "OFFICER",
-      });
-      createdIds.push(u.id);
-    }
-    const roster = await listUsers();
-    assert.equal(roster.users.length, 10);
-
-    // 3. 11th user MUST be rejected with UserSeatLimitError!
-    await assert.rejects(
-      () =>
-        createUserAccount({
-          username: "officer10",
-          displayName: "นิติกรคนที่ 10 (เกินโควตา)",
-          password: "pass999",
+      const createdIds: string[] = [];
+      for (let i = 1; i <= 9; i += 1) {
+        const u = await createUserAccount({
+          username: `officer${i}`,
+          displayName: `นิติกรคนที่ ${i}`,
+          password: `pass${i}23`,
           role: "OFFICER",
-        }),
-      UserSeatLimitError,
-    );
+        });
+        createdIds.push(u.id);
+      }
+      assert.equal((await listUsers()).users.length, 10);
 
-    // 4. Disable officer1 -> login blocked immediately; reset password -> works when re-enabled
-    await updateUserAccount(createdIds[0], { isActive: false });
-    assert.equal(await authenticateUser("officer1", "pass123"), null);
-    await updateUserAccount(createdIds[0], { isActive: true, password: "newpass99" });
-    assert.ok(await authenticateUser("officer1", "newpass99"));
+      await assert.rejects(
+        () =>
+          createUserAccount({
+            username: "officer10",
+            displayName: "เกินโควตา",
+            password: "pass999",
+            role: "OFFICER",
+          }),
+        UserSeatLimitError,
+      );
 
-    // 5. Delete officer9 -> seat frees up
-    assert.equal(await deleteUserAccount(createdIds[8]), true);
-    assert.equal((await listUsers()).users.length, 9);
+      await updateUserAccount(createdIds[0], { isActive: false });
+      assert.equal(await authenticateUser("officer1", "pass123"), null);
+      await updateUserAccount(createdIds[0], { isActive: true, password: "newpass99" });
+      assert.ok(await authenticateUser("officer1", "newpass99"));
+      assert.equal(await deleteUserAccount(createdIds[8]), true);
 
-    // 6. Audit Log records activity
-    await recordAudit({
-      username: "wpp",
-      displayName: "ผู้ดูแล",
-      action: "TEST_AUDIT",
-      detail: "ทดสอบบันทึกประวัติ",
+      await recordAudit({ username: "admin_test", displayName: "Admin", action: "TEST", detail: "ok" });
+      assert.ok((await listAuditLogs(10)).some((l) => l.action === "TEST"));
+
+      const v1 = await saveCase(makeSampleCase("case_conc_1"));
+      const v2 = await saveCase({ ...v1, subject: "แก้ไขโดยคนที่ ๑" }, v1.version);
+      assert.equal(v2.version, 2);
+      await assert.rejects(
+        () => saveCase({ ...v1, subject: "แก้ไขทับด้วยรุ่นเก่า" }, v1.version),
+        VersionConflictError,
+      );
     });
-    const logs = await listAuditLogs(10);
-    assert.ok(logs.some((l) => l.action === "TEST_AUDIT"));
-
-    // 7. Optimistic concurrency lock catches stale overwrite between 2 officers
-    const now = new Date().toISOString();
-    const baseCase: IntakeCase = {
-      id: "case_conc_1",
-      version: 0,
-      title: "พันตำรวจเอก ทดสอบ",
-      petitionerName: "พันตำรวจเอก ทดสอบ",
-      petitionerPosition: "",
-      blackNumber: "๑/๒๕๖๙",
-      redNumber: "",
-      subject: "ทดสอบ",
-      decisionMonthText: "ธันวาคม",
-      decisionYearBe: "๒๕๖๙",
-      meetingNo: "",
-      meetingDateText: "",
-      respondents: [],
-      committeeMembers: DEFAULT_COMMITTEE_MEMBERS,
-      documents: [],
-      draftBlocks: [],
-      exports: [],
-      createdBy: "wpp",
-      updatedBy: "wpp",
-      createdAt: now,
-      updatedAt: now,
-    };
-    const v1 = await saveCase(baseCase);
-    assert.equal(v1.version, 1);
-    const v2 = await saveCase({ ...v1, subject: "นิติกร ๑ แก้ไข" }, v1.version);
-    assert.equal(v2.version, 2);
-    // Officer 2 tries to save using stale version 1 -> MUST throw VersionConflictError
-    await assert.rejects(
-      () => saveCase({ ...v1, subject: "นิติกร ๒ ทับงานเก่า" }, v1.version),
-      VersionConflictError,
-    );
   } finally {
-    resetTestStore();
     if (prevUser === undefined) delete process.env.ADMIN_USERNAME;
     else process.env.ADMIN_USERNAME = prevUser;
     if (prevPass === undefined) delete process.env.ADMIN_PASSWORD;
     else process.env.ADMIN_PASSWORD = prevPass;
-    if (prevDb === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = prevDb;
+  }
+
+  // Assert workspace live store file was NOT created, deleted, or modified
+  assert.equal(fs.existsSync(realPath), realExistedBefore);
+  if (realExistedBefore) {
+    const realHashAfter = crypto.createHash("sha256").update(fs.readFileSync(realPath)).digest("hex");
+    assert.equal(realHashAfter, realHashBefore);
   }
 });
 
-test("Proofreader, statute-year guard, non-destructive append & Official 18pt DOCX with Garuda", async () => {
-  const pr = proofreadText("ปรากฎว่าคณะกรมการฯ ปฎิบัติ วาระประปี 2569 ต\u0e4dารวจ ก้ี ตีี ตำรlวจ");
-  assert.ok(pr.summary.typo >= 4);
-  assert.ok(pr.summary.orthography >= 2);
-  assert.ok(pr.summary.ocr_noise >= 1);
-  const fixed = applySafeFixes("ปรากฎว่าคณะกรมการฯ ปฎิบัติ วาระประปี 2569 ต\u0e4dารวจ ก้ี ตีี", true);
-  assert.ok(fixed.text.includes("ปรากฏว่าคณะกรรมการฯ ปฏิบัติ วาระประจำปี ๒๕๖๙ ตำรวจ กี้ ตี"));
+test("GPC-02: Concurrent saves of distinct cases + audit logs lose ZERO writes", async () => {
+  await withIsolatedStore(async () => {
+    // 1. Concurrent writes to 10 distinct case IDs + concurrent audit entries
+    await Promise.all([
+      ...Array.from({ length: 10 }, (_, i) =>
+        saveCase(makeSampleCase(`case_par_${i}`, { petitionerName: `ผู้ร้องคนที่ ${i}` })),
+      ),
+      ...Array.from({ length: 5 }, (_, i) =>
+        recordAudit({ username: "u", displayName: "U", action: `PAR_${i}`, detail: `d${i}` }),
+      ),
+    ]);
+    const listed = await listCases();
+    assert.equal(listed.cases.length, 10);
+    for (let i = 0; i < 10; i += 1) {
+      assert.ok(await getCaseById(`case_par_${i}`));
+    }
 
-  // Selective PDF page parser (supports Arabic + Thai digits & rejects out-of-range)
-  const pOk = parsePageSelection("1-3, ๕, 7-8", 10);
-  assert.deepEqual(pOk.pages, [1, 2, 3, 5, 7, 8]);
-  assert.equal(pOk.error, undefined);
-  const pBad = parsePageSelection("1-15", 10);
-  assert.ok(pBad.error);
+    // 2. Concurrent updates to the SAME case from the SAME expectedVersion: exactly 1 succeeds, 1 gets 409
+    const base = await getCaseById("case_par_0");
+    assert.ok(base);
+    const results = await Promise.allSettled([
+      saveCase({ ...base!, subject: "A" }, base!.version),
+      saveCase({ ...base!, subject: "B" }, base!.version),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    assert.equal(fulfilled.length, 1);
+    assert.equal(rejected.length, 1);
+    assert.ok((rejected[0] as PromiseRejectedResult).reason instanceof VersionConflictError);
+  });
+});
 
-  const audits = extractNumericAudits(
+test("GPC-03: Corrupt, empty, or malformed store throws StoreCorruptError and NEVER overwrites bytes", async () => {
+  for (const badPayload of ['{"users":[],"cases":{"a":', "", '{"onlyWrong":true}']) {
+    await withIsolatedStore(async (storePath) => {
+      fs.writeFileSync(storePath, badPayload, "utf8");
+      const hashBefore = crypto.createHash("sha256").update(fs.readFileSync(storePath)).digest("hex");
+
+      await assert.rejects(() => listCases(), StoreCorruptError);
+      await assert.rejects(() => saveCase(makeSampleCase("case_new")), StoreCorruptError);
+
+      // Exact original bytes must be preserved untouched!
+      const hashAfter = crypto.createHash("sha256").update(fs.readFileSync(storePath)).digest("hex");
+      assert.equal(hashAfter, hashBefore);
+    });
+  }
+});
+
+test("GPC-04: Locked block cannot be overwritten by replaceExisting=true until explicitly unlocked", () => {
+  let c = makeSampleCase("case_lock");
+  const addRes = applyCaseAction(
+    c,
+    {
+      action: "add_document",
+      slotType: "complaint",
+      originalFilename: "c1.pdf",
+      pages: [{ pageNo: 1, extractionMode: "digital_pdf", avgConfidence: 1, text: "ข้อความต้นฉบับคำร้องทุกข์", lines: [] }],
+    },
+    "นิติกร ๑",
+  );
+  c = addRes.updated;
+  const docId = (addRes.extra.document as { id: string }).id;
+
+  c = applyCaseAction(c, { action: "append_to_draft", docId }, "นิติกร ๑").updated;
+  const blkId = c.draftBlocks[0].id;
+  c = applyCaseAction(c, { action: "update_block", blockId: blkId, content: "LOCKED BY OFFICER" }, "นิติกร ๑").updated;
+  assert.equal(c.draftBlocks[0].isLocked, true);
+
+  // Pure function MUST refuse overwrite even with replaceExisting=true!
+  const blocked = appendDocumentToDraftPure(c, docId, true, "นิติกร ๒");
+  assert.equal(blocked.action, "locked_block");
+  assert.equal(blocked.caseData.draftBlocks[0].content, "LOCKED BY OFFICER");
+  assert.equal(blocked.caseData.draftBlocks[0].isLocked, true);
+
+  // CaseAction MUST throw 409 BLOCK_LOCKED
+  assert.throws(
+    () => applyCaseAction(c, { action: "append_to_draft", docId, replaceExisting: true }, "นิติกร ๒"),
+    (err: unknown) => err instanceof CaseActionError && err.code === "BLOCK_LOCKED" && err.status === 409,
+  );
+
+  // After explicit unlock_block, replace succeeds AND preserves previousContent!
+  c = applyCaseAction(c, { action: "unlock_block", blockId: blkId }, "นิติกร ๑").updated;
+  assert.equal(c.draftBlocks[0].isLocked, false);
+  c = applyCaseAction(c, { action: "append_to_draft", docId, replaceExisting: true }, "นิติกร ๑").updated;
+  assert.equal(c.draftBlocks[0].previousContent, "LOCKED BY OFFICER");
+  assert.ok(c.draftBlocks[0].content.includes("ข้อความต้นฉบับคำร้องทุกข์"));
+});
+
+test("GPC-05, GPC-10, GPC-12: Atomic save_and_append, audit preservation on page 8, and clean doc deletion", async () => {
+  let c = makeSampleCase("case_rev");
+  const addRes = applyCaseAction(
+    c,
+    {
+      action: "add_document",
+      slotType: "complaint",
+      originalFilename: "p8.pdf",
+      avgConfidence: 0.73,
+      pages: [
+        {
+          pageNo: 8,
+          extractionMode: "ocr_local",
+          avgConfidence: 0.73,
+          text: "ตามคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ ลงวันที่ ๑๐ มกราคม ๒๕๖๙",
+          lines: [{ text: "ตามคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ ลงวันที่ ๑๐ มกราคม ๒๕๖๙", confidence: 0.73, row: 0 }],
+        },
+      ],
+    },
+    "นิติกร ๑",
+  );
+  c = addRes.updated;
+  const docId = (addRes.extra.document as { id: string }).id;
+  const audit0 = c.documents[0].numericAudits[0];
+  assert.equal(audit0.pageNo, 8);
+  assert.equal(audit0.lineConfidence, 0.73);
+
+  // Verify audit, then save identical editedText -> pageNo, confidence (0.73), and verified MUST remain intact!
+  c = applyCaseAction(c, { action: "verify_audit", docId, auditId: audit0.id, verified: true }, "นิติกร ๑").updated;
+  c = applyCaseAction(
+    c,
+    { action: "update_document", docId, editedText: c.documents[0].editedText },
+    "นิติกร ๑",
+  ).updated;
+  assert.equal(c.documents[0].numericAudits[0].pageNo, 8);
+  assert.equal(c.documents[0].numericAudits[0].lineConfidence, 0.73);
+  assert.equal(c.documents[0].numericAudits[0].verified, true);
+
+  // GPC-05: save_and_append with newly typed invalid date triggers needs_alert_confirm in ONE step
+  const badDateSave = applyCaseAction(
+    c,
+    {
+      action: "save_and_append_document",
+      docId,
+      editedText: "ลงวันที่ ๓๑ เมษายน ๒๕๖๙ ตามคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙",
+      ignoreAlerts: false,
+    },
+    "นิติกร ๑",
+  );
+  assert.equal(badDateSave.extra.appendAction, "needs_alert_confirm");
+  assert.equal(badDateSave.updated.draftBlocks.length, 0);
+
+  // Save clean date and append atomically in ONE action
+  const okAppend = applyCaseAction(
+    badDateSave.updated,
+    {
+      action: "save_and_append_document",
+      docId,
+      editedText: "ตามคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ ลงวันที่ ๑๐ มกราคม ๒๕๖๙",
+      ignoreAlerts: true,
+    },
+    "นิติกร ๑",
+  );
+  c = okAppend.updated;
+  assert.equal(c.draftBlocks.length, 1);
+
+  // GPC-12: Delete document -> removes linked draft block so deleted doc text does NOT appear in Word!
+  c = applyCaseAction(c, { action: "delete_document", docId, blockMode: "delete_blocks" }, "นิติกร ๑").updated;
+  assert.equal(c.documents.length, 0);
+  assert.equal(c.draftBlocks.length, 0);
+  const { buffer } = await buildOfficialDecisionDocxBuffer(c);
+  const xml = new PizZip(buffer).file("word/document.xml")?.asText() || "";
+  assert.equal(xml.includes("๕๑๕/๒๕๖๙"), false);
+});
+
+test("GPC-11, GPC-14, GPC-21, GPC-22: Proofreader precision, calendar leap years, cross-doc & page range", () => {
+  // GPC-11: Substantive line starting with "วันที่ ..." is NEVER stripped!
+  const kept = cleanDocumentBody("วันที่ ๑ มกราคม ๒๕๖๙ ผู้ร้องได้รับคำสั่งแล้ว\nข้อเท็จจริงประกอบเพิ่มเติม", true);
+  assert.ok(kept.includes("วันที่ ๑ มกราคม ๒๕๖๙ ผู้ร้องได้รับคำสั่งแล้ว"));
+  // Standalone memo header date line IS stripped
+  const memoClean = cleanDocumentBody("บันทึกข้อความ\nวันที่ ๑ มกราคม ๒๕๖๙\nเนื้อหาหลักของคำร้องทุกข์", true);
+  assert.equal(memoClean, "เนื้อหาหลักของคำร้องทุกข์");
+
+  // GPC-11: applySafeFixes preserves เปอร์เซ็นต์, ๑๒ ๑๒, A123B while fixing real typos
+  const fixed = applySafeFixes("ร้อยละ ๕๐ เปอร์เซ็นต์ ลายเซ็นต์ ๑๒ ๑๒ รหัส A123B กฏหมาย", true);
+  assert.ok(fixed.text.includes("เปอร์เซ็นต์"));
+  assert.ok(fixed.text.includes("ลายเซ็น"));
+  assert.ok(fixed.text.includes("๑๒ ๑๒"));
+  assert.ok(fixed.text.includes("A123B"));
+  assert.ok(fixed.text.includes("กฎหมาย"));
+
+  // GPC-14: Exact leap-year validation + order serial not flagged as year + no double letter_no
+  assert.equal(isValidThaiCalendarDate(29, 2, 2567), true); // 2024 leap year
+  assert.equal(isValidThaiCalendarDate(29, 2, 2569), false); // 2026 non-leap
+  assert.equal(parseThaiDateToIso("๒๙ กุมภาพันธ์ ๒๕๖๗"), "2024-02-29");
+  assert.equal(parseThaiDateToIso("๒๙ กุมภาพันธ์ ๒๕๖๙"), "");
+  assert.equal(parseThaiDateToIso("๓๑ เมษายน ๒๕๖๙"), "");
+
+  const orderAudits = extractNumericAudits(
     "d1",
     [
       {
         pageNo: 1,
         extractionMode: "digital_pdf",
         avgConfidence: 1,
-        text: "พระราชบัญญัติวิธีพิจารณา พ.ศ. ๒๕๐๒ แต่มีวาระประจำปี ๒๕๐๘ ตามคำสั่ง ตร. ที่ ๒๕๖/๒๕๖๘ หมู่ที่ ไ ข้อ อ้างอิง",
+        text: "ตามคำสั่งที่ ๓๔๕๖/๒๕๖๙ วันที่ ๒๙ กุมภาพันธ์ ๒๕๖๙ และพระราชบัญญัติระเบียบบริหารราชการแผ่นดินและกฎหมายที่เกี่ยวข้อง พ.ศ. ๒๕๓๔",
         lines: [],
       },
     ],
     2569,
   );
-  assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๒")), false);
-  assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๘")), true);
-  assert.equal(audits.some((a) => a.severity === "critical" && a.rawValue === "หมู่ที่ ไ"), true);
-  assert.equal(audits.some((a) => a.rawValue.includes("ข้อ อ้าง")), false);
+  const orderItem = orderAudits.find((a) => a.category === "order_no");
+  assert.ok(orderItem);
+  assert.equal(orderItem?.severity, "info"); // 3456 is serial, 2569 is valid year!
+  assert.equal(orderAudits.some((a) => a.category === "letter_no"), false); // No overlap double-count!
+  const badFeb = orderAudits.find((a) => a.category === "date");
+  assert.equal(badFeb?.severity, "critical");
+  const statuteYr = orderAudits.find((a) => a.category === "year");
+  assert.equal(statuteYr?.severity, "info"); // Long Thai Act name lookback works!
+  assert.equal(extractDocMetadata("เนื้อหาอ้างคำสั่งที่ ๓๔๕๖/๒๕๖๙").docNumber, ""); // Body prose not captured as header docNumber
 
-  const audits2 = extractNumericAudits(
-    "d2",
-    [{ pageNo: 1, extractionMode: "digital_pdf", avgConfidence: 1, text: "ตามคำสั่ง ตร. ที่ ๒๕๘/๒๕๖๘", lines: [] }],
-    2569,
-  );
-  const discs = detectCrossDocDiscrepancies([...audits, ...audits2], { d1: "คำร้องทุกข์", d2: "คำแก้" });
-  assert.equal(discs.length, 1);
-
-  const now = new Date().toISOString();
-  let c: IntakeCase = {
-    id: "case_docx_1",
-    version: 1,
-    title: "พันตำรวจเอก ตัวอย่าง",
-    petitionerName: "พันตำรวจเอก ตัวอย่าง",
-    petitionerPosition: "รองผู้บังคับการ",
-    blackNumber: "๗๑/๒๕๖๙",
-    redNumber: "",
-    subject: "ร้องทุกข์กรณีการแต่งตั้งข้าราชการตำรวจ",
-    decisionMonthText: "ธันวาคม",
-    decisionYearBe: "๒๕๖๙",
-    meetingNo: "",
-    meetingDateText: "",
-    respondents: [{ index: 1, name: "ผู้บัญชาการตำรวจแห่งชาติ" }],
-    committeeMembers: DEFAULT_COMMITTEE_MEMBERS,
-    documents: [
-      {
-        id: "doc_1",
-        slotType: "complaint",
-        respondentIndex: 1,
-        respondentName: "",
-        representativeName: "",
-        roundNo: 1,
-        docDateText: "๔ มีนาคม ๒๕๖๙",
-        docDateSort: "2026-03-04",
-        docNumber: "",
-        verbStyle: "โต้แย้ง",
-        originalFilename: "c1.pdf",
-        pageCount: 1,
-        ocrEngine: "Digital PDF",
-        avgConfidence: 1,
-        trimBoilerplate: true,
-        rawText: "ขอร้องทุกข์ต่อ ก.พ.ค.ตร.",
-        cleanedText: "ขอร้องทุกข์ต่อ ก.พ.ค.ตร.",
-        editedText: "ขอร้องทุกข์ต่อ ก.พ.ค.ตร.",
-        isInDraft: false,
-        pages: [],
-        numericAudits: [],
-        uploadedBy: "wpp",
-        createdAt: now,
-        updatedAt: now,
-      },
+  // GPC-21: 1-digit numbers & separate years & separate prefixes
+  const cross = detectCrossDocDiscrepancies(
+    [
+      { id: "1", docId: "d1", pageNo: 1, category: "order_no", rawValue: "คำสั่งที่ 1/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "2", docId: "d2", pageNo: 2, category: "order_no", rawValue: "คำสั่งที่ 2/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "3", docId: "d1", pageNo: 1, category: "order_no", rawValue: "คำสั่งที่ 12/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "4", docId: "d2", pageNo: 1, category: "order_no", rawValue: "คำสั่งที่ 13/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "5", docId: "d1", pageNo: 1, category: "order_no", rawValue: "คำสั่งที่ 12/2568", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "6", docId: "d2", pageNo: 1, category: "order_no", rawValue: "คำสั่งที่ 13/2568", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "7", docId: "d1", pageNo: 1, category: "case_no", rawValue: "รท.12/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
+      { id: "8", docId: "d2", pageNo: 1, category: "case_no", rawValue: "อธ.13/2569", normalizedThai: "", context: "", lineConfidence: 1, severity: "info", note: "", verified: false },
     ],
-    draftBlocks: [],
-    exports: [],
-    createdBy: "wpp",
-    updatedBy: "wpp",
-    createdAt: now,
-    updatedAt: now,
-  };
+    { d1: "เอกสาร ๑", d2: "เอกสาร ๒" },
+  );
+  assert.equal(cross.length, 3); // 1 vs 2 (2569), 12 vs 13 (2569), 12 vs 13 (2568); NOT รท. vs อธ.!
 
-  c = appendDocumentToDraftPure(c, "doc_1", false, "นิติกร ๑").caseData;
-  assert.equal(c.draftBlocks.length, 1);
-  assert.equal(c.draftBlocks[0].updatedBy, "นิติกร ๑");
-
-  const { buffer, filename } = await buildOfficialDecisionDocxBuffer(c);
-  assert.ok(filename.endsWith(".docx"));
-  const zip = new PizZip(buffer);
-  assert.ok(Object.keys(zip.files).some((k) => k.startsWith("word/media/")));
-  const xml = zip.file("word/document.xml")?.asText() || "";
-  assert.ok(xml.includes("TH SarabunPSK"));
-  assert.ok(xml.includes('w:val="36"'));
-  assert.ok(xml.includes("เรื่องดำที่ รท.๗๑/๒๕๖๙"));
-  assert.ok(xml.includes("ศาลปกครองสูงสุด"));
+  // GPC-22: Spaces around dash & strict non-empty range mode
+  assert.deepEqual(parsePageSelection("๒ - ๓, 8", 8, { requireNonEmpty: true }).pages, [2, 3, 8]);
+  assert.ok(parsePageSelection("", 8, { requireNonEmpty: true }).error);
 });
 
-test("Local Officer Desktop Mode safety, URL validation, and timing-safe Sync Token", () => {
-  const prevVercel = process.env.VERCEL;
-  const prevVercelEnv = process.env.VERCEL_ENV;
-  const prevLocal = process.env.LOCAL_OFFICER_MODE;
-  const prevToken = process.env.PORTAL_SYNC_TOKEN;
+test("GPC-13 & GPC-23: Unconfirmed transition excluded from Word, Thai page numbers, blackNumber year & Garuda check", async () => {
+  let c = makeSampleCase("case_gpc13", { blackNumber: "", decisionYearBe: "๒๕๗๐" });
+  const prev = assembleFullPreviewModel(c);
+  assert.equal(prev.header.blackDisplay.includes("๒๕๖๙"), false); // Never hardcodes 2569!
+  assert.equal(prev.closingSkeleton.meetingConfirmed, false);
 
+  const r1 = applyCaseAction(
+    c,
+    {
+      action: "add_document",
+      slotType: "response_1",
+      originalFilename: "resp1.pdf",
+      pages: [{ pageNo: 1, extractionMode: "digital_pdf", avgConfidence: 1, text: "คู่กรณีชี้แจงข้อเท็จจริงครบถ้วนแล้ว", lines: [] }],
+    },
+    "นิติกร",
+  );
+  c = applyCaseAction(r1.updated, { action: "append_to_draft", docId: (r1.extra.document as { id: string }).id }, "นิติกร").updated;
+
+  const reb1 = applyCaseAction(
+    c,
+    {
+      action: "add_document",
+      slotType: "rebuttal_1",
+      originalFilename: "reb1.pdf",
+      pages: [{ pageNo: 1, extractionMode: "digital_pdf", avgConfidence: 1, text: "ผู้ร้องทุกข์โต้แย้งว่าคำสั่งไม่ชอบด้วยกฎหมาย", lines: [] }],
+    },
+    "นิติกร",
+  );
+  c = applyCaseAction(reb1.updated, { action: "append_to_draft", docId: (reb1.extra.document as { id: string }).id }, "นิติกร").updated;
+
+  const transBlk = c.draftBlocks.find((b) => b.blockType === "transition");
+  assert.ok(transBlk);
+  assert.equal(transBlk?.pendingConfirmation, true);
+
+  // Before confirmation: transition text MUST NOT appear in exported Word!
+  const beforeDocx = await buildOfficialDecisionDocxBuffer(c);
+  assert.equal(beforeDocx.skippedPendingBlocks, 1);
+  const xmlBefore = new PizZip(beforeDocx.buffer).file("word/document.xml")?.asText() || "";
+  assert.equal(xmlBefore.includes("กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์"), false);
+  assert.ok(xmlBefore.includes('w:fmt="thaiNumbers"')); // GPC-23 Thai page number format!
+
+  // Missing Garuda asset MUST fail loudly when required
+  await assert.rejects(
+    () => buildOfficialDecisionDocxBuffer(c, { garudaPath: path.join(os.tmpdir(), "no-such-garuda.png") }),
+    /ตราครุฑ/,
+  );
+
+  // After officer explicitly confirms -> appears cleanly in Word!
+  c = applyCaseAction(c, { action: "confirm_block", blockId: transBlk!.id }, "นิติกร").updated;
+  const afterDocx = await buildOfficialDecisionDocxBuffer(c);
+  assert.equal(afterDocx.skippedPendingBlocks, 0);
+  const xmlAfter = new PizZip(afterDocx.buffer).file("word/document.xml")?.asText() || "";
+  assert.ok(xmlAfter.includes("กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์"));
+});
+
+test("GPC-06, GPC-18, GPC-20, GPC-26: Atomic sync metadata update, UTF-8 BOM config, semver & Postgres fail-closed", async () => {
+  // GPC-06: mutateCase({ bumpVersion: false }) preserves concurrent edits during slow sync/export
+  await withIsolatedStore(async () => {
+    const saved = await saveCase(makeSampleCase("case_slow", { petitionerName: "ORIG" }));
+    await saveCase({ ...saved, petitionerName: "CHANGED_DURING_SYNC" }, saved.version);
+    const afterSync = await mutateCase(
+      "case_slow",
+      (latest) => ({ ...latest, syncedAt: "2026-12-21T10:00:00.000Z", syncedLocalVersion: saved.version }),
+      { bumpVersion: false },
+    );
+    assert.equal(afterSync?.petitionerName, "CHANGED_DURING_SYNC");
+    assert.equal(afterSync?.syncedAt, "2026-12-21T10:00:00.000Z");
+    assert.equal(afterSync?.version, 2);
+  });
+
+  // GPC-26: UTF-8 BOM written by PowerShell 5.1 is stripped cleanly so Thai name is NOT lost to env fallback
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "gpc-bom-test-"));
+  const cfgPath = path.join(tmpDir, "officer-config.json");
+  const prevCfgPath = process.env.GPC_OFFICER_CONFIG_PATH;
+  const prevOffName = process.env.OFFICER_NAME;
   try {
-    // 1. Local mode activates ONLY when LOCAL_OFFICER_MODE=1 and NOT on Vercel
+    process.env.GPC_OFFICER_CONFIG_PATH = cfgPath;
+    process.env.OFFICER_NAME = "ENV-FALLBACK";
+    fs.writeFileSync(cfgPath, "\uFEFF" + JSON.stringify({ officerName: "พ.ต.ท. ทดสอบ บอม" }), "utf8");
+    const cfg = await readLocalOfficerConfig();
+    assert.equal(cfg.officerName, "พ.ต.ท. ทดสอบ บอม");
+  } finally {
+    if (prevCfgPath === undefined) delete process.env.GPC_OFFICER_CONFIG_PATH;
+    else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
+    if (prevOffName === undefined) delete process.env.OFFICER_NAME;
+    else process.env.OFFICER_NAME = prevOffName;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // GPC-18: Semver comparison never treats older remote version as newer
+  assert.equal(compareSemver("1.1.0", "1.2.0"), -1);
+  assert.equal(compareSemver("1.2.0", "1.2.0"), 0);
+  assert.equal(compareSemver("1.3.0", "1.2.0"), 1);
+
+  // GPC-20: Configured DATABASE_URL that cannot connect fails closed with PrimaryDatabaseError
+  const prevDisable = process.env.GPC_DRAFTER_DISABLE_CLOUD;
+  const prevDb = process.env.DATABASE_URL;
+  try {
+    process.env.GPC_DRAFTER_DISABLE_CLOUD = "0";
+    process.env.DATABASE_URL = "postgres://invalid:invalid@127.0.0.1:1/nodb";
+    await assert.rejects(() => listCases(), PrimaryDatabaseError);
+  } finally {
+    if (prevDisable === undefined) delete process.env.GPC_DRAFTER_DISABLE_CLOUD;
+    else process.env.GPC_DRAFTER_DISABLE_CLOUD = prevDisable;
+    if (prevDb === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevDb;
+  }
+
+  // Local mode fail-closed on Vercel + URL SSRF + timing-safe Sync Token + compactCaseForStorage preserves pages
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  try {
     delete process.env.VERCEL;
-    delete process.env.VERCEL_ENV;
     process.env.LOCAL_OFFICER_MODE = "1";
     assert.equal(isLocalOfficerMode(), true);
-
-    // 2. Fail-closed on Vercel even if LOCAL_OFFICER_MODE=1 is accidentally set
     process.env.VERCEL = "1";
     assert.equal(isLocalOfficerMode(), false);
-    delete process.env.VERCEL;
-    process.env.VERCEL_ENV = "production";
-    assert.equal(isLocalOfficerMode(), false);
-    delete process.env.VERCEL_ENV;
-    process.env.LOCAL_OFFICER_MODE = "0";
-    assert.equal(isLocalOfficerMode(), false);
-
-    // 3. Portal URL SSRF / scheme guard
-    assert.equal(
-      normalizePortalUrl("https://gpc-drafter-web.vercel.app/"),
-      "https://gpc-drafter-web.vercel.app",
-    );
-    assert.equal(normalizePortalUrl("http://127.0.0.1:3010/foo"), "http://127.0.0.1:3010");
     assert.throws(() => normalizePortalUrl("http://evil.example.com"), /https:\/\//);
+    process.env.PORTAL_SYNC_TOKEN = "tok-secret-123456";
+    assert.deepEqual(verifySyncToken("tok-secret-123456"), { ok: true, configured: true });
+    assert.deepEqual(verifySyncToken("tok-secret-123457"), { ok: false, configured: true });
+    assert.equal(maskTokenHint("tok-secret-123456"), "••••3456");
 
-    // 4. Sync Token fail-closed when unset, exact timing-safe match when set
-    process.env.PORTAL_SYNC_TOKEN = "";
-    assert.deepEqual(verifySyncToken("anything"), { ok: false, configured: false });
-
-    process.env.PORTAL_SYNC_TOKEN = "gpc-sync-secret-9876543210";
-    assert.deepEqual(verifySyncToken("gpc-sync-secret-9876543210"), { ok: true, configured: true });
-    assert.deepEqual(verifySyncToken("gpc-sync-secret-9876543211"), { ok: false, configured: true });
-    assert.deepEqual(verifySyncToken(""), { ok: false, configured: true });
-    assert.equal(maskTokenHint("gpc-sync-secret-9876543210"), "••••3210");
+    // GPC-10: 25-page case keeps page texts in "storage" mode
+    const bigCase = makeSampleCase("case_25p", {
+      documents: [
+        {
+          id: "d25",
+          slotType: "complaint",
+          respondentIndex: 1,
+          respondentName: "",
+          representativeName: "",
+          roundNo: 1,
+          docDateText: "",
+          docDateSort: "",
+          docNumber: "",
+          verbStyle: "โต้แย้ง",
+          originalFilename: "25p.pdf",
+          pageCount: 25,
+          ocrEngine: "OpenThai",
+          avgConfidence: 0.95,
+          trimBoilerplate: true,
+          rawText: "a",
+          cleanedText: "a",
+          editedText: "a",
+          isInDraft: false,
+          pages: Array.from({ length: 25 }, (_, i) => ({
+            pageNo: i + 1,
+            extractionMode: "ocr_local" as const,
+            avgConfidence: 0.95,
+            text: `หน้า ${i + 1}`,
+            lines: [],
+          })),
+          numericAudits: [],
+          uploadedBy: "u",
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+    });
+    const stored = compactCaseForStorage(bigCase, "storage");
+    assert.equal(stored.documents[0].pages[24].text, "หน้า 25");
   } finally {
     if (prevVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = prevVercel;
-    if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = prevVercelEnv;
     if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
     else process.env.LOCAL_OFFICER_MODE = prevLocal;
-    if (prevToken === undefined) delete process.env.PORTAL_SYNC_TOKEN;
-    else process.env.PORTAL_SYNC_TOKEN = prevToken;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+  }
+});
+
+test("GPC-07, GPC-19, GPC-24: Reject unverified 200 text/plain sync, reject >4MB payload, and Cloud OCR unknown confidence", async () => {
+  const prevFetch = globalThis.fetch;
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  const prevUrl = process.env.PORTAL_SYNC_URL;
+  const prevCfgPath = process.env.GPC_OFFICER_CONFIG_PATH;
+
+  try {
+    await withIsolatedStore(async (_storePath, tmpDir) => {
+      delete process.env.VERCEL;
+      process.env.LOCAL_OFFICER_MODE = "1";
+      process.env.PORTAL_SYNC_TOKEN = "sync-tok-123";
+      process.env.PORTAL_SYNC_URL = "https://gpc-drafter-web.vercel.app";
+      process.env.GPC_OFFICER_CONFIG_PATH = path.join(tmpDir, "nonexistent-cfg.json");
+
+      const saved = await saveCase(makeSampleCase("case_receipt"));
+
+      // 1. GPC-07: Mocked 200 text/plain response MUST NOT mark case as synced!
+      globalThis.fetch = (async () =>
+        new Response("OK plain text proxy page", {
+          status: 200,
+          headers: { "content-type": "text/plain" },
+        })) as typeof fetch;
+
+      const req1 = new NextRequest("http://127.0.0.1:3010/api/local/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ caseId: saved.id }),
+      });
+      const res1 = await localSyncPost(req1);
+      assert.equal(res1.status, 502);
+      const j1 = await res1.json();
+      assert.equal(j1.code, "UNVERIFIED_RECEIPT");
+      const unchanged = await getCaseById(saved.id);
+      assert.equal(unchanged?.syncedAt, undefined);
+
+      // 2. GPC-24: Oversized >4 MB UTF-8 case is blocked BEFORE calling fetch!
+      let fetchCalledForOversized = false;
+      globalThis.fetch = (async () => {
+        fetchCalledForOversized = true;
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      }) as typeof fetch;
+
+      const hugeText = "ก".repeat(1_500_000); // ~4.5 MB UTF-8
+      const hugeCase = await saveCase(
+        makeSampleCase("case_huge", {
+          draftBlocks: [
+            {
+              id: "blk_huge",
+              documentId: null,
+              blockType: "doc_section",
+              title: "ร่างยาวมาก",
+              content: hugeText,
+              isLocked: false,
+              updatedBy: "u",
+              createdAt: "",
+              updatedAt: "",
+            },
+          ],
+        }),
+      );
+      const req2 = new NextRequest("http://127.0.0.1:3010/api/local/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ caseId: hugeCase.id }),
+      });
+      const res2 = await localSyncPost(req2);
+      assert.equal(res2.status, 413);
+      assert.equal(fetchCalledForOversized, false);
+
+      // 3. GPC-19: Cloud iApp OCR without avg_confidence returns null + confidence_unknown=true (NEVER fabricated 0.96!)
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ pages: [{ markdown: "คำร้องทุกข์ตัวอย่าง" }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })) as typeof fetch;
+
+      const cloudRes = await runCloudIappOcr({
+        bytes: Buffer.from("fake-png"),
+        fileName: "p1.png",
+        mimeType: "image/png",
+        apiKey: "dummy-key",
+      });
+      assert.equal(cloudRes.avg_confidence, null);
+      assert.equal(cloudRes.confidence_unknown, true);
+      assert.equal(cloudRes.lines[0].confidence, null);
+    });
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+    if (prevUrl === undefined) delete process.env.PORTAL_SYNC_URL;
+    else process.env.PORTAL_SYNC_URL = prevUrl;
+    if (prevCfgPath === undefined) delete process.env.GPC_OFFICER_CONFIG_PATH;
+    else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
   }
 });

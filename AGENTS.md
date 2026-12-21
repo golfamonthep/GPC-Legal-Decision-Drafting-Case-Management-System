@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ปิดข้อบกพร่องจากรายงานตรวจ `GPC-Audit-2026-12-21.md` ครบทั้ง ๒๗ ข้อ (`GPC-01`–`GPC-27`, `gpc-drafter-web` `v1.2.0`) (2026-12-21)**:
+  - P0: แยก temp dir ในเทสต์, ล็อก/atomic rename/Blob `ifMatch` retry/`StoreCorruptError` ใน `db.ts`, บังคับกันทับบล็อกล็อก + `unlock_block` ใน `draftComposer.ts`/`caseActions.ts`; P1/P2: `save_and_append_document`, `mutateCase` ซิงค์/Word ไม่ย้อนค่า + ตรวจใบตอบรับ JSON จริง + วัด UTF-8 ≤ 4 MB, คงข้อความค้างแก้ข้ามบล็อก + กัน race สลับสำนวน, `reconcileAuditsAfterEdit`, แก้ `proofreader.ts` (ปฏิทินอธิกสุรทิน/เลขคำสั่ง/`เปอร์เซ็นต์`/`๑๒ ๑๒`/`A123B`/`๒ - ๓`/cross-doc), ข้อเสนอส่งสำเนา `pendingConfirmation=true` ไม่ออก Word จนกดยืนยัน, `thaiNumbers` + ตรวจตราครุฑ, คลาวด์ OCR คืน `null` + Local-only, Postgres fail-closed + `MAX_USERS_LIMIT <= 10`, และ `desktop-kit/*.bat` (`--hostname 127.0.0.1`, `pyclipper`, PID ownership, UTF-8 no-BOM) (`npm test` 10/10, `lint`/`typecheck` 0 errors, `next build` 21 routes)
+
 - **ชุดโปรแกรมติดตั้งบนเครื่องนิติกร (Local Desktop Mode ไม่ต้องรหัสผ่าน + Warm OpenThai 2.2.1 OCR + ซิงค์ขึ้นเว็บส่วนตัว พล.ต.อ. `https://gpc-drafter-web.vercel.app` + อัปเดตผ่านเน็ต) (2026-12-21)**:
   - เพิ่ม `src/lib/localMode.ts` (`LOCAL_OFFICER_MODE=1` fail-closed บน Vercel), `desktop-kit/ocr_worker.py` (Warm RAM OpenThai 2.2.1 ~0.32 วิ/หน้า), `POST /api/sync/push` + `GET /api/sync/ping` + `GET /api/sync/info` (timing-safe `PORTAL_SYNC_TOKEN`), `POST /api/local/sync` + `GET/POST /api/local/update`, `OfficerSettingsModal.tsx`, แท็บ `เชื่อมเครื่องนิติกร` ใน `AdminUsersModal.tsx`, ปุ่ม `ส่งขึ้นเว็บท่านกรรมการ` และสคริปต์ `desktop-kit/install-officer.bat`, `start-officer.bat`, `update-app.bat`, `stop-officer.bat` (`npm test` 4/4, `typecheck` 0 errors, `next build` 21 routes)
 

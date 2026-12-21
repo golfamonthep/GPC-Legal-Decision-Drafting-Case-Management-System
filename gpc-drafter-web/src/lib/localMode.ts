@@ -3,13 +3,38 @@ import fs from "fs/promises";
 import path from "path";
 
 export const DEFAULT_PORTAL_URL = "https://gpc-drafter-web.vercel.app";
-const OFFICER_CONFIG_PATH = path.join(process.cwd(), "data", "officer-config.json");
+export const MAX_SYNC_PAYLOAD_BYTES = 4 * 1024 * 1024;
+
+export function compareSemver(a: string, b: string): number {
+  const pa = String(a || "0.0.0")
+    .replace(/^v/i, "")
+    .split(".")
+    .map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0.0.0")
+    .replace(/^v/i, "")
+    .split(".")
+    .map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i += 1) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+function getOfficerConfigPath(): string {
+  const override = (process.env.GPC_OFFICER_CONFIG_PATH || "").trim();
+  if (override) return path.resolve(override);
+  return path.join(process.cwd(), "data", "officer-config.json");
+}
 
 export interface LocalOfficerConfig {
   officerName: string;
   portalUrl: string;
   syncToken: string;
   autoSyncOnDraft: boolean;
+  configError?: string;
 }
 
 /**
@@ -65,6 +90,10 @@ export function maskTokenHint(token: string): string {
   return `••••${t.slice(-4)}`;
 }
 
+/**
+ * GPC-26: Strips UTF-8 BOM (\uFEFF) written by Windows PowerShell 5.1 so Thai officer names
+ * persisted in data/officer-config.json are ALWAYS read accurately, and surfaces parse errors instead of silent discard.
+ */
 export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
   const fallback: LocalOfficerConfig = {
     officerName: (process.env.OFFICER_NAME || "นิติกร ก.พ.ค.ตร.").trim() || "นิติกร ก.พ.ค.ตร.",
@@ -81,9 +110,22 @@ export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
 
   if (process.env.VERCEL || process.env.VERCEL_ENV) return fallback;
 
+  const cfgPath = getOfficerConfigPath();
+  let raw: string;
   try {
-    const raw = await fs.readFile(OFFICER_CONFIG_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LocalOfficerConfig>;
+    raw = await fs.readFile(cfgPath, "utf8");
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "ENOENT") return fallback;
+    return {
+      ...fallback,
+      configError: `อ่านไฟล์ตั้งค่าเครื่องไม่สำเร็จ: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  try {
+    const cleaned = raw.replace(/^\uFEFF/, "").trim();
+    const parsed = JSON.parse(cleaned) as Partial<LocalOfficerConfig>;
     let portalUrl = fallback.portalUrl;
     if (parsed.portalUrl) {
       try {
@@ -98,8 +140,11 @@ export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
       syncToken: String(parsed.syncToken || fallback.syncToken).trim(),
       autoSyncOnDraft: Boolean(parsed.autoSyncOnDraft),
     };
-  } catch {
-    return fallback;
+  } catch (err) {
+    return {
+      ...fallback,
+      configError: `ไฟล์ตั้งค่า officer-config.json รูปแบบไม่ถูกต้อง (${err instanceof Error ? err.message : "parse error"})`,
+    };
   }
 }
 
@@ -122,7 +167,10 @@ export async function writeLocalOfficerConfig(
     autoSyncOnDraft:
       patch.autoSyncOnDraft !== undefined ? Boolean(patch.autoSyncOnDraft) : current.autoSyncOnDraft,
   };
-  await fs.mkdir(path.dirname(OFFICER_CONFIG_PATH), { recursive: true });
-  await fs.writeFile(OFFICER_CONFIG_PATH, JSON.stringify(next, null, 2), "utf8");
+  const cfgPath = getOfficerConfigPath();
+  await fs.mkdir(path.dirname(cfgPath), { recursive: true });
+  const tmpPath = `${cfgPath}.${process.pid}.tmp`;
+  await fs.writeFile(tmpPath, JSON.stringify(next, null, 2), "utf8");
+  await fs.rename(tmpPath, cfgPath);
   return next;
 }

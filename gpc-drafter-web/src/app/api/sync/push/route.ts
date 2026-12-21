@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CloudDbOfflineError, getCaseById, recordAudit, saveCase } from "@/lib/db";
-import { verifySyncToken } from "@/lib/localMode";
+import {
+  CloudDbOfflineError,
+  getCaseById,
+  PrimaryDatabaseError,
+  recordAudit,
+  saveCase,
+  StoreCorruptError,
+  VersionConflictError,
+} from "@/lib/db";
+import { MAX_SYNC_PAYLOAD_BYTES, verifySyncToken } from "@/lib/localMode";
 import { DEFAULT_COMMITTEE_MEMBERS, type IntakeCase } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-const MAX_SYNC_PAYLOAD_BYTES = 4 * 1024 * 1024;
 
 function isValidIntakeCasePayload(raw: unknown): raw is IntakeCase {
   if (!raw || typeof raw !== "object") return false;
@@ -38,15 +44,23 @@ export async function POST(req: NextRequest) {
 
   try {
     const rawBody = await req.text();
-    if (Buffer.byteLength(rawBody, "utf8") > MAX_SYNC_PAYLOAD_BYTES) {
+    const byteLen = Buffer.byteLength(rawBody, "utf8");
+    if (byteLen > MAX_SYNC_PAYLOAD_BYTES) {
       return NextResponse.json(
-        { error: "ขนาดข้อมูลสำนวนใหญ่เกิน 4 MB กรุณาลองส่งใหม่อีกครั้ง" },
+        {
+          error: `ขนาดข้อมูลสำนวน (${(byteLen / (1024 * 1024)).toFixed(2)} MB) เกินเพดาน 4.00 MB`,
+          code: "PAYLOAD_TOO_LARGE",
+          byteLength: byteLen,
+          maxBytes: MAX_SYNC_PAYLOAD_BYTES,
+        },
         { status: 413 },
       );
     }
 
     const parsed = JSON.parse(rawBody) as {
       officerName?: string;
+      expectedPortalVersion?: number;
+      forceOverwrite?: boolean;
       case?: unknown;
     };
     const officerName =
@@ -60,13 +74,37 @@ export async function POST(req: NextRequest) {
     }
 
     const incoming = parsed.case;
-    const existing = await getCaseById(incoming.id);
-    const now = new Date().toISOString();
+    const caseId = incoming.id.trim();
+    const existing = await getCaseById(caseId);
+    const expectedPortalVersion =
+      typeof parsed.expectedPortalVersion === "number" ? parsed.expectedPortalVersion : undefined;
+    const forceOverwrite = Boolean(parsed.forceOverwrite);
 
+    // GPC-06: Protect newer portal-side edits from being silently overwritten by an older desktop copy
+    if (existing && !forceOverwrite) {
+      const portalWasEdited =
+        existing.syncSource === "portal" ||
+        (expectedPortalVersion !== undefined && existing.version > expectedPortalVersion) ||
+        (expectedPortalVersion === undefined && existing.syncSource !== "officer_desktop");
+
+      if (portalWasEdited) {
+        return NextResponse.json(
+          {
+            error: `สำนวนนี้บนเว็บถูกแก้ไขล่าสุดเป็นรุ่น ${existing.version} โดย ${existing.updatedBy || "ผู้ใช้บนเว็บ"} แล้ว กรุณาตรวจสอบก่อนยืนยันเขียนทับ`,
+            code: "PORTAL_CONFLICT",
+            portalVersion: existing.version,
+            portalUpdatedBy: existing.updatedBy,
+            portalUpdatedAt: existing.updatedAt,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    const now = new Date().toISOString();
     const mergedCase: IntakeCase = {
       ...incoming,
-      id: incoming.id.trim(),
-      version: Math.max(existing?.version || 0, incoming.version || 0),
+      id: caseId,
       respondents: Array.isArray(incoming.respondents) ? incoming.respondents : [],
       committeeMembers:
         Array.isArray(incoming.committeeMembers) && incoming.committeeMembers.length > 0
@@ -81,12 +119,14 @@ export async function POST(req: NextRequest) {
       updatedBy: officerName,
       syncedByOfficer: officerName,
       syncedAt: now,
+      syncedLocalVersion: incoming.version || 1,
       syncSource: "officer_desktop",
       createdAt: existing?.createdAt || incoming.createdAt || now,
       updatedAt: now,
     };
 
-    const saved = await saveCase(mergedCase);
+    // Pass existing.version when updating to guarantee serialized optimistic lock on storage
+    const saved = await saveCase(mergedCase, existing ? existing.version : undefined);
     await recordAudit({
       username: "sync",
       displayName: officerName,
@@ -105,8 +145,14 @@ export async function POST(req: NextRequest) {
       blockCount: saved.draftBlocks.length,
     });
   } catch (err) {
-    if (err instanceof CloudDbOfflineError) {
+    if (err instanceof VersionConflictError) {
+      return NextResponse.json({ error: err.message, code: "VERSION_CONFLICT" }, { status: 409 });
+    }
+    if (err instanceof PrimaryDatabaseError || err instanceof CloudDbOfflineError) {
       return NextResponse.json({ error: err.message }, { status: 503 });
+    }
+    if (err instanceof StoreCorruptError) {
+      return NextResponse.json({ error: err.message, code: "STORE_CORRUPT" }, { status: 500 });
     }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "รับข้อมูลสำนวนไม่สำเร็จ" },

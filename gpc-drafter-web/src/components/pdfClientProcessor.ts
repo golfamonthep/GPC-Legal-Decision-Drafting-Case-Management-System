@@ -7,7 +7,10 @@ export interface ProcessedClientDocument {
   pages: IntakePageRecord[];
   pagePreviews: Record<number, string>;
   rawText: string;
-  avgConfidence: number;
+  avgConfidence: number | null;
+  confidenceUnknown: boolean;
+  droppedCount: number;
+  blankPageCount: number;
   ocrEngine: string;
   pageCount: number;
 }
@@ -113,18 +116,19 @@ export async function saveBrowserCase(caseData: IntakeCase): Promise<IntakeCase>
   return stamped;
 }
 
-export async function deleteBrowserCase(id: string): Promise<void> {
+export async function deleteBrowserCase(id: string): Promise<boolean> {
   try {
     const db = await openPreviewDb();
-    await new Promise<void>((resolve) => {
+    const ok = await new Promise<boolean>((resolve) => {
       const tx = db.transaction(IDB_CASES_STORE, "readwrite");
       tx.objectStore(IDB_CASES_STORE).delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
     });
     db.close();
+    return ok;
   } catch {
-    // ignore
+    return false;
   }
 }
 
@@ -162,18 +166,19 @@ export async function loadPagePreviews(docId: string): Promise<Record<number, st
   }
 }
 
-export async function deletePagePreviews(docId: string): Promise<void> {
+export async function deletePagePreviews(docId: string): Promise<boolean> {
   try {
     const db = await openPreviewDb();
-    await new Promise<void>((resolve) => {
+    const ok = await new Promise<boolean>((resolve) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
       tx.objectStore(IDB_STORE).delete(docId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
     });
     db.close();
+    return ok;
   } catch {
-    // ignore
+    return false;
   }
 }
 
@@ -186,7 +191,10 @@ async function callServerOcrForBlob(
 ): Promise<{
   text: string;
   lines: OcrLineEntry[];
-  avgConfidence: number;
+  avgConfidence: number | null;
+  confidenceUnknown: boolean;
+  droppedCount: number;
+  blankPage: boolean;
   engine: string;
   provider: string;
 }> {
@@ -207,20 +215,28 @@ async function callServerOcrForBlob(
   }
   const d = payload.data || {};
   const rawLines = Array.isArray(d.lines) ? d.lines : [];
+  const measuredAvg =
+    typeof d.avg_confidence === "number" && Number.isFinite(d.avg_confidence)
+      ? Math.round(d.avg_confidence * 10000) / 10000
+      : null;
   const lines: OcrLineEntry[] = rawLines.map((ln: Record<string, unknown>, idx: number) => ({
     text: String(ln?.text || ""),
-    confidence: Number(ln?.confidence ?? d.avg_confidence ?? 0.95),
+    confidence:
+      typeof ln?.confidence === "number" && Number.isFinite(ln.confidence)
+        ? ln.confidence
+        : measuredAvg,
     row: Number(ln?.row ?? idx),
   }));
   const text = normalizeThaiText(String(d.text || ""));
-  const avgConfidence = Number(
-    d.avg_confidence ??
-      (lines.length ? lines.reduce((s, l) => s + l.confidence, 0) / lines.length : 0.95),
-  );
+  const confidenceUnknown = Boolean(d.confidence_unknown) || measuredAvg === null;
+  const droppedCount = Number.isFinite(Number(d.dropped_count)) ? Number(d.dropped_count) : 0;
   return {
     text,
     lines,
-    avgConfidence: Math.round(avgConfidence * 10000) / 10000,
+    avgConfidence: measuredAvg,
+    confidenceUnknown,
+    droppedCount,
+    blankPage: Boolean(d.blank_page) || !text.trim(),
     engine: String(d.engine || "OpenThai 2.2 OCR"),
     provider: String(d.provider || "local"),
   };
@@ -262,6 +278,9 @@ export async function processUploadedFileInBrowser(
       pageNo: 1,
       extractionMode: ocr.provider === "iapp_cloud_api" ? "ocr_cloud" : "ocr_local",
       avgConfidence: ocr.avgConfidence,
+      confidenceUnknown: ocr.confidenceUnknown,
+      droppedCount: ocr.droppedCount,
+      blankPage: ocr.blankPage,
       text: ocr.text,
       lines: ocr.lines,
     };
@@ -270,6 +289,9 @@ export async function processUploadedFileInBrowser(
       pagePreviews: { 1: previewUrl },
       rawText: ocr.text,
       avgConfidence: ocr.avgConfidence,
+      confidenceUnknown: ocr.confidenceUnknown,
+      droppedCount: ocr.droppedCount,
+      blankPageCount: ocr.blankPage ? 1 : 0,
       ocrEngine: ocr.engine,
       pageCount: 1,
     };
@@ -394,6 +416,9 @@ export async function processUploadedFileInBrowser(
           pageNo,
           extractionMode: ocr.provider === "iapp_cloud_api" ? "ocr_cloud" : "ocr_local",
           avgConfidence: ocr.avgConfidence,
+          confidenceUnknown: ocr.confidenceUnknown,
+          droppedCount: ocr.droppedCount,
+          blankPage: ocr.blankPage,
           text: ocr.text,
           lines: ocr.lines,
         });
@@ -406,11 +431,17 @@ export async function processUploadedFileInBrowser(
     void pdfDoc.destroy();
   }
 
-  const nonEmpty = pages.filter((p) => p.text.trim());
-  const avgConfidence = nonEmpty.length
-    ? Math.round((nonEmpty.reduce((s, p) => s + p.avgConfidence, 0) / nonEmpty.length) * 10000) /
-      10000
-    : 0;
+  const measuredPages = pages.filter(
+    (p) => !p.confidenceUnknown && typeof p.avgConfidence === "number" && p.text.trim(),
+  );
+  const avgConfidence = measuredPages.length
+    ? Math.round(
+        (measuredPages.reduce((s, p) => s + Number(p.avgConfidence || 0), 0) / measuredPages.length) *
+          10000,
+      ) / 10000
+    : null;
+  const droppedCount = pages.reduce((sum, p) => sum + Number(p.droppedCount || 0), 0);
+  const blankPageCount = pages.filter((p) => p.blankPage || !p.text.trim()).length;
   const ocrEngine =
     usedOcrEngine && usedDigital
       ? `Hybrid (Digital PDF + ${usedOcrEngine})`
@@ -424,6 +455,9 @@ export async function processUploadedFileInBrowser(
       .filter((t) => t.trim())
       .join("\n\n"),
     avgConfidence,
+    confidenceUnknown: avgConfidence === null,
+    droppedCount,
+    blankPageCount,
     ocrEngine,
     pageCount: pages.length,
   };

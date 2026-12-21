@@ -58,6 +58,14 @@ export default function AdminUsersModal({
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   async function handleAddUser(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -134,13 +142,18 @@ export default function AdminUsersModal({
   const seatsFull = users.length >= maxUsers;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-users-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4"
+    >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 bg-[#7b1120] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2.5">
             <Users className="h-5 w-5 text-amber-200" />
             <div>
-              <h3 className="text-base font-bold">
+              <h3 id="admin-users-modal-title" className="text-base font-bold">
                 จัดการบัญชีนิติกร ({toThaiDigits(String(users.length))}/{toThaiDigits(String(maxUsers))})
               </h3>
               <p className="text-xs text-rose-100/90">

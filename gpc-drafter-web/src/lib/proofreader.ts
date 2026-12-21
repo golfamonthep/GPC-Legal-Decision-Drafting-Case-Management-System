@@ -1,5 +1,6 @@
 import type {
   CrossDocDiscrepancy,
+  IntakeDocument,
   IntakePageRecord,
   NumericAuditItem,
   NumericCategory,
@@ -25,11 +26,6 @@ export const THAI_MONTHS: Record<string, number> = {
   ธันวาคม: 12, "ธ.ค.": 12, ธค: 12,
 };
 
-const DAYS_IN_MONTH: Record<number, number> = {
-  1: 31, 2: 29, 3: 31, 4: 30, 5: 31, 6: 30,
-  7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31,
-};
-
 const MONTH_PATTERN = Object.keys(THAI_MONTHS)
   .sort((a, b) => b.length - a.length)
   .map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
@@ -49,7 +45,10 @@ export const LEGAL_TYPO_RULES: Array<[string, string, string]> = [
   ["สังเกตุ", "สังเกต", "สะกดผิด (ไม่มีสระอุ)"],
   ["ผูกพันธ์", "ผูกพัน", "สะกดผิด (ไม่มี ธ การันต์)"],
   ["กระทันหัน", "กะทันหัน", "สะกดผิด (ไม่มี ร)"],
-  ["เซ็นต์", "เซ็น", "สะกดผิด (ลายเซ็น ไม่มี ต์)"],
+  // GPC-11: Do NOT match "เปอร์เซ็นต์" — only target signature typos explicitly!
+  ["ลายเซ็นต์", "ลายเซ็น", "สะกดผิด (ลายเซ็น ไม่มี ต์)"],
+  ["เซ็นต์ชื่อ", "เซ็นชื่อ", "สะกดผิด (เซ็นชื่อ ไม่มี ต์)"],
+  ["เซ็นต์รับรอง", "เซ็นรับรอง", "สะกดผิด (เซ็นรับรอง ไม่มี ต์)"],
   ["กรณีย์", "กรณี", "สะกดผิด"],
   ["สัมฤทธิผล", "สัมฤทธิ์ผล", "สะกดผิด"],
   ["คณะกรมการ", "คณะกรรมการ", "ตก ร เรือ (คำผิดที่พบบ่อยในร่าง)"],
@@ -94,22 +93,55 @@ export function toArabicDigits(text: string): string {
   });
 }
 
+/**
+ * GPC-14: Exact calendar date validation for Thai Buddhist Era (พ.ศ.) including Gregorian leap years.
+ */
+export function daysInThaiMonth(month: number, yearBe: number): number {
+  if (month === 2) {
+    const yearCe = yearBe - 543;
+    const isLeap = (yearCe % 4 === 0 && yearCe % 100 !== 0) || yearCe % 400 === 0;
+    return isLeap ? 29 : 28;
+  }
+  if (month === 4 || month === 6 || month === 9 || month === 11) return 30;
+  if (month >= 1 && month <= 12) return 31;
+  return 0;
+}
+
+export function isValidThaiCalendarDate(day: number, month: number, yearBe: number): boolean {
+  if (!Number.isInteger(day) || !Number.isInteger(month) || !Number.isInteger(yearBe)) return false;
+  if (month < 1 || month > 12 || yearBe < 2400 || yearBe > 2750) return false;
+  const maxDay = daysInThaiMonth(month, yearBe);
+  return day >= 1 && day <= maxDay;
+}
+
+/**
+ * GPC-22: Supports spaces around dashes ("๒ - ๓, 8"), Arabic/Thai mixed digits,
+ * and strict requireNonEmpty mode so empty range input never silently reads every page.
+ */
 export function parsePageSelection(
   spec: string,
   totalPages: number,
+  options?: { requireNonEmpty?: boolean },
 ): { pages: number[]; error?: string } {
   const safeTotal = Math.max(1, Math.floor(totalPages || 1));
   const cleaned = toArabicDigits(spec || "").trim();
   if (!cleaned) {
+    if (options?.requireNonEmpty) {
+      return { pages: [], error: "กรุณาระบุเลขหน้าหรือช่วงหน้าที่ต้องการอ่าน (เช่น 1-3, 5)" };
+    }
     return { pages: Array.from({ length: safeTotal }, (_, i) => i + 1) };
   }
+
+  // Collapse whitespace around range dashes BEFORE tokenizing so "๒ - ๓, 8" -> "2-3, 8"
+  const normalizedRanges = cleaned.replace(/\s*([-–—])\s*/g, "$1");
   const picked = new Set<number>();
-  const tokens = cleaned
+  const tokens = normalizedRanges
     .split(/[,;\s]+/)
     .map((t) => t.trim())
     .filter(Boolean);
+
   for (const tok of tokens) {
-    const rangeMatch = tok.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+    const rangeMatch = tok.match(/^(\d+)[-–—](\d+)$/);
     if (rangeMatch) {
       const a = Number(rangeMatch[1]);
       const b = Number(rangeMatch[2]);
@@ -135,7 +167,7 @@ export function parsePageSelection(
     }
     return {
       pages: [],
-      error: `รูปแบบเลขหน้า "${tok}" ไม่ถูกต้อง (ตัวอย่าง: 1-5, 8, 12)`,
+      error: `รูปแบบเลขหน้า "${tok}" ไม่ถูกต้อง (ตัวอย่าง: 1-3, 5)`,
     };
   }
   const sorted = Array.from(picked).sort((a, b) => a - b);
@@ -185,6 +217,10 @@ export function isCleanThaiTextLayer(text: string): boolean {
   return valid / nonSpace.length >= 0.85;
 }
 
+/**
+ * GPC-11: Strict header/footer boilerplate cleaner that NEVER removes substantive sentences
+ * (e.g. "วันที่ ๑ มกราคม ๒๕๖๙ ผู้ร้องได้รับคำสั่งแล้ว" is preserved 100%).
+ */
 export function cleanDocumentBody(rawText: string, trimBoilerplate = true): string {
   const text = normalizeThaiText(rawText);
   if (!trimBoilerplate || !text) return text;
@@ -193,8 +229,11 @@ export function cleanDocumentBody(rawText: string, trimBoilerplate = true): stri
   const filtered: string[] = [];
   const pageNumRe =
     /^(?:[-–—\s]*[\d๐-๙]{1,3}[-–—\s]*|หน้า\s*[\d๐-๙]+(?:\s*\/\s*[\d๐-๙]+)?|[\d๐-๙]+\s*\/\s*[\d๐-๙]+)$/;
+  const standaloneDateHeaderRe = new RegExp(
+    `^(?:ลง)?วันที่\\s+[0-9๐-๙]{1,2}\\s+(?:${MONTH_PATTERN})\\s*(?:พ\\.ศ\\.?\\s*)?[0-9๐-๙]{2,4}\\s*$`,
+  );
   const memoHeaderRe =
-    /^(?:บันทึกข้อความ|ลับ|ลับมาก|ด่วนที่สุด|ด่วนมาก|ด่วน|ที่\s*[\d๐-๙./-]+|ส่วนราชการ\s+.+|(?:ลง)?วันที่\s+[\d๐-๙]+\s+.+|เรื่อง\s+.+|เรียน\s+.+|อ้างถึง\s+.+|สิ่งที่ส่งมาด้วย.*)$/;
+    /^(?:บันทึกข้อความ|ลับ|ลับมาก|ด่วนที่สุด|ด่วนมาก|ด่วน|ที่\s*(?:ตช\s*)?[\d๐-๙./-]+(?:\s+วันที่\s+.+)?|ส่วนราชการ\s+.+|เรื่อง\s+.+|เรียน\s+.+|อ้างถึง\s+.+|สิ่งที่ส่งมาด้วย.*)$/;
   const signoffRe =
     /^(?:จึงเรียนมาเพื่อโปรดพิจารณา.*|ขอแสดงความนับถือ.*|\(ลงชื่อ\).*|สำเนาถูกต้อง.*|รับรองสำเนาถูกต้อง.*)$/;
 
@@ -207,11 +246,16 @@ export function cleanDocumentBody(rawText: string, trimBoilerplate = true): stri
       continue;
     }
     if (pageNumRe.test(s)) continue;
-    if (inTopHeader && topSeen < 10 && memoHeaderRe.test(s)) {
+    if (
+      inTopHeader &&
+      topSeen < 10 &&
+      (memoHeaderRe.test(s) || standaloneDateHeaderRe.test(s))
+    ) {
       topSeen += 1;
       continue;
     }
-    if (s.length > 25) inTopHeader = false;
+    // Any non-header substantive line immediately ends top-header mode
+    inTopHeader = false;
     filtered.push(s);
   }
 
@@ -230,6 +274,9 @@ export function cleanDocumentBody(rawText: string, trimBoilerplate = true): stri
   return result || text;
 }
 
+/**
+ * GPC-14: Returns ISO YYYY-MM-DD ONLY for genuine calendar dates (checks leap years & month lengths).
+ */
 export function parseThaiDateToIso(dateText: string): string {
   if (!dateText) return "";
   const ar = toArabicDigits(dateText);
@@ -239,7 +286,7 @@ export function parseThaiDateToIso(dateText: string): string {
   const day = Number(m[1]);
   const month = THAI_MONTHS[m[2]] || 0;
   const yearBe = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31 || yearBe < 2450 || yearBe > 2700) {
+  if (!isValidThaiCalendarDate(day, month, yearBe)) {
     return "";
   }
   const yearCe = yearBe - 543;
@@ -263,16 +310,21 @@ export function extractDocMetadata(text: string): {
   if (!text) return out;
   const head = text.slice(0, 2500);
 
-  const mNo = head.match(/ที่\s*(?:ตช\s*)?([0-9๐-๙]{4}(?:\.[0-9๐-๙]+)?\/[0-9๐-๙]+)/);
+  // GPC-14: Match document number ONLY on official header lines (^ที่ ...) — never capture "คำสั่งที่ ๓๔๕๖/๒๕๖๙" in body prose
+  const mNo = head.match(/(?:^|\n)\s*ที่\s*(?:ตช\s*)?([0-9๐-๙]{4}(?:\.[0-9๐-๙]+)?\/[0-9๐-๙]+)/);
   if (mNo) out.docNumber = toThaiDigits(mNo[1]);
 
   const dtRe = new RegExp(
-    `(?:ลงวันที่|วันที่)\\s*([0-9๐-๙]{1,2})\\s*(${MONTH_PATTERN})\\s*(?:พ\\.ศ\\.?\\s*)?([0-9๐-๙]{4})`,
+    `(?:^|\\n)\\s*(?:ลงวันที่|วันที่)\\s*([0-9๐-๙]{1,2})\\s*(${MONTH_PATTERN})\\s*(?:พ\\.ศ\\.?\\s*)?([0-9๐-๙]{4})`,
   );
   const mDt = head.match(dtRe);
   if (mDt) {
-    out.docDateText = `${toThaiDigits(mDt[1])} ${mDt[2]} ${toThaiDigits(mDt[3])}`;
-    out.docDateSort = parseThaiDateToIso(out.docDateText);
+    const candText = `${toThaiDigits(mDt[1])} ${mDt[2]} ${toThaiDigits(mDt[3])}`;
+    const iso = parseThaiDateToIso(candText);
+    if (iso) {
+      out.docDateText = candText;
+      out.docDateSort = iso;
+    }
   }
 
   const mSub = head.match(/(?:^|\n)เรื่อง\s+([^\n]{6,220})/);
@@ -283,6 +335,11 @@ export function extractDocMetadata(text: string): {
 
   return out;
 }
+
+// GPC-11: Duplicate Thai words regex excludes Thai digits (U+0E50-U+0E59) so "๑๒ ๑๒" is never collapsed!
+const THAI_WORD_DUP_RE = /([\u0e01-\u0e4e]{2,15})\s+\1(?=\s|$|[.,)])/g;
+// GPC-11: Standalone Arabic numbers only — never touches digits embedded inside Latin codes like "A123B" or "ID99"
+const STANDALONE_ARABIC_RE = /(?<![A-Za-z0-9])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z0-9])/g;
 
 export function proofreadText(text: string): {
   issues: ProofreadIssue[];
@@ -331,7 +388,6 @@ export function proofreadText(text: string): {
   }
 
   // 1b. Deep Thai character-level orthography checks
-  // (a) Tone mark placed BEFORE above/below vowel (e.g. ก้ี -> กี้)
   const toneBeforeVowelRe = /[\u0e01-\u0e2e]([\u0e48-\u0e4b])([\u0e31\u0e34-\u0e3a\u0e47])/g;
   for (const m of text.matchAll(toneBeforeVowelRe)) {
     const idx = m.index ?? 0;
@@ -348,7 +404,6 @@ export function proofreadText(text: string): {
     });
   }
 
-  // (b) Stacked duplicate tone/vowel combining marks (e.g. ตีี, ก่่)
   const stackedMarkRe = /[\u0e01-\u0e2e]?([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\1+/g;
   for (const m of text.matchAll(stackedMarkRe)) {
     const idx = m.index ?? 0;
@@ -365,7 +420,6 @@ export function proofreadText(text: string): {
     });
   }
 
-  // (c) Orphaned leading combining vowel/tone mark (floating mark without base consonant)
   const floatingMarkRe = /(?:^|[\s([{"'])([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e][^\s]{0,10})/g;
   for (const m of text.matchAll(floatingMarkRe)) {
     const raw = m[1];
@@ -381,7 +435,6 @@ export function proofreadText(text: string): {
     });
   }
 
-  // (d) Legacy Thai PUA font glyphs or invisible zero-width characters
   const puaRe = /[\uf700-\uf8ff\u200b\u200c\u200d]+/g;
   for (const m of Array.from(text.matchAll(puaRe)).slice(0, 20)) {
     const idx = m.index ?? 0;
@@ -396,7 +449,7 @@ export function proofreadText(text: string): {
     });
   }
 
-  // 1c. Character-level OCR noise inside Thai words (embedded Latin/symbol/digit between Thai consonants)
+  // 1c. Character-level OCR noise inside Thai words
   const embeddedNoiseRe = /[\u0e01-\u0e2e\u0e30-\u0e4e]{1,8}[A-Za-z|][\u0e01-\u0e2e\u0e30-\u0e4e]{1,8}/g;
   for (const m of Array.from(text.matchAll(embeddedNoiseRe)).slice(0, 40)) {
     const idx = m.index ?? 0;
@@ -452,9 +505,8 @@ export function proofreadText(text: string): {
     }
   }
 
-  // 3. Consecutive duplicated Thai words
-  const dupRe = /([\u0e00-\u0e7f]{2,15})\s+\1(?=\s|$|[.,)])/g;
-  for (const m of text.matchAll(dupRe)) {
+  // 3. Consecutive duplicated Thai words (excluding Thai digits)
+  for (const m of text.matchAll(THAI_WORD_DUP_RE)) {
     const idx = m.index ?? 0;
     issues.push({
       type: "duplicate",
@@ -467,9 +519,8 @@ export function proofreadText(text: string): {
     });
   }
 
-  // 4. Standalone Arabic digits mixed in Thai official prose (report true total, cap list at 60)
-  const arRe = /(?<![A-Za-z])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z])/g;
-  const allArabicMatches = Array.from(text.matchAll(arRe));
+  // 4. Standalone Arabic digits mixed in Thai official prose (never touches A123B)
+  const allArabicMatches = Array.from(text.matchAll(STANDALONE_ARABIC_RE));
   const totalArabic = allArabicMatches.length;
   for (const m of allArabicMatches.slice(0, 60)) {
     const idx = m.index ?? 0;
@@ -543,20 +594,19 @@ export function applySafeFixes(
     }
   }
 
-  const dupRe = /([\u0e00-\u0e7f]{2,15})\s+\1(?=\s|$|[.,)])/g;
-  const dupMatches = out.match(dupRe);
+  // GPC-11: Only collapse duplicated Thai words (never Thai digits like "๑๒ ๑๒")
+  const dupMatches = out.match(THAI_WORD_DUP_RE);
   if (dupMatches?.length) {
-    out = out.replace(dupRe, "$1");
+    out = out.replace(THAI_WORD_DUP_RE, "$1");
     changes.push({ rule: "ตัดคำซ้ำติดกัน", count: dupMatches.length });
   }
 
   out = normalizeThaiText(out);
 
   if (convertThaiDigits) {
-    const arRe = /(?<![A-Za-z])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z])/g;
-    const arMatches = out.match(arRe);
+    const arMatches = out.match(STANDALONE_ARABIC_RE);
     if (arMatches?.length) {
-      out = out.replace(arRe, (m) => toThaiDigits(m));
+      out = out.replace(STANDALONE_ARABIC_RE, (m) => toThaiDigits(m));
       changes.push({ rule: "แปลงเลขอารบิกเป็นเลขไทย (๐-๙)", count: arMatches.length });
     }
   }
@@ -564,18 +614,38 @@ export function applySafeFixes(
   return { text: out, changes };
 }
 
-function lookupLineConfidence(rawValue: string, lines: OcrLineEntry[]): number {
-  if (!lines || !lines.length) return 1.0;
-  const arVal = toArabicDigits(rawValue);
-  let minConf = 1.0;
-  let matched = false;
-  for (const ln of lines) {
-    if (ln.text.includes(rawValue) || toArabicDigits(ln.text).includes(arVal)) {
-      minConf = Math.min(minConf, Number(ln.confidence ?? 1.0));
-      matched = true;
+/**
+ * GPC-10 & GPC-19: Return actual measured line confidence, or `null` when unknown — NEVER fabricate 1.00!
+ */
+function lookupLineConfidence(
+  rawValue: string,
+  lines: OcrLineEntry[],
+  pageFallbackConfidence: number | null,
+): number | null {
+  if (lines && lines.length) {
+    const arVal = toArabicDigits(rawValue);
+    let minConf: number | null = null;
+    for (const ln of lines) {
+      if (ln.text.includes(rawValue) || toArabicDigits(ln.text).includes(arVal)) {
+        if (typeof ln.confidence === "number" && Number.isFinite(ln.confidence)) {
+          minConf = minConf === null ? ln.confidence : Math.min(minConf, ln.confidence);
+        }
+      }
     }
+    if (minConf !== null) return minConf;
   }
-  return matched ? minConf : 1.0;
+  return typeof pageFallbackConfidence === "number" && Number.isFinite(pageFallbackConfidence)
+    ? pageFallbackConfidence
+    : null;
+}
+
+function buildOccurrenceKey(
+  pageNo: number,
+  category: string,
+  rawValue: string,
+  occurrenceIndex: number,
+): string {
+  return `${pageNo}:${category}:${toArabicDigits(rawValue)}#${occurrenceIndex}`;
 }
 
 export function extractNumericAudits(
@@ -584,9 +654,17 @@ export function extractNumericAudits(
   expectedYearBe = 2569,
   previousAudits: NumericAuditItem[] = [],
 ): NumericAuditItem[] {
-  const prevVerified = new Set(
-    previousAudits.filter((a) => a.verified).map((a) => `${a.pageNo}:${a.rawValue}`),
-  );
+  // GPC-10: Match prior verified flags per occurrence (page + category + normalized value + occurrence index)
+  // so verifying one instance never blindly marks duplicate occurrences on other pages/positions!
+  const prevOccCounts = new Map<string, number>();
+  const prevByOccKey = new Map<string, NumericAuditItem>();
+  for (const prev of previousAudits) {
+    const base = `${prev.pageNo}:${prev.category}:${toArabicDigits(prev.rawValue)}`;
+    const occ = prevOccCounts.get(base) || 0;
+    prevOccCounts.set(base, occ + 1);
+    prevByOccKey.set(buildOccurrenceKey(prev.pageNo, prev.category, prev.rawValue, occ), prev);
+  }
+
   const d = "[0-9๐-๙]";
   const extractors: Array<[NumericCategory, RegExp]> = [
     ["date", new RegExp(`(?:วันที่\\s*)?(${d}{1,2}\\s*(?:${MONTH_PATTERN})\\s*(?:พ\\.ศ\\.?\\s*)?${d}{2,4})`, "g")],
@@ -601,25 +679,55 @@ export function extractNumericAudits(
   ];
 
   const items: NumericAuditItem[] = [];
+  const curOccCounts = new Map<string, number>();
   let seq = 1;
 
   for (const pg of pages) {
     const text = pg.text || "";
+    const claimedSpans: Array<[number, number]> = [];
     const seen = new Set<string>();
+    const pgFallbackConf = pg.confidenceUnknown ? null : pg.avgConfidence;
+
+    const overlapsClaimed = (start: number, end: number): boolean =>
+      claimedSpans.some(([s, e]) => start < e && end > s);
+
     for (const [category, regex] of extractors) {
       regex.lastIndex = 0;
       for (const m of text.matchAll(regex)) {
         const rawVal = (m[1] || "").replace(/\s+/g, " ").trim();
-        const idx = m.index ?? 0;
-        const key = `${category}:${idx}`;
+        const matchStart = m.index ?? 0;
+        const innerOffset = m[0].indexOf(m[1] || "");
+        const spanStart = matchStart + Math.max(0, innerOffset);
+        const spanEnd = spanStart + (m[1]?.length || m[0].length);
+        const key = `${category}:${spanStart}`;
         if (!rawVal || seen.has(key)) continue;
+
+        // GPC-14: Avoid double-counting overlapping spans (e.g. letter_no inside order_no "คำสั่งที่ ๓๔๕๖/๒๕๖๙")
+        if ((category === "letter_no" || category === "year") && overlapsClaimed(spanStart, spanEnd)) {
+          continue;
+        }
         seen.add(key);
+        if (category === "order_no" || category === "case_no" || category === "date") {
+          claimedSpans.push([spanStart, spanEnd]);
+        }
 
         const ctx = text
-          .slice(Math.max(0, idx - 28), Math.min(text.length, idx + m[0].length + 28))
+          .slice(Math.max(0, spanStart - 28), Math.min(text.length, spanEnd + 28))
           .replace(/\s+/g, " ")
           .trim();
-        const conf = lookupLineConfidence(rawVal, pg.lines);
+        const clauseBefore = text
+          .slice(Math.max(0, spanStart - 140), spanStart)
+          .split("\n")
+          .pop() || "";
+
+        const baseOccKey = `${pg.pageNo}:${category}:${toArabicDigits(rawVal)}`;
+        const occIdx = curOccCounts.get(baseOccKey) || 0;
+        curOccCounts.set(baseOccKey, occIdx + 1);
+        const prevMatch = prevByOccKey.get(buildOccurrenceKey(pg.pageNo, category, rawVal, occIdx));
+
+        const measuredConf = lookupLineConfidence(rawVal, pg.lines, pgFallbackConf);
+        const conf = measuredConf !== null ? measuredConf : (prevMatch?.lineConfidence ?? null);
+
         let severity: "critical" | "warning" | "info" = "info";
         const notes: string[] = [];
         const ar = toArabicDigits(rawVal);
@@ -631,10 +739,9 @@ export function extractNumericAudits(
             const monNum = THAI_MONTHS[md[2]] || 0;
             let yr = Number(md[3]);
             if (yr < 100) yr += 2500;
-            const maxDay = DAYS_IN_MONTH[monNum] || 31;
-            if (day < 1 || day > maxDay) {
+            if (!isValidThaiCalendarDate(day, monNum, yr)) {
               severity = "critical";
-              notes.push(`วันที่ผิดปฏิทิน (${day}/${monNum} เกินจำนวนวันของเดือน)`);
+              notes.push(`วันที่ผิดปฏิทิน (${day}/${monNum}/${yr} ไม่มีอยู่จริง)`);
             }
             if (yr < 2520 || yr > expectedYearBe + 2) {
               severity = "critical";
@@ -643,20 +750,32 @@ export function extractNumericAudits(
           }
         }
 
-        if (category === "year" || category === "order_no" || category === "case_no") {
-          const isStatuteYear =
-            category === "year" &&
-            [
-              "พระราชบัญญัติ",
-              "ประมวลกฎหมาย",
-              "พระราชกฤษฎีกา",
-              "กฎกระทรวง",
-              "กฎ ก.พ.",
-              "กฎ ก.ตร.",
-              "ระเบียบ",
-              "ประกาศ",
-              "รัฐธรรมนูญ",
-            ].some((kw) => ctx.includes(kw));
+        // GPC-14: For order_no and case_no, validate ONLY the year AFTER "/" — NEVER the serial number before "/"!
+        if (category === "order_no" || category === "case_no") {
+          const slashYr = ar.match(/\/(\d{2,4})\b/);
+          if (slashYr) {
+            let yr = Number(slashYr[1]);
+            if (yr < 100) yr += 2500;
+            if (yr < 2520 || yr > expectedYearBe + 2) {
+              severity = "critical";
+              notes.push(`ปี พ.ศ. หลังเครื่องหมาย / ผิดปกติ (${toThaiDigits(String(yr))}) — อาจสับสนเลข ๐/๖ หรือ ๕/๙`);
+            }
+          }
+        }
+
+        if (category === "year") {
+          const isStatuteYear = [
+            "พระราชบัญญัติ",
+            "ประมวลกฎหมาย",
+            "พระราชกฤษฎีกา",
+            "กฎกระทรวง",
+            "กฎ ก.พ.",
+            "กฎ ก.ตร.",
+            "กฎ ก.พ.ค.ตร.",
+            "ระเบียบ",
+            "ประกาศ",
+            "รัฐธรรมนูญ",
+          ].some((kw) => clauseBefore.includes(kw) || ctx.includes(kw));
           const minValidYear = isStatuteYear ? 2450 : 2520;
           for (const ym of ar.matchAll(/\b(\d{4})\b/g)) {
             const yr = Number(ym[1]);
@@ -668,7 +787,10 @@ export function extractNumericAudits(
         }
 
         const thaiVal = toThaiDigits(rawVal);
-        if (conf < 0.9) {
+        if (conf === null) {
+          if (severity === "info") severity = "warning";
+          notes.push("ไม่ทราบคะแนนความมั่นใจ OCR — โปรดตรวจเทียบภาพต้นฉบับ");
+        } else if (conf < 0.9) {
           if (severity !== "critical") severity = "warning";
           notes.push(`ความมั่นใจ OCR ต่ำ (${(conf * 100).toFixed(1)}%) โปรดตรวจเทียบภาพ PDF ต้นฉบับ`);
         } else if (conf < 0.95 && /[๕๙๐๖]/.test(thaiVal)) {
@@ -680,20 +802,20 @@ export function extractNumericAudits(
           id: `${docId}_num_${seq++}`,
           docId,
           pageNo: pg.pageNo,
+          offset: spanStart,
           category,
           rawValue: rawVal,
           normalizedThai: thaiVal,
           context: ctx,
-          lineConfidence: Math.round(conf * 10000) / 10000,
+          lineConfidence: conf !== null ? Math.round(conf * 10000) / 10000 : null,
           severity,
           note: notes.join(" · "),
-          verified: prevVerified.has(`${pg.pageNo}:${rawVal}`),
+          verified: Boolean(prevMatch?.verified),
         });
       }
     }
 
-    // OpenThai 2.2 -> 2.3 isolated-digit guard: catch single-char lookalikes after numeric Thai labels
-    // e.g. "หมู่ที่ ไ", "ครั้งที่ ว", "ข้อ อ", "มาตรา O" where OCR misread a digit as Thai/Latin letter
+    // OpenThai 2.2 -> 2.3 isolated-digit guard
     const isolatedDigitMisreadRe =
       /((?:หมู่ที่|ครั้งที่|ข้อ|มาตรา|ลำดับที่|ฉบับที่|ชุดที่|หน้า)\s+[ไวอZlIOSB])(?=\s|$|[.,/)])/g;
     for (const m of text.matchAll(isolatedDigitMisreadRe)) {
@@ -706,50 +828,178 @@ export function extractNumericAudits(
         .slice(Math.max(0, idx - 28), Math.min(text.length, idx + m[0].length + 28))
         .replace(/\s+/g, " ")
         .trim();
-      const conf = lookupLineConfidence(rawVal, pg.lines);
+      const baseOccKey = `${pg.pageNo}:statute:${toArabicDigits(rawVal)}`;
+      const occIdx = curOccCounts.get(baseOccKey) || 0;
+      curOccCounts.set(baseOccKey, occIdx + 1);
+      const prevMatch = prevByOccKey.get(buildOccurrenceKey(pg.pageNo, "statute", rawVal, occIdx));
+      const conf = lookupLineConfidence(rawVal, pg.lines, pgFallbackConf);
       items.push({
         id: `${docId}_num_${seq++}`,
         docId,
         pageNo: pg.pageNo,
+        offset: idx,
         category: "statute",
         rawValue: rawVal,
         normalizedThai: toThaiDigits(rawVal),
         context: ctx,
-        lineConfidence: Math.round(conf * 10000) / 10000,
+        lineConfidence: conf !== null ? Math.round(conf * 10000) / 10000 : null,
         severity: "critical",
         note: "สงสัย OCR อ่านตัวเลขเดี่ยวเพี้ยนเป็นตัวอักษร (เช่น ไ/ว/อ/O/Z แทนตัวเลข) โปรดตรวจเทียบภาพ PDF ต้นฉบับ",
-        verified: prevVerified.has(`${pg.pageNo}:${rawVal}`),
+        verified: Boolean(prevMatch?.verified),
       });
     }
   }
   return items;
 }
 
+/**
+ * GPC-10: Reconcile numeric audits after editing a document's text WITHOUT destroying original
+ * page numbers, OCR confidence scores, or per-occurrence verified flags.
+ */
+export function reconcileAuditsAfterEdit(
+  doc: IntakeDocument,
+  nextEditedText: string,
+  expectedYearBe = 2569,
+): NumericAuditItem[] {
+  // Identical text saved -> preserve original audits, confidences, pages, and verified flags 100%!
+  if (nextEditedText === doc.editedText) {
+    return doc.numericAudits;
+  }
+
+  const prevPool = doc.numericAudits.map((a, idx) => ({ item: a, used: false, idx }));
+  const sourcePages = doc.pages || [];
+  const defaultPageNo = sourcePages.length === 1 ? sourcePages[0].pageNo : (sourcePages[0]?.pageNo ?? 1);
+
+  // Extract from editedText with confidence=null (unknown) first, then map each hit back to original page & confidence
+  const syntheticPage: IntakePageRecord = {
+    pageNo: defaultPageNo,
+    extractionMode: "manual",
+    avgConfidence: null,
+    confidenceUnknown: true,
+    text: nextEditedText,
+    lines: [],
+  };
+  const fresh = extractNumericAudits(doc.id, [syntheticPage], expectedYearBe, []);
+
+  return fresh.map((item) => {
+    const arVal = toArabicDigits(item.rawValue);
+
+    // 1. Try exact unused match from previousAudits (same category + same normalized value)
+    let matchedPrev = prevPool.find(
+      (p) =>
+        !p.used &&
+        p.item.category === item.category &&
+        toArabicDigits(p.item.rawValue) === arVal &&
+        (p.item.context === item.context ||
+          item.context.includes(p.item.rawValue) ||
+          p.item.context.includes(item.rawValue)),
+    );
+    if (!matchedPrev) {
+      matchedPrev = prevPool.find(
+        (p) =>
+          !p.used &&
+          p.item.category === item.category &&
+          toArabicDigits(p.item.rawValue) === arVal,
+      );
+    }
+
+    if (matchedPrev) {
+      matchedPrev.used = true;
+      // Preserve original pageNo, OCR confidence, severity/note when value unchanged, and verified flag!
+      const preservedConf = matchedPrev.item.lineConfidence;
+      let severity = item.severity;
+      const notes: string[] = [];
+      if (item.severity === "critical") {
+        // Keep critical calendar/year notes
+        const critPart = item.note
+          .split(" · ")
+          .filter((n) => !n.includes("ไม่ทราบคะแนนความมั่นใจ"));
+        notes.push(...critPart);
+      }
+      if (preservedConf === null) {
+        if (severity === "info") severity = "warning";
+        notes.push("ไม่ทราบคะแนนความมั่นใจ OCR — โปรดตรวจเทียบภาพต้นฉบับ");
+      } else if (preservedConf < 0.9) {
+        if (severity !== "critical") severity = "warning";
+        notes.push(`ความมั่นใจ OCR ต่ำ (${(preservedConf * 100).toFixed(1)}%) โปรดตรวจเทียบภาพ PDF ต้นฉบับ`);
+      } else if (preservedConf < 0.95 && /[๕๙๐๖]/.test(item.normalizedThai)) {
+        if (severity === "info") severity = "warning";
+        notes.push(`มีเลขเสี่ยงเพี้ยน (๕/๙ หรือ ๐/๖) ที่ความมั่นใจ ${(preservedConf * 100).toFixed(1)}% โปรดตรวจยืนยัน`);
+      } else if (severity !== "critical") {
+        severity = "info";
+      }
+
+      return {
+        ...item,
+        pageNo: matchedPrev.item.pageNo,
+        lineConfidence: preservedConf,
+        severity,
+        note: notes.join(" · "),
+        verified: matchedPrev.item.verified,
+      };
+    }
+
+    // 2. Newly introduced or modified number -> locate best source page if available, keep verified=false!
+    const matchPg = sourcePages.find(
+      (p) => p.text && (p.text.includes(item.rawValue) || toArabicDigits(p.text).includes(arVal)),
+    );
+    return {
+      ...item,
+      pageNo: matchPg ? matchPg.pageNo : defaultPageNo,
+      verified: false,
+    };
+  });
+}
+
+/**
+ * GPC-21: Cross-document 1-digit discrepancy detector:
+ * - Supports 1-digit numbers (e.g. 1/2569 vs 2/2569) when same prefix/category+year
+ * - Separates case prefixes (รท. vs อธ. vs บ. vs อ.) and order/letter prefixes
+ * - Includes year and prefix in pair deduplication key so 2568 and 2569 pairs are both reported
+ */
 export function detectCrossDocDiscrepancies(
   allAudits: NumericAuditItem[],
   docTitles: Record<string, string>,
 ): CrossDocDiscrepancy[] {
   const discrepancies: CrossDocDiscrepancy[] = [];
-  const groups = new Map<string, Array<{ num: string; docId: string; item: NumericAuditItem }>>();
+  const groups = new Map<
+    string,
+    Array<{ prefix: string; num: string; docId: string; item: NumericAuditItem }>
+  >();
 
   for (const a of allAudits) {
     if (a.category !== "order_no" && a.category !== "case_no" && a.category !== "letter_no") continue;
-    const m = toArabicDigits(a.rawValue).match(/(\d+)\/(\d{2,4})/);
+    const ar = toArabicDigits(a.rawValue);
+    const m = ar.match(/(\d+)\/(\d{2,4})/);
     if (!m) continue;
-    const gKey = `${a.category}:${m[2]}`;
+
+    let prefix = "";
+    if (a.category === "case_no") {
+      const pm = a.rawValue.match(/^(รท\.|อธ\.|บ\.|อ\.)/);
+      prefix = pm ? pm[1] : "";
+    } else if (a.category === "letter_no") {
+      const pm = ar.match(/(\d{4}(?:\.\d+)?)\//);
+      prefix = pm ? pm[1] : "";
+    } else if (a.category === "order_no") {
+      // Group by short authority token before "ที่" if present (e.g. "คำสั่ง ตร." vs "คำสั่ง ก.ตร.")
+      const pm = a.rawValue.match(/^คำสั่ง\s*([^ที่]{0,20})ที่/);
+      prefix = pm ? pm[1].replace(/\s+/g, "").trim() : "";
+    }
+
+    const gKey = `${a.category}|${prefix}|${m[2]}`;
     const arr = groups.get(gKey) || [];
-    arr.push({ num: m[1], docId: a.docId, item: a });
+    arr.push({ prefix, num: m[1], docId: a.docId, item: a });
     groups.set(gKey, arr);
   }
 
   const seenPairs = new Set<string>();
   for (const [gKey, entries] of groups.entries()) {
-    const [cat, yr] = gKey.split(":");
+    const [cat, prefix, yr] = gKey.split("|");
     for (let i = 0; i < entries.length; i += 1) {
       for (let j = i + 1; j < entries.length; j += 1) {
         const a = entries[i];
         const b = entries[j];
-        if (a.docId === b.docId || a.num === b.num || a.num.length !== b.num.length || a.num.length < 2) {
+        if (a.docId === b.docId || a.num === b.num || a.num.length !== b.num.length || a.num.length < 1) {
           continue;
         }
         let diffs = 0;
@@ -757,12 +1007,15 @@ export function detectCrossDocDiscrepancies(
           if (a.num[k] !== b.num[k]) diffs += 1;
         }
         if (diffs !== 1) continue;
-        const pairKey = `${cat}:${a.num < b.num ? a.num : b.num}:${a.num < b.num ? b.num : a.num}`;
+        const low = a.num < b.num ? a.num : b.num;
+        const high = a.num < b.num ? b.num : a.num;
+        const pairKey = `${cat}|${prefix}|${yr}|${low}:${high}`;
         if (seenPairs.has(pairKey)) continue;
         seenPairs.add(pairKey);
 
-        const valA = toThaiDigits(`${a.num}/${yr}`);
-        const valB = toThaiDigits(`${b.num}/${yr}`);
+        const pfxDisplay = cat === "case_no" && prefix ? prefix : "";
+        const valA = toThaiDigits(`${pfxDisplay}${a.num}/${yr}`);
+        const valB = toThaiDigits(`${pfxDisplay}${b.num}/${yr}`);
         const titleA = docTitles[a.docId] || a.docId;
         const titleB = docTitles[b.docId] || b.docId;
         discrepancies.push({

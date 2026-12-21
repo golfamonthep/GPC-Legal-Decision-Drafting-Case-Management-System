@@ -1,8 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { compactCaseForStorage, getCaseById, recordAudit, saveCase } from "@/lib/db";
-import { isLocalOfficerMode, readLocalOfficerConfig } from "@/lib/localMode";
+import { compactCaseForStorage, getCaseById, mutateCase, recordAudit } from "@/lib/db";
+import { isLocalOfficerMode, MAX_SYNC_PAYLOAD_BYTES, readLocalOfficerConfig } from "@/lib/localMode";
 
 export const dynamic = "force-dynamic";
+
+function isIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== "string" || value.length < 18) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
+async function parseStrictJsonResponse(res: Response): Promise<Record<string, unknown> | null> {
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  if (!ct.includes("application/json")) return null;
+  try {
+    const parsed = await res.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: NextRequest) {
   if (!isLocalOfficerMode()) {
@@ -13,6 +30,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json().catch(() => ({}))) as {
       caseId?: string;
       pingOnly?: boolean;
+      forceOverwrite?: boolean;
     };
     const cfg = await readLocalOfficerConfig();
     if (!cfg.syncToken) {
@@ -36,19 +54,30 @@ export async function POST(req: NextRequest) {
           cache: "no-store",
           signal: controller.signal,
         });
-        const data = await res.json().catch(() => ({}));
+        const data = await parseStrictJsonResponse(res);
         if (!res.ok) {
           return NextResponse.json(
-            { error: data.error || `เชื่อมต่อเว็บไม่สำเร็จ (HTTP ${res.status})` },
+            { error: String(data?.error || `เชื่อมต่อเว็บไม่สำเร็จ (HTTP ${res.status})`) },
             { status: res.status },
+          );
+        }
+        // GPC-07: Require valid JSON receipt with ok === true
+        if (!data || data.ok !== true) {
+          return NextResponse.json(
+            {
+              error:
+                "เว็บปลายทางตอบกลับไม่ตรงรูปแบบใบตอบรับ (อาจถูกคั่นด้วยหน้าล็อกอินหรือพร็อกซีเครือข่าย) จึงยังไม่ยืนยันการเชื่อมต่อ",
+              code: "UNVERIFIED_RECEIPT",
+            },
+            { status: 502 },
           );
         }
         return NextResponse.json({
           ok: true,
           portalUrl: cfg.portalUrl,
-          appVersion: data.appVersion || "",
-          commitSha: data.commitSha || "",
-          storage: data.storage || "",
+          appVersion: String(data.appVersion || ""),
+          commitSha: String(data.commitSha || ""),
+          storage: String(data.storage || ""),
         });
       }
 
@@ -61,11 +90,37 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "ไม่พบสำนวนนี้ในเครื่อง" }, { status: 404 });
       }
 
-      const payloadCase = compactCaseForStorage({
-        ...found,
-        syncedByOfficer: cfg.officerName,
-        syncSource: "officer_desktop",
+      const snapshotLocalVersion = found.version || 1;
+      const payloadCase = compactCaseForStorage(
+        {
+          ...found,
+          syncedByOfficer: cfg.officerName,
+          syncSource: "officer_desktop",
+        },
+        "sync",
+      );
+
+      const serializedBody = JSON.stringify({
+        officerName: cfg.officerName,
+        expectedPortalVersion: found.syncedPortalVersion,
+        forceOverwrite: Boolean(body.forceOverwrite),
+        case: payloadCase,
       });
+
+      // GPC-24: Measure actual UTF-8 byte length BEFORE sending over HTTPS
+      const byteLength = Buffer.byteLength(serializedBody, "utf8");
+      if (byteLength > MAX_SYNC_PAYLOAD_BYTES) {
+        const mb = (byteLength / (1024 * 1024)).toFixed(2);
+        return NextResponse.json(
+          {
+            error: `สำนวนนี้มีขนาดข้อมูล ${mb} MB เกินเพดานส่งขึ้นเว็บ 4.00 MB — ข้อมูลในเครื่องยังอยู่ครบ สามารถส่งออกไฟล์ Word (.docx) จากเครื่องนี้ได้ทันที หรือแยกเฉพาะหน้าสำคัญในเอกสารที่ยาวมาก`,
+            code: "PAYLOAD_TOO_LARGE",
+            byteLength,
+            maxBytes: MAX_SYNC_PAYLOAD_BYTES,
+          },
+          { status: 413 },
+        );
+      }
 
       const res = await fetch(`${cfg.portalUrl}/api/sync/push`, {
         method: "POST",
@@ -73,40 +128,81 @@ export async function POST(req: NextRequest) {
           "Content-Type": "application/json",
           "x-sync-token": cfg.syncToken,
         },
-        body: JSON.stringify({
-          officerName: cfg.officerName,
-          case: payloadCase,
-        }),
+        body: serializedBody,
         signal: controller.signal,
       });
-      const data = await res.json().catch(() => ({}));
+
+      const data = await parseStrictJsonResponse(res);
       if (!res.ok) {
         return NextResponse.json(
-          { error: data.error || `ส่งงานขึ้นเว็บท่านกรรมการไม่สำเร็จ (HTTP ${res.status})` },
+          {
+            error: String(data?.error || `ส่งงานขึ้นเว็บท่านกรรมการไม่สำเร็จ (HTTP ${res.status})`),
+            code: typeof data?.code === "string" ? data.code : undefined,
+            portalVersion: data?.portalVersion,
+            portalUpdatedBy: data?.portalUpdatedBy,
+            portalUpdatedAt: data?.portalUpdatedAt,
+          },
           { status: res.status },
         );
       }
 
-      const syncedAt = String(data.syncedAt || new Date().toISOString());
-      const updatedLocal = await saveCase({
-        ...found,
-        syncedByOfficer: cfg.officerName,
-        syncedAt,
-        syncSource: "officer_desktop",
-      });
+      // GPC-07: Never claim sync succeeded unless remote returns a valid verified receipt!
+      const validReceipt =
+        Boolean(data) &&
+        data?.ok === true &&
+        data?.caseId === found.id &&
+        typeof data?.version === "number" &&
+        Number.isInteger(data.version) &&
+        data.version >= 1 &&
+        isIsoTimestamp(data?.syncedAt);
+
+      if (!validReceipt || !data) {
+        return NextResponse.json(
+          {
+            error:
+              "ส่งคำขอแล้วแต่ไม่ได้รับใบยืนยันการบันทึกที่สมบูรณ์จากเว็บปลายทาง (อาจติดหน้าคั่นเครือข่าย/พร็อกซี) จึงยังไม่เปลี่ยนสถานะเป็นส่งแล้ว กรุณาลองส่งซ้ำอีกครั้ง",
+            code: "UNVERIFIED_RECEIPT",
+          },
+          { status: 502 },
+        );
+      }
+
+      const syncedAt = String(data.syncedAt);
+      const portalVersion = Number(data.version);
+
+      // GPC-06: Update ONLY sync receipt fields on the LATEST local record inside lock —
+      // NEVER revert local edits made while the network request was in flight!
+      const updatedLocal = await mutateCase(
+        caseId,
+        (latest) => ({
+          ...latest,
+          syncedByOfficer: cfg.officerName,
+          syncedAt,
+          syncedLocalVersion: snapshotLocalVersion,
+          syncedPortalVersion: portalVersion,
+          syncSource: "officer_desktop",
+        }),
+        { bumpVersion: false },
+      );
+
       await recordAudit({
         username: "local",
         displayName: cfg.officerName,
         action: "LOCAL_SYNC_SENT",
         targetId: found.id,
-        detail: `ส่งขึ้น ${cfg.portalUrl} สำเร็จ (${found.documents.length} เอกสาร · ${found.draftBlocks.length} ส่วน)`,
+        detail: `ส่งขึ้น ${cfg.portalUrl} สำเร็จ (รุ่นเครื่อง ${snapshotLocalVersion} -> รุ่นเว็บ ${portalVersion})`,
       });
+
+      const hasNewerLocalEdits = Boolean(updatedLocal && updatedLocal.version > snapshotLocalVersion);
 
       return NextResponse.json({
         ok: true,
         portalUrl: cfg.portalUrl,
         syncedAt,
         syncedByOfficer: cfg.officerName,
+        syncedLocalVersion: snapshotLocalVersion,
+        portalVersion,
+        hasNewerLocalEdits,
         case: updatedLocal,
       });
     } finally {
@@ -115,7 +211,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg =
       err instanceof Error && err.name === "AbortError"
-        ? "หมดเวลาเชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณเน็ตแล้วลองส่งอีกครั้ง"
+        ? "หมดเวลาเชื่อมต่ออินเทอร์เน็ต (ยังไม่ยืนยันผลการส่ง) กรุณาตรวจสอบสัญญาณเน็ตแล้วลองส่งซ้ำ"
         : err instanceof Error
           ? err.message
           : "ส่งงานขึ้นเว็บไม่สำเร็จ";

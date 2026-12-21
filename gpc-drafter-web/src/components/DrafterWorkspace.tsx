@@ -197,8 +197,18 @@ export default function DrafterWorkspace() {
 
   // Draft Block Inline Edits & Procedural Template Drawer
   const [blockDrafts, setBlockDrafts] = useState<Record<string, string>>({});
+  const [dirtyBlockIds, setDirtyBlockIds] = useState<string[]>([]);
+  const [loadingCase, setLoadingCase] = useState(false);
   const [showProcPanel, setShowProcPanel] = useState(false);
   const [procInputText, setProcInputText] = useState(OFFICIAL_PROCEDURAL_TEMPLATES[0]);
+
+  // GPC-08 & GPC-09: Concurrency/race guards & per-case dirty tracking
+  const caseLoadSeqRef = useRef(0);
+  const caseLoadAbortRef = useRef<AbortController | null>(null);
+  const previewLoadSeqRef = useRef(0);
+  const pdfInspectSeqRef = useRef(0);
+  const dirtyBlocksCaseIdRef = useRef<string | null>(null);
+  const dirtyBlockIdsRef = useRef<Set<string>>(new Set());
 
   // Mistake-Proofing Guard Modal
   const [safetyGuard, setSafetyGuard] = useState<{
@@ -258,43 +268,99 @@ export default function DrafterWorkspace() {
     }
   }, []);
 
-  const syncBlockDrafts = useCallback((c: IntakeCase) => {
-    const nextBlockText: Record<string, string> = {};
-    for (const b of c.draftBlocks || []) {
-      nextBlockText[b.id] = b.content;
+  const syncBlockDrafts = useCallback((c: IntakeCase, clearBlockId?: string) => {
+    const isSameCase = dirtyBlocksCaseIdRef.current === c.id;
+    if (!isSameCase) {
+      dirtyBlocksCaseIdRef.current = c.id;
+      dirtyBlockIdsRef.current = new Set();
+      setDirtyBlockIds([]);
+    } else if (clearBlockId) {
+      dirtyBlockIdsRef.current.delete(clearBlockId);
+      setDirtyBlockIds(Array.from(dirtyBlockIdsRef.current));
     }
-    setBlockDrafts(nextBlockText);
+
+    setBlockDrafts((prev) => {
+      const nextBlockText: Record<string, string> = {};
+      for (const b of c.draftBlocks || []) {
+        // GPC-08: Preserve unsaved typing in other blocks of the same case when one block saves!
+        if (isSameCase && dirtyBlockIdsRef.current.has(b.id) && prev[b.id] !== undefined) {
+          nextBlockText[b.id] = prev[b.id];
+        } else {
+          nextBlockText[b.id] = b.content;
+        }
+      }
+      return nextBlockText;
+    });
   }, []);
 
   const loadCaseBundle = useCallback(
     async (caseId: string, useBrowser = false) => {
-      if (useBrowser || storageBackend === "browser_local") {
-        const found = await getBrowserCase(caseId);
-        if (!found) {
-          notify("ไม่พบงานสำนวนนี้ในหน่วยความจำเครื่อง", "error");
+      // GPC-09: Sequence guard + AbortController prevents stale case responses overwriting the newly selected case
+      const seq = ++caseLoadSeqRef.current;
+      caseLoadAbortRef.current?.abort();
+      const controller = new AbortController();
+      caseLoadAbortRef.current = controller;
+      setLoadingCase(true);
+
+      try {
+        if (useBrowser || storageBackend === "browser_local") {
+          const found = await getBrowserCase(caseId);
+          if (seq !== caseLoadSeqRef.current) return null;
+          if (!found) {
+            setBundle(null);
+            notify("ไม่พบงานสำนวนนี้ในหน่วยความจำเครื่อง", "error");
+            return null;
+          }
+          const b = buildBrowserBundle(found);
+          setBundle(b);
+          syncBlockDrafts(found);
+          return b;
+        }
+        const res = await fetch(`/api/cases/${caseId}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (seq !== caseLoadSeqRef.current) return null;
+        if (res.status === 401) {
+          window.location.assign("/login?expired=1");
           return null;
         }
-        const b = buildBrowserBundle(found);
-        setBundle(b);
-        syncBlockDrafts(found);
-        return b;
-      }
-      const res = await fetch(`/api/cases/${caseId}`, { cache: "no-store" });
-      if (res.status === 401) {
-        window.location.assign("/login?expired=1");
+        const data = await res.json();
+        if (seq !== caseLoadSeqRef.current) return null;
+        if (!res.ok) {
+          setBundle(null);
+          notify(data.error || "โหลดสำนวนไม่สำเร็จ", "error");
+          return null;
+        }
+        setBundle(data);
+        syncBlockDrafts(data.case);
+        return data as CaseBundle;
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return null;
+        if (seq === caseLoadSeqRef.current) {
+          setBundle(null);
+          notify("โหลดสำนวนไม่สำเร็จ", "error");
+        }
         return null;
+      } finally {
+        if (seq === caseLoadSeqRef.current) {
+          setLoadingCase(false);
+        }
       }
-      const data = await res.json();
-      if (!res.ok) {
-        notify(data.error || "โหลดสำนวนไม่สำเร็จ", "error");
-        return null;
-      }
-      setBundle(data);
-      syncBlockDrafts(data.case);
-      return data as CaseBundle;
     },
     [notify, storageBackend, syncBlockDrafts],
   );
+
+  // GPC-27: Keyboard Escape handler for workspace modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (safetyGuard) setSafetyGuard(null);
+      else if (modalOpen) setModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [safetyGuard, modalOpen]);
 
   // Load active legal officer session + runtime capabilities
   useEffect(() => {
@@ -342,12 +408,15 @@ export default function DrafterWorkspace() {
   }, [bundle, activeDocId]);
 
   const selectDocForReview = useCallback((doc: IntakeDocument | null) => {
+    const seq = ++previewLoadSeqRef.current;
     if (!doc) {
       setActiveDocId(null);
+      setPagePreviews({});
       return;
     }
     setActiveDocId(doc.id);
-    setEditorText(doc.editedText || doc.cleanedText || doc.rawText || "");
+    // GPC-11: Use nullish coalescing so an intentionally empty editedText ("") is preserved
+    setEditorText(doc.editedText ?? doc.cleanedText ?? doc.rawText ?? "");
     setRevSlot(doc.slotType);
     setRevRespName(doc.respondentName || "");
     setRevRepName(doc.representativeName || "");
@@ -357,7 +426,10 @@ export default function DrafterWorkspace() {
     const firstPg = doc.pages?.length ? Math.min(...doc.pages.map((p) => p.pageNo)) : 1;
     setCurrentPageNo(firstPg);
     setAutoFixNotice("");
-    void loadPagePreviews(doc.id).then((prev) => setPagePreviews(prev));
+    setPagePreviews({});
+    void loadPagePreviews(doc.id).then((prev) => {
+      if (seq === previewLoadSeqRef.current) setPagePreviews(prev);
+    });
   }, []);
 
   const liveProofread = useMemo(() => proofreadText(editorText), [editorText]);
@@ -371,10 +443,12 @@ export default function DrafterWorkspace() {
         error: undefined as string | undefined,
       };
     }
-    return parsePageSelection(upPageRangeText, upPdfTotalPages);
+    // GPC-22: Require non-empty selection in explicit range mode
+    return parsePageSelection(upPageRangeText, upPdfTotalPages, { requireNonEmpty: true });
   }, [upPdfTotalPages, upPageMode, upPageRangeText]);
 
   async function handleSelectUploadFile(file: File | null) {
+    const seq = ++pdfInspectSeqRef.current;
     setUpFile(file);
     setUpPageMode("all");
     setUpPageRangeText("");
@@ -388,11 +462,11 @@ export default function DrafterWorkspace() {
     setUpInspectingPdf(true);
     try {
       const count = await inspectPdfPageCount(file);
-      setUpPdfTotalPages(count);
+      if (seq === pdfInspectSeqRef.current) setUpPdfTotalPages(count);
     } catch {
-      setUpPdfTotalPages(null);
+      if (seq === pdfInspectSeqRef.current) setUpPdfTotalPages(null);
     } finally {
-      setUpInspectingPdf(false);
+      if (seq === pdfInspectSeqRef.current) setUpInspectingPdf(false);
     }
   }
 
@@ -468,9 +542,17 @@ export default function DrafterWorkspace() {
               const res = await fetch(`/api/cases/${activeCaseId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "update_meta", ...payload }),
+                body: JSON.stringify({
+                  action: "update_meta",
+                  expectedVersion: bundle?.case?.version,
+                  ...payload,
+                }),
               });
               const j = await res.json();
+              if (res.status === 409 && j.code === "VERSION_CONFLICT") {
+                await loadCaseBundle(activeCaseId);
+                throw new Error(j.error || "มีข้อมูลรุ่นใหม่กว่าถูกบันทึกไปแล้ว กำลังโหลดล่าสุด...");
+              }
               if (!res.ok) throw new Error(j.error);
               return j;
             })();
@@ -515,8 +597,19 @@ export default function DrafterWorkspace() {
 
   async function handleDeleteCase() {
     if (!activeCaseId || !confirm("ยืนยันลบงานสำนวนนี้พร้อมเอกสารและฉบับร่างทั้งหมด?")) return;
+    const docIdsToClean = (bundle?.case?.id === activeCaseId ? bundle.case.documents : []).map(
+      (d) => d.id,
+    );
     if (storageBackend === "browser_local") {
-      await deleteBrowserCase(activeCaseId);
+      const ok = await deleteBrowserCase(activeCaseId);
+      if (!ok) {
+        notify("ลบงานสำนวนในหน่วยความจำเครื่องไม่สำเร็จ", "error");
+        return;
+      }
+      // GPC-12: Clean IndexedDB page previews for every document after case deletion succeeds
+      for (const did of docIdsToClean) {
+        await deletePagePreviews(did);
+      }
       setModalOpen(false);
       setActiveCaseId(null);
       setBundle(null);
@@ -527,12 +620,18 @@ export default function DrafterWorkspace() {
     }
     const res = await fetch(`/api/cases/${activeCaseId}`, { method: "DELETE" });
     if (res.ok) {
+      for (const did of docIdsToClean) {
+        await deletePagePreviews(did);
+      }
       setModalOpen(false);
       setActiveCaseId(null);
       setBundle(null);
       selectDocForReview(null);
       await refreshCases(searchQuery);
       notify("ลบงานสำนวนแล้ว");
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      notify(errData.error || "ลบงานสำนวนไม่สำเร็จ", "error");
     }
   }
 
@@ -599,6 +698,7 @@ export default function DrafterWorkspace() {
 
       const docPayload = {
         action: "add_document",
+        expectedVersion: bundle?.case?.version,
         slotType: selectedSlot,
         respondentIndex: upRespIdx,
         respondentName: upRespName,
@@ -611,6 +711,7 @@ export default function DrafterWorkspace() {
         pageCount: processed.pageCount,
         ocrEngine: processed.ocrEngine,
         avgConfidence: processed.avgConfidence,
+        confidenceUnknown: processed.confidenceUnknown,
         trimBoilerplate: upTrimBoilerplate,
         rawText: processed.rawText,
         pages: processed.pages,
@@ -626,6 +727,10 @@ export default function DrafterWorkspace() {
                 body: JSON.stringify(docPayload),
               });
               const j = await res.json();
+              if (res.status === 409 && j.code === "VERSION_CONFLICT") {
+                await loadCaseBundle(activeCaseId);
+                throw new Error(j.error || "มีข้อมูลรุ่นใหม่กว่าถูกบันทึกไปแล้ว กำลังโหลดล่าสุด...");
+              }
               if (!res.ok) throw new Error(j.error || "บันทึกเอกสารไม่สำเร็จ");
               return j;
             })();
@@ -634,7 +739,7 @@ export default function DrafterWorkspace() {
       if (newDoc) {
         await savePagePreviews(newDoc.id, processed.pagePreviews);
         selectDocForReview(newDoc);
-        const charAudit = proofreadText(newDoc.editedText || newDoc.cleanedText || newDoc.rawText || "");
+        const charAudit = proofreadText(newDoc.editedText ?? newDoc.cleanedText ?? newDoc.rawText ?? "");
         setAuditSubTab(charAudit.issues.length > 0 ? "spelling" : "numbers");
       }
       setBundle(data as unknown as CaseBundle);
@@ -659,14 +764,18 @@ export default function DrafterWorkspace() {
 
   // ---------- Document Review & Draft Actions ----------
 
-  async function patchCase(payload: Record<string, unknown>, successMsg?: string) {
-    if (!activeCaseId) return null;
+  async function patchCase(
+    payload: Record<string, unknown>,
+    successMsg?: string,
+    opts?: { clearDirtyBlockId?: string },
+  ) {
+    if (!activeCaseId || !bundle || bundle.case.id !== activeCaseId) return null;
     if (storageBackend === "browser_local") {
       try {
         const data = await patchBrowserCase(activeCaseId, payload);
         const nextBundle = data as unknown as CaseBundle;
         setBundle(nextBundle);
-        syncBlockDrafts(nextBundle.case);
+        syncBlockDrafts(nextBundle.case, opts?.clearDirtyBlockId);
         await refreshCases(searchQuery, true);
         if (successMsg) notify(successMsg, "success");
         return data;
@@ -678,28 +787,31 @@ export default function DrafterWorkspace() {
     const res = await fetch(`/api/cases/${activeCaseId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, expectedVersion: bundle?.case?.version }),
+      body: JSON.stringify({ ...payload, expectedVersion: bundle.case.version }),
     });
     const data = await res.json();
     if (res.status === 409 && data.code === "VERSION_CONFLICT") {
-      notify(data.error || "มีนิติกรท่านอื่นเพิ่งแก้ไขสำนวนนี้ กำลังโหลดข้อมูลล่าสุด...", "error");
+      notify(
+        data.error || "มีข้อมูลรุ่นใหม่กว่าถูกบันทึกไปแล้ว กำลังโหลดล่าสุด (ข้อความค้างแก้ในบล็อกอื่นยังคงอยู่)...",
+        "error",
+      );
       await loadCaseBundle(activeCaseId);
       return null;
     }
     if (!res.ok) {
       notify(data.error || "ดำเนินการไม่สำเร็จ", "error");
-      return null;
+      return { __error: true, status: res.status, code: data.code, error: data.error };
     }
     setBundle(data);
-    syncBlockDrafts(data.case);
+    syncBlockDrafts(data.case, opts?.clearDirtyBlockId);
     await refreshCases(searchQuery);
     if (successMsg) notify(successMsg, "success");
     return data;
   }
 
-  async function handleSaveReview(silent = false) {
-    if (!activeDoc) return;
-    await patchCase(
+  async function handleSaveReview(silent = false): Promise<boolean> {
+    if (!activeDoc) return false;
+    const res = await patchCase(
       {
         action: "update_document",
         docId: activeDoc.id,
@@ -713,6 +825,7 @@ export default function DrafterWorkspace() {
       },
       silent ? undefined : "บันทึกข้อความและตรวจสอบตัวเลขใหม่เรียบร้อย",
     );
+    return Boolean(res && !res.__error);
   }
 
   async function handleAutoFix() {
@@ -723,10 +836,11 @@ export default function DrafterWorkspace() {
       text: editorText,
       convertThaiDigits: true,
     });
-    const fixedDoc = data?.document as IntakeDocument | undefined;
+    if (!data || data.__error) return;
+    const fixedDoc = data.document as IntakeDocument | undefined;
     if (fixedDoc) {
-      setEditorText(fixedDoc.editedText || "");
-      const changes = (data?.changes as Array<{ rule: string; count: number }> | undefined) || [];
+      setEditorText(fixedDoc.editedText ?? "");
+      const changes = (data.changes as Array<{ rule: string; count: number }> | undefined) || [];
       if (changes.length) {
         setAutoFixNotice(
           "แก้ไขอัตโนมัติแล้ว: " +
@@ -739,23 +853,48 @@ export default function DrafterWorkspace() {
     }
   }
 
-  async function executeAppendToDraft(docId: string, replaceExisting = false) {
-    if (activeDoc?.id === docId && activeTab === "review") {
-      await handleSaveReview(true);
+  async function executeAppendToDraft(docId: string, replaceExisting = false, ignoreAlerts = false) {
+    // GPC-05: When invoked from Tab 2 review, save & append atomically in a SINGLE request/version!
+    const fromReview = activeDoc?.id === docId && activeTab === "review";
+    const data = fromReview
+      ? await patchCase({
+          action: "save_and_append_document",
+          docId,
+          slotType: revSlot,
+          respondentName: revRespName,
+          representativeName: revRepName,
+          roundNo: revRoundNo,
+          docDateText: revDocDate,
+          docNumber: revDocNo,
+          editedText: editorText,
+          replaceExisting,
+          ignoreAlerts,
+        })
+      : await patchCase({
+          action: "append_to_draft",
+          docId,
+          replaceExisting,
+        });
+
+    if (!data || data.__error) return;
+    if (data.appendAction === "needs_alert_confirm") {
+      setSafetyGuard({
+        kind: "append",
+        docId,
+        replaceExisting,
+        alertCount: Number(data.alertCount || 1),
+        discrepancyCount: 0,
+        targetDocId: docId,
+      });
+      return;
     }
-    const data = await patchCase({
-      action: "append_to_draft",
-      docId,
-      replaceExisting,
-    });
-    if (!data) return;
     if (data.appendAction === "already_in_draft") {
       if (
         confirm(
-          "เอกสารนี้อยู่ในฉบับร่างแล้ว ต้องการอัปเดตข้อความของเฉพาะเอกสารนี้ทับในร่างหรือไม่? (ส่วนอื่นคงเดิม)",
+          "เอกสารนี้อยู่ในฉบับร่างแล้ว ต้องการอัปเดตข้อความของเฉพาะเอกสารนี้ทับในร่างหรือไม่? (ส่วนอื่นคงเดิม และจะไม่ทับบล็อกที่ล็อกไว้)",
         )
       ) {
-        await executeAppendToDraft(docId, true);
+        await executeAppendToDraft(docId, true, ignoreAlerts);
       }
       return;
     }
@@ -764,6 +903,11 @@ export default function DrafterWorkspace() {
   }
 
   async function handleAppendToDraft(docId: string, replaceExisting = false) {
+    // From Tab 2 review, run atomic save_and_append_document so alerts are calculated on the NEW edited text!
+    if (activeDoc?.id === docId && activeTab === "review") {
+      await executeAppendToDraft(docId, replaceExisting, false);
+      return;
+    }
     const targetDoc = bundle?.case.documents.find((d) => d.id === docId);
     const critCount = (targetDoc?.numericAudits || []).filter(
       (a) => !a.verified && a.severity === "critical",
@@ -779,13 +923,42 @@ export default function DrafterWorkspace() {
       });
       return;
     }
-    await executeAppendToDraft(docId, replaceExisting);
+    await executeAppendToDraft(docId, replaceExisting, false);
   }
 
   async function handleDeleteDoc(docId: string) {
-    if (!confirm("ยืนยันลบไฟล์เอกสารนี้?")) return;
-    await deletePagePreviews(docId);
-    await patchCase({ action: "delete_document", docId }, "ลบเอกสารแล้ว");
+    const linked = (bundle?.case.draftBlocks || []).filter((b) => b.documentId === docId);
+    let blockMode: "delete_blocks" | "detach_blocks" = "delete_blocks";
+    let forceDeleteLocked = false;
+    if (linked.length > 0) {
+      const hasLocked = linked.some((b) => b.isLocked);
+      const msg = hasLocked
+        ? `เอกสารนี้มีบล็อกที่นิติกรแก้ไขและล็อกไว้ ${toThaiDigits(String(linked.length))} ส่วนในฉบับร่าง\n- กด ตกลง เพื่อลบเอกสารและลบบล็อกที่เกี่ยวข้องออกจากร่าง\n- กด ยกเลิก เพื่อหยุด`
+        : `เอกสารนี้ถูกนำเข้าฉบับร่างแล้ว ${toThaiDigits(String(linked.length))} ส่วน\nยืนยันลบเอกสารพร้อมนำส่วนนี้ออกจากฉบับร่างและไฟล์ Word หรือไม่?`;
+      if (!confirm(msg)) return;
+      if (hasLocked) {
+        const keepAsDetached = confirm(
+          "ต้องการ 'เก็บข้อความที่นิติกรแก้ไว้' เป็นข้อความอิสระในร่างแทนการลบทิ้งหรือไม่?\n- ตกลง = เก็บข้อความไว้เป็นข้อความอิสระ\n- ยกเลิก = ลบทิ้งทั้งเอกสารและบล็อกที่ล็อก",
+        );
+        if (keepAsDetached) blockMode = "detach_blocks";
+        else forceDeleteLocked = true;
+      }
+    } else if (!confirm("ยืนยันลบไฟล์เอกสารนี้?")) {
+      return;
+    }
+
+    // GPC-12: Delete on server/store FIRST; delete IndexedDB preview images ONLY AFTER persistence succeeds!
+    const res = await patchCase(
+      { action: "delete_document", docId, blockMode, forceDeleteLocked },
+      blockMode === "detach_blocks"
+        ? "ลบเอกสารแล้ว (เก็บข้อความในร่างเป็นข้อความอิสระ)"
+        : "ลบเอกสารและนำส่วนที่เกี่ยวข้องออกจากฉบับร่างแล้ว",
+    );
+    if (!res || res.__error) return;
+    const previewCleaned = await deletePagePreviews(docId);
+    if (!previewCleaned) {
+      notify("ลบเอกสารแล้ว แต่ล้างภาพแคชในเบราว์เซอร์ไม่สำเร็จ", "info");
+    }
     if (activeDocId === docId) selectDocForReview(null);
   }
 
@@ -862,7 +1035,14 @@ export default function DrafterWorkspace() {
   }
 
   async function handleExportDocx() {
-    if (!activeCaseId || !bundle) return;
+    if (!activeCaseId || !bundle || bundle.case.id !== activeCaseId) return;
+    // GPC-08: Guard against exporting stale saved version while block edits or review text are unsaved!
+    if (dirtyBlockIds.length > 0) {
+      if (!confirm(`มีบล็อกในฉบับร่างที่ยังไม่ได้กดบันทึก ${toThaiDigits(String(dirtyBlockIds.length))} ส่วน — กด ตกลง เพื่อส่งออกเฉพาะฉบับที่บันทึกไว้แล้ว หรือ ยกเลิก เพื่อกลับไปบันทึกก่อน`)) {
+        setActiveTab("draft");
+        return;
+      }
+    }
     const alerts = bundle.case.documents.reduce(
       (s, d) =>
         s +
@@ -887,25 +1067,51 @@ export default function DrafterWorkspace() {
     await executeExportDocx(0);
   }
 
-  async function handlePushToPortal() {
-    if (!activeCaseId || !bundle || !localOfficerMode) return;
+  async function handlePushToPortal(forceOverwrite = false) {
+    if (!activeCaseId || !bundle || bundle.case.id !== activeCaseId || !localOfficerMode) return;
     if (!officerConfig?.syncConfigured) {
       setOfficerSettingsOpen(true);
       notify("กรุณาใส่รหัสเชื่อมต่อเว็บท่านกรรมการ (Sync Token) ก่อนส่งงาน", "info");
       return;
+    }
+    // GPC-08: Warn if there are unsaved block edits before pushing to portal
+    if (!forceOverwrite && dirtyBlockIds.length > 0) {
+      if (
+        !confirm(
+          `มีบล็อกในฉบับร่างที่ยังไม่ได้บันทึก ${toThaiDigits(String(dirtyBlockIds.length))} ส่วน — กด ตกลง เพื่อส่งเฉพาะฉบับที่บันทึกแล้ว หรือ ยกเลิก เพื่อกลับไปกดบันทึกก่อน`,
+        )
+      ) {
+        setActiveTab("draft");
+        return;
+      }
     }
     setSyncingCase(true);
     try {
       const res = await fetch("/api/local/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caseId: activeCaseId }),
+        body: JSON.stringify({ caseId: activeCaseId, forceOverwrite }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === "PORTAL_CONFLICT") {
+        const okOverwrite = confirm(
+          `${data.error || "บนเว็บท่านกรรมการมีรุ่นที่ใหม่กว่าอยู่แล้ว"}\nต้องการยืนยันส่งฉบับในเครื่องนี้ไปแทนที่บนเว็บหรือไม่?`,
+        );
+        if (okOverwrite) {
+          setSyncingCase(false);
+          await handlePushToPortal(true);
+        }
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "ส่งงานขึ้นเว็บท่านกรรมการไม่สำเร็จ");
       await loadCaseBundle(activeCaseId);
       await refreshCases(searchQuery);
-      notify("ส่งฉบับร่างล่าสุดขึ้นเว็บ พล.ต.อ.วิเชียร เรียบร้อยแล้ว", "success");
+      notify(
+        data.hasNewerLocalEdits
+          ? "ส่งฉบับก่อนหน้าขึ้นเว็บแล้ว แต่มีงานแก้ใหม่ในเครื่องที่ยังไม่ได้ส่ง"
+          : "ส่งฉบับร่างล่าสุดขึ้นเว็บ พล.ต.อ.วิเชียร เรียบร้อยแล้ว",
+        "success",
+      );
     } catch (err) {
       notify(err instanceof Error ? err.message : "ส่งงานขึ้นเว็บไม่สำเร็จ", "error");
     } finally {
@@ -939,7 +1145,7 @@ export default function DrafterWorkspace() {
   const sortedSlotEntries = Object.values(INTAKE_SLOT_CATALOG).sort((a, b) => a.order - b.order);
 
   const savedActiveDocText = activeDoc
-    ? activeDoc.editedText || activeDoc.cleanedText || activeDoc.rawText || ""
+    ? (activeDoc.editedText ?? activeDoc.cleanedText ?? activeDoc.rawText ?? "")
     : "";
   const isEditorDirty = Boolean(activeDoc && editorText !== savedActiveDocText);
 
@@ -1124,7 +1330,16 @@ export default function DrafterWorkspace() {
                     key={c.id}
                     type="button"
                     onClick={() => {
+                      if (c.id === activeCaseId) return;
+                      if (dirtyBlockIds.length > 0 || isEditorDirty) {
+                        if (!confirm("มีข้อความที่ยังไม่ได้บันทึก ต้องการสลับไปสำนวนอื่นโดยทิ้งข้อความที่ยังไม่บันทึกหรือไม่?")) {
+                          return;
+                        }
+                      }
+                      dirtyBlockIdsRef.current = new Set();
+                      setDirtyBlockIds([]);
                       setActiveCaseId(c.id);
+                      setBundle(null);
                       setActiveDocId(null);
                       setSelectedSlot(null);
                       setActiveTab(!localOfficerMode && c.blockCount > 0 ? "draft" : "intake");
@@ -1175,6 +1390,14 @@ export default function DrafterWorkspace() {
         {/* Right Main Panel */}
         <section className="min-w-0 space-y-4">
           {!bundle ? (
+            loadingCase ? (
+              <div className="flex min-h-[62vh] items-center justify-center rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
+                <div className="flex items-center gap-3 text-sm font-semibold text-stone-600">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#7b1120]" />
+                  <span>กำลังโหลดสำนวน...</span>
+                </div>
+              </div>
+            ) : (
             <div className="flex min-h-[62vh] items-center justify-center rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
               <div className="w-full max-w-xl">
                 <img
@@ -1213,6 +1436,7 @@ export default function DrafterWorkspace() {
                 </p>
               </div>
             </div>
+            )
           ) : (
             <>
               {/* Case Header Banner */}
@@ -1246,6 +1470,13 @@ export default function DrafterWorkspace() {
                           : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
                       </span>
                     )}
+                    {localOfficerMode &&
+                      bundle.case.syncedLocalVersion !== undefined &&
+                      bundle.case.version > bundle.case.syncedLocalVersion && (
+                        <span className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                          มีการแก้ไขใหม่ยังไม่ส่ง
+                        </span>
+                      )}
                   </div>
                   <h2 className="mt-1.5 text-xl font-bold text-[#7b1120]">
                     {bundle.case.petitionerName}
@@ -1592,7 +1823,11 @@ export default function DrafterWorkspace() {
                                   <input
                                     value={upPageRangeText}
                                     onChange={(e) => setUpPageRangeText(e.target.value)}
-                                    placeholder={`ระบุเลขหน้า เช่น 1-5, 8, 12-${Math.min(15, upPdfTotalPages)}`}
+                                    placeholder={
+                                      upPdfTotalPages >= 6
+                                        ? `ระบุเลขหน้า เช่น 1-3, ${Math.min(5, upPdfTotalPages)}-${upPdfTotalPages}`
+                                        : `ระบุเลขหน้า เช่น 1-${Math.min(2, upPdfTotalPages)}, ${upPdfTotalPages}`
+                                    }
                                     className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
                                   />
                                   {parsedPageChoice.error ? (
@@ -1868,7 +2103,21 @@ export default function DrafterWorkspace() {
                                   ไฟล์: <strong>{d.originalFilename}</strong> ({toThaiDigits(String(d.pageCount))} หน้า)
                                   {d.respondentName ? ` · คู่กรณีที่ ${toThaiDigits(String(d.respondentIndex))}: ${d.respondentName}` : ""}
                                   {d.docDateText ? ` · ลงวันที่ ${toThaiDigits(d.docDateText)}` : ""} ·{" "}
-                                  {d.ocrEngine} ({(d.avgConfidence * 100).toFixed(1)}%)
+                                  {d.ocrEngine} (
+                                  {d.confidenceUnknown || d.avgConfidence === null
+                                    ? "ไม่ทราบคะแนนความมั่นใจ"
+                                    : `${(d.avgConfidence * 100).toFixed(1)}%`}
+                                  )
+                                  {Boolean(d.droppedCount && d.droppedCount > 0) && (
+                                    <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                                      อ่านตก {toThaiDigits(String(d.droppedCount))} บรรทัด
+                                    </span>
+                                  )}
+                                  {Boolean(d.blankPageCount && d.blankPageCount > 0) && (
+                                    <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 font-bold text-red-800">
+                                      หน้าว่าง {toThaiDigits(String(d.blankPageCount))} หน้า
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex shrink-0 flex-wrap gap-2">
@@ -2493,35 +2742,61 @@ export default function DrafterWorkspace() {
                             ยังไม่มีเนื้อหาในฉบับร่าง — อัปโหลด PDF ในแท็บ ๑ แล้วกด &ldquo;นำเข้าต่อท้ายร่าง&rdquo;
                           </div>
                         ) : (
-                          bundle.case.draftBlocks.map((b, idx) => (
+                          bundle.case.draftBlocks.map((b, idx) => {
+                            const isDirtyBlock = dirtyBlockIds.includes(b.id);
+                            return (
                             <div
                               key={b.id}
-                              className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                              className={`rounded-xl border p-3 ${
+                                b.pendingConfirmation
+                                  ? "border-amber-300 bg-amber-50/70"
+                                  : "border-slate-200 bg-slate-50"
+                              }`}
                             >
-                              <div className="mb-1.5 flex items-center justify-between gap-2">
+                              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-bold text-[#7b1120]">
                                   ส่วนที่ {toThaiDigits(String(idx + 1))} · {b.title}
                                 </span>
-                                <span
-                                  className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                                    b.isLocked
-                                      ? "bg-amber-100 text-amber-800"
-                                      : "bg-slate-200 text-slate-700"
-                                  }`}
-                                >
-                                  {b.isLocked ? "🔒 แก้ไขแล้ว (ไม่ถูกทับ)" : "จาก OCR"}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {isDirtyBlock && (
+                                    <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                                      ยังไม่บันทึก
+                                    </span>
+                                  )}
+                                  {b.pendingConfirmation ? (
+                                    <span className="whitespace-nowrap rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-950">
+                                      ข้อเสนอรอยืนยัน (ยังไม่ออกใน Word)
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                        b.isLocked
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-slate-200 text-slate-700"
+                                      }`}
+                                    >
+                                      {b.isLocked ? "🔒 แก้ไขแล้ว (ไม่ถูกทับ)" : "จาก OCR"}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <textarea
                                 value={blockDrafts[b.id] ?? b.content}
-                                onChange={(e) =>
-                                  setBlockDrafts((prev) => ({ ...prev, [b.id]: e.target.value }))
-                                }
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setBlockDrafts((prev) => ({ ...prev, [b.id]: val }));
+                                  if (val !== b.content) {
+                                    dirtyBlockIdsRef.current.add(b.id);
+                                  } else {
+                                    dirtyBlockIdsRef.current.delete(b.id);
+                                  }
+                                  setDirtyBlockIds(Array.from(dirtyBlockIdsRef.current));
+                                }}
                                 style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
                                 className="min-h-[90px] w-full rounded-lg border border-slate-300 bg-white p-2.5 text-[19px] leading-snug text-slate-900"
                               />
-                              <div className="mt-2 flex items-center justify-between gap-2">
-                                <div className="flex gap-1">
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap gap-1">
                                   <button
                                     type="button"
                                     disabled={idx === 0}
@@ -2538,11 +2813,35 @@ export default function DrafterWorkspace() {
                                   >
                                     <ChevronDown className="h-3.5 w-3.5" />
                                   </button>
+                                  {b.isLocked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (
+                                          confirm(
+                                            "ยืนยันปลดล็อกบล็อกนี้? (หลังปลดล็อกแล้วจะสามารถอัปเดตข้อความใหม่จากเอกสารมาแทนที่ได้)",
+                                          )
+                                        ) {
+                                          void patchCase(
+                                            { action: "unlock_block", blockId: b.id },
+                                            "ปลดล็อกบล็อกเรียบร้อยแล้ว",
+                                          );
+                                        }
+                                      }}
+                                      className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                                    >
+                                      ปลดล็อก
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {
                                       if (confirm("ยืนยันลบบล็อกนี้ออกจากฉบับร่าง?")) {
-                                        void patchCase({ action: "delete_block", blockId: b.id }, "ลบบล็อกแล้ว");
+                                        void patchCase(
+                                          { action: "delete_block", blockId: b.id },
+                                          "ลบบล็อกแล้ว",
+                                          { clearDirtyBlockId: b.id },
+                                        );
                                       }
                                     }}
                                     className="rounded border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-700"
@@ -2550,25 +2849,48 @@ export default function DrafterWorkspace() {
                                     ลบ
                                   </button>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void patchCase(
-                                      {
-                                        action: "update_block",
-                                        blockId: b.id,
-                                        content: blockDrafts[b.id] ?? b.content,
-                                      },
-                                      "บันทึกและล็อกบล็อกนี้แล้ว (เอกสารรอบหน้าจะไม่เขียนทับ)",
-                                    )
-                                  }
-                                  className="rounded-lg bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                                >
-                                  บันทึก
-                                </button>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {b.pendingConfirmation && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void patchCase(
+                                          {
+                                            action: "confirm_block",
+                                            blockId: b.id,
+                                            content: blockDrafts[b.id] ?? b.content,
+                                          },
+                                          "ยืนยันข้อความกระบวนพิจารณาแล้ว (จะรวมในไฟล์ Word)",
+                                          { clearDirtyBlockId: b.id },
+                                        )
+                                      }
+                                      className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-800"
+                                    >
+                                      ยืนยันข้อเท็จจริง (รวมใน Word)
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void patchCase(
+                                        {
+                                          action: "update_block",
+                                          blockId: b.id,
+                                          content: blockDrafts[b.id] ?? b.content,
+                                        },
+                                        "บันทึกและล็อกบล็อกนี้แล้ว (เอกสารรอบหน้าจะไม่เขียนทับ)",
+                                        { clearDirtyBlockId: b.id },
+                                      )
+                                    }
+                                    className="rounded-lg bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
+                                  >
+                                    บันทึก
+                                  </button>
+                                </div>
                               </div>
                             </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                       <div className="border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
@@ -2593,8 +2915,8 @@ export default function DrafterWorkspace() {
                         style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
                         className="mx-auto h-auto w-full max-w-[740px] bg-white px-12 py-11 text-[20px] leading-[1.45] text-slate-900 shadow-2xl"
                       >
-                        <div className="grid grid-cols-[1fr_1.2fr_1.3fr] items-start">
-                          <div />
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_1.3fr] items-start">
+                          <div className="hidden sm:block" />
                           <div className="text-center">
                             <img
                               src="/garuda.png"
@@ -2603,7 +2925,7 @@ export default function DrafterWorkspace() {
                             />
                             <div className="text-[26px] font-bold">{bundle.preview.header.heading}</div>
                           </div>
-                          <div className="pt-8 text-right text-[19px] leading-snug">
+                          <div className="pt-2 text-right text-[19px] leading-snug sm:pt-8">
                             <div>{bundle.preview.header.blackDisplay}</div>
                             <div>{bundle.preview.header.redDisplay}</div>
                           </div>
@@ -2645,11 +2967,27 @@ export default function DrafterWorkspace() {
                           </div>
                         ) : (
                           bundle.preview.narrativeBlocks.map((blk) =>
-                            blk.paragraphs.map((p, i) => (
-                              <p key={`${blk.id}_${i}`} className="mb-2 text-justify indent-10">
-                                {p}
-                              </p>
-                            )),
+                            blk.pendingConfirmation ? (
+                              <div
+                                key={blk.id}
+                                className="my-2 rounded-lg border border-dashed border-amber-400 bg-amber-50/70 px-3 py-2 text-[17px] text-amber-950"
+                              >
+                                <div className="text-[13px] font-bold text-amber-800">
+                                  [ข้อเสนอรอยืนยัน — จะยังไม่รวมในไฟล์ Word จนกว่าจะกดยืนยันด้านซ้าย]
+                                </div>
+                                {blk.paragraphs.map((p, i) => (
+                                  <p key={`${blk.id}_${i}`} className="indent-8 italic">
+                                    {p}
+                                  </p>
+                                ))}
+                              </div>
+                            ) : (
+                              blk.paragraphs.map((p, i) => (
+                                <p key={`${blk.id}_${i}`} className="mb-2 text-justify indent-10">
+                                  {p}
+                                </p>
+                              ))
+                            ),
                           )
                         )}
 
@@ -2693,10 +3031,15 @@ export default function DrafterWorkspace() {
 
       {/* Create / Edit Case Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="case-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+        >
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
-              <h3 className="text-base font-bold text-[#7b1120]">
+              <h3 id="case-modal-title" className="text-base font-bold text-[#7b1120]">
                 {editingExisting ? "แก้ไขหัวเรื่อง / คู่กรณี" : "เปิดงานใหม่"}
               </h3>
               <button
@@ -2890,7 +3233,11 @@ export default function DrafterWorkspace() {
 
       {/* Mistake-Proofing Safety Guard Modal (Unverified Numbers / Cross-Doc Discrepancies) */}
       {safetyGuard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4"
+        >
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
@@ -2938,7 +3285,7 @@ export default function DrafterWorkspace() {
                   if (guard.kind === "export") {
                     void executeExportDocx(guard.alertCount);
                   } else if (guard.docId) {
-                    void executeAppendToDraft(guard.docId, Boolean(guard.replaceExisting));
+                    void executeAppendToDraft(guard.docId, Boolean(guard.replaceExisting), true);
                   }
                 }}
                 className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"

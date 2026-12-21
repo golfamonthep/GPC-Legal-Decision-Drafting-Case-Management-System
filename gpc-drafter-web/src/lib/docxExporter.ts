@@ -6,6 +6,7 @@ import {
   Document,
   Header,
   ImageRun,
+  NumberFormat,
   Packer,
   PageNumber,
   Paragraph,
@@ -22,6 +23,7 @@ import type { IntakeCase } from "./types";
 
 const FONT_NAME = "TH SarabunPSK";
 const CM = 567; // 1 cm = ~567 twips
+export const REQUIRED_COMMITTEE_SIGNER_COUNT = 7;
 
 const NO_BORDERS = {
   top: { style: BorderStyle.NONE, size: 0, color: "auto" },
@@ -74,11 +76,13 @@ function makeBodyParagraph(
   });
 }
 
-async function loadGarudaBuffer(): Promise<Buffer | null> {
-  const candidates = [
-    path.join(process.cwd(), "public", "garuda.png"),
-    path.join(process.cwd(), "public", "documents", "garuda.png"),
-  ];
+async function loadGarudaBuffer(overridePath?: string): Promise<Buffer | null> {
+  const candidates = overridePath
+    ? [overridePath]
+    : [
+        path.join(process.cwd(), "public", "garuda.png"),
+        path.join(process.cwd(), "public", "documents", "garuda.png"),
+      ];
   for (const p of candidates) {
     try {
       return await fs.readFile(p);
@@ -89,14 +93,44 @@ async function loadGarudaBuffer(): Promise<Buffer | null> {
   return null;
 }
 
-export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Promise<{
+export interface DocxBuildOptions {
+  garudaPath?: string;
+  requireGaruda?: boolean;
+  strictCommitteeCount?: boolean;
+}
+
+export async function buildOfficialDecisionDocxBuffer(
+  caseData: IntakeCase,
+  options: DocxBuildOptions = {},
+): Promise<{
   buffer: Buffer;
   filename: string;
+  skippedPendingBlocks: number;
+  warnings: string[];
 }> {
   const model = assembleFullPreviewModel(caseData);
   const hdr = model.header;
   const closing = model.closingSkeleton;
-  const garudaBuf = await loadGarudaBuffer();
+  const warnings: string[] = [];
+
+  // GPC-23: Verify required official Garuda emblem asset before exporting
+  const garudaBuf = await loadGarudaBuffer(options.garudaPath);
+  if (!garudaBuf) {
+    if (options.requireGaruda !== false) {
+      throw new Error("ไม่พบไฟล์ตราครุฑ (public/garuda.png) กรุณาตรวจสอบไฟล์ระบบก่อนส่งออก Word");
+    }
+    warnings.push("ไม่พบไฟล์ตราครุฑ (public/garuda.png)");
+  }
+
+  // GPC-23: Check standard 7-commissioner signature block completeness
+  const members = closing.committeeMembers || [];
+  if (members.length !== REQUIRED_COMMITTEE_SIGNER_COUNT) {
+    const msg = `จำนวนกรรมการผู้ลงนามในสำนวนมี ${toThaiDigits(String(members.length))} ท่าน (มาตรฐาน ก.พ.ค.ตร. กำหนด ๗ ท่าน)`;
+    if (options.strictCommitteeCount) {
+      throw new Error(msg);
+    }
+    warnings.push(msg);
+  }
 
   // Top 3-column borderless table: [spacer] | [Garuda + คำวินิจฉัย] | [เรื่องดำ / เรื่องแดง]
   const centerChildren: Paragraph[] = [];
@@ -197,9 +231,17 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
     ],
   });
 
-  // Narrative body paragraphs
+  // GPC-13: Exclude unconfirmed procedural suggestion blocks from exported Word!
+  const confirmedBlocks = model.narrativeBlocks.filter((b) => !b.pendingConfirmation);
+  const skippedPendingBlocks = model.narrativeBlocks.length - confirmedBlocks.length;
+  if (skippedPendingBlocks > 0) {
+    warnings.push(
+      `ข้ามข้อความเชื่อมที่ยังไม่ยืนยัน ${toThaiDigits(String(skippedPendingBlocks))} รายการ (กรุณายืนยันในแท็บ ๓ หากต้องการรวมใน Word)`,
+    );
+  }
+
   const narrativeParagraphs: Paragraph[] = [];
-  if (!model.narrativeBlocks.length) {
+  if (!confirmedBlocks.length) {
     narrativeParagraphs.push(
       makeBodyParagraph(
         "[ยังไม่มีเอกสารที่นำเข้าสู่ฉบับร่าง กรุณาอัปโหลดไฟล์ PDF และกดนำเข้าต่อท้ายฉบับร่าง]",
@@ -207,7 +249,7 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
       ),
     );
   } else {
-    for (const blk of model.narrativeBlocks) {
+    for (const blk of confirmedBlocks) {
       const isTrans = blk.blockType === "transition" || blk.blockType === "multi_respondent_intro";
       blk.paragraphs.forEach((pTxt, idx) => {
         narrativeParagraphs.push(
@@ -224,7 +266,7 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
   const sigTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: NO_BORDERS,
-    rows: closing.committeeMembers.map(
+    rows: members.map(
       (mem) =>
         new TableRow({
           children: [
@@ -289,6 +331,11 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
               header: Math.round(1.0 * CM),
               footer: Math.round(1.5 * CM),
             },
+            // GPC-23: Format Word page numbers as Thai digits (๒, ๓, ...)
+            pageNumbers: {
+              start: 1,
+              formatType: NumberFormat.THAI_NUMBERS,
+            },
           },
         },
         headers: {
@@ -335,7 +382,11 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
             ],
           }),
           ...narrativeParagraphs,
-          makeBodyParagraph(closing.meetingLine, { beforePt: 12, afterPt: 6 }),
+          makeBodyParagraph(closing.meetingLine, {
+            beforePt: 12,
+            afterPt: 6,
+            italics: !closing.meetingConfirmed,
+          }),
           makeBodyParagraph(closing.issuesPlaceholder, { beforePt: 4, afterPt: 6 }),
           makeBodyParagraph(closing.lawPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
           makeBodyParagraph(closing.factPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
@@ -356,5 +407,5 @@ export async function buildOfficialDecisionDocxBuffer(caseData: IntakeCase): Pro
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
   const filename = `ร่างคำวินิจฉัย_${safeName}_${stamp}.docx`;
-  return { buffer, filename };
+  return { buffer, filename, skippedPendingBlocks, warnings };
 }

@@ -3,7 +3,15 @@ import type { UserRole } from "./types";
 
 export const SESSION_COOKIE_NAME = "gpc_drafter_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
-export const MAX_USERS_LIMIT = Math.max(1, Math.min(20, Number(process.env.MAX_USERS || "10") || 10));
+export const HARD_MAX_USERS_CAP = 10;
+
+export function resolveMaxUsersLimit(raw: string | number | undefined = process.env.MAX_USERS): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) return HARD_MAX_USERS_CAP;
+  return Math.max(1, Math.min(HARD_MAX_USERS_CAP, parsed));
+}
+
+export const MAX_USERS_LIMIT = resolveMaxUsersLimit(process.env.MAX_USERS);
 
 export interface SessionClaims {
   uid: string;

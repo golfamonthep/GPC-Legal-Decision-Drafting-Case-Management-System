@@ -64,6 +64,14 @@ export default function OfficerSettingsModal({
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(initialUpdateInfo);
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     fetch("/api/local/config", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: LocalOfficerConfigView | null) => {
@@ -179,13 +187,18 @@ export default function OfficerSettingsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="officer-settings-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4"
+    >
       <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 bg-[#7b1120] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2.5">
             <Settings className="h-5 w-5 text-amber-200" />
             <div>
-              <h3 className="text-base font-bold">ตั้งค่าเครื่องนิติกร &amp; เชื่อมเว็บท่านกรรมการ</h3>
+              <h3 id="officer-settings-title" className="text-base font-bold">ตั้งค่าเครื่องนิติกร &amp; เชื่อมเว็บท่านกรรมการ</h3>
               <p className="text-xs text-rose-100/90">
                 โหมดติดตั้งในเครื่อง (ไม่ต้องกรอกรหัสผ่าน · OpenThai 2.2 ออฟไลน์)
               </p>
@@ -208,10 +221,11 @@ export default function OfficerSettingsModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">
+              <label htmlFor="cfg-officer-name" className="mb-1 block text-xs font-bold text-stone-700">
                 ชื่อนิติกรประจำเครื่องนี้ (จะแสดงบนเว็บท่านกรรมการเมื่อส่งงาน)
               </label>
               <input
+                id="cfg-officer-name"
                 required
                 value={officerName}
                 onChange={(e) => setOfficerName(e.target.value)}
@@ -221,10 +235,11 @@ export default function OfficerSettingsModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-stone-700">
+              <label htmlFor="cfg-portal-url" className="mb-1 block text-xs font-bold text-stone-700">
                 ที่อยู่เว็บส่วนตัวท่านกรรมการ (ปลายทางส่งงาน)
               </label>
               <input
+                id="cfg-portal-url"
                 required
                 value={portalUrl}
                 onChange={(e) => setPortalUrl(e.target.value)}
@@ -235,7 +250,7 @@ export default function OfficerSettingsModal({
 
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs font-bold text-stone-700">
+                <label htmlFor="cfg-sync-token" className="text-xs font-bold text-stone-700">
                   รหัสเชื่อมต่อส่งงาน (Sync Token)
                 </label>
                 {syncConfigured ? (
@@ -250,6 +265,7 @@ export default function OfficerSettingsModal({
                 )}
               </div>
               <input
+                id="cfg-sync-token"
                 type="password"
                 value={syncTokenInput}
                 onChange={(e) => setSyncTokenInput(e.target.value)}

@@ -129,14 +129,17 @@ export const DEFAULT_COMMITTEE_MEMBERS: CommitteeMemberEntry[] = [
 
 export interface OcrLineEntry {
   text: string;
-  confidence: number;
+  confidence: number | null;
   row: number;
 }
 
 export interface IntakePageRecord {
   pageNo: number;
   extractionMode: "digital_pdf" | "ocr_cloud" | "ocr_local" | "manual";
-  avgConfidence: number;
+  avgConfidence: number | null;
+  confidenceUnknown?: boolean;
+  droppedCount?: number;
+  blankPage?: boolean;
   text: string;
   lines: OcrLineEntry[];
 }
@@ -156,11 +159,12 @@ export interface NumericAuditItem {
   id: string;
   docId: string;
   pageNo: number;
+  offset?: number;
   category: NumericCategory;
   rawValue: string;
   normalizedThai: string;
   context: string;
-  lineConfidence: number;
+  lineConfidence: number | null;
   severity: "critical" | "warning" | "info";
   note: string;
   verified: boolean;
@@ -201,7 +205,10 @@ export interface IntakeDocument {
   originalFilename: string;
   pageCount: number;
   ocrEngine: string;
-  avgConfidence: number;
+  avgConfidence: number | null;
+  confidenceUnknown?: boolean;
+  droppedCount?: number;
+  blankPageCount?: number;
   trimBoilerplate: boolean;
   rawText: string;
   cleanedText: string;
@@ -221,6 +228,11 @@ export interface DraftBlock {
   title: string;
   content: string;
   isLocked: boolean;
+  /** True when system suggested a procedural transition that must be confirmed by officer before Word export (GPC-13) */
+  pendingConfirmation?: boolean;
+  /** Previous content preserved when a block is replaced after explicit unlock (GPC-04) */
+  previousContent?: string;
+  previousUpdatedAt?: string;
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
@@ -257,6 +269,8 @@ export interface IntakeCase {
   updatedBy: string;
   syncedByOfficer?: string;
   syncedAt?: string;
+  syncedLocalVersion?: number;
+  syncedPortalVersion?: number;
   syncSource?: "officer_desktop" | "portal";
   createdAt: string;
   updatedAt: string;
@@ -276,6 +290,7 @@ export interface IntakeCaseSummary {
   updatedBy: string;
   syncedByOfficer?: string;
   syncedAt?: string;
+  syncedLocalVersion?: number;
   syncSource?: "officer_desktop" | "portal";
   updatedAt: string;
 }

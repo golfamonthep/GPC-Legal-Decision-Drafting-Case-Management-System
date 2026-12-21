@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isLocalOfficerMode } from "@/lib/localMode";
 import { getOcrCapabilities, runCloudIappOcr, runLocalOpenThaiOcr } from "@/lib/ocrClient";
 import { getActiveSession } from "@/lib/sessionServer";
 
@@ -26,11 +27,48 @@ export async function POST(req: NextRequest) {
     const mimeType = file.type || "image/png";
     const apiKey = String(fd.get("apiKey") || process.env.IAPP_API_KEY || "").trim();
     const dewarp = String(fd.get("dewarp") || "") === "true";
-    const useCloud = String(fd.get("useCloudApi") || "") === "true";
+    const useCloudExplicit = String(fd.get("useCloudApi") || "") === "true";
+    const localOnly =
+      String(fd.get("localOnly") || "") === "true" ||
+      (isLocalOfficerMode() && !useCloudExplicit);
 
     const caps = await getOcrCapabilities();
 
-    if (apiKey && (useCloud || !caps.localPythonAvailable)) {
+    // GPC-26: Warn cleanly if user requested dewarp without UVDoc model files installed
+    if (dewarp && !caps.dewarpModelAvailable && !useCloudExplicit) {
+      return NextResponse.json(
+        {
+          error:
+            "เครื่องนี้ยังไม่มีไฟล์โมเดลเสริมแก้ภาพโค้ง (dewarp/inference.onnx) กรุณาปิดตัวเลือกปรับภาพเอียงแล้วอ่านด้วยโหมดปกติ",
+          code: "DEWARP_UNAVAILABLE",
+        },
+        { status: 400 },
+      );
+    }
+
+    // GPC-19: Strict Local-Only guard — NEVER leak confidential scans to external Cloud API silently!
+    if (localOnly) {
+      if (!caps.localPythonAvailable) {
+        return NextResponse.json(
+          {
+            error:
+              "โหมด OCR ในเครื่องไม่พร้อมใช้งาน (ไม่พบ Python หรือ OpenThai 2.2 Worker) — ระบบหยุดไว้โดยไม่ส่งเอกสารออกภายนอก กรุณารัน desktop-kit\\install-officer.bat",
+            code: "LOCAL_OCR_UNAVAILABLE",
+          },
+          { status: 503 },
+        );
+      }
+      const data = await runLocalOpenThaiOcr({ bytes, fileName, dewarp });
+      return NextResponse.json({ success: true, data });
+    }
+
+    if (useCloudExplicit) {
+      if (!apiKey) {
+        return NextResponse.json(
+          { error: "กรุณาระบุ iApp API Key ก่อนใช้งานโหมด Cloud OCR" },
+          { status: 400 },
+        );
+      }
       const data = await runCloudIappOcr({ bytes, fileName, mimeType, apiKey });
       return NextResponse.json({ success: true, data });
     }
@@ -40,10 +78,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, data });
     }
 
+    if (apiKey) {
+      const data = await runCloudIappOcr({ bytes, fileName, mimeType, apiKey });
+      return NextResponse.json({ success: true, data });
+    }
+
     return NextResponse.json(
       {
         error:
-          "สำหรับไฟล์ PDF สแกนบน Vercel ต้องตั้งค่า IAPP_API_KEY (iApp OpenThai 2.2 Cloud API) ใน Vercel Environment Variables หรือกรอกคีย์ชั่วคราวที่ปุ่มด้านบน",
+          "สำหรับไฟล์ PDF สแกนบน Vercel ต้องตั้งค่า IAPP_API_KEY (iApp OpenThai 2.2 Cloud API) หรือใช้โปรแกรมบนเครื่องนิติกรเพื่อรัน OpenThai 2.2.1 ออฟไลน์ฟรี",
       },
       { status: 400 },
     );

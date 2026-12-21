@@ -1,6 +1,13 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { CloudDbOfflineError, listCases, recordAudit, saveCase } from "@/lib/db";
+import {
+  CloudDbOfflineError,
+  listCases,
+  PrimaryDatabaseError,
+  recordAudit,
+  saveCase,
+  StoreCorruptError,
+} from "@/lib/db";
 import { getActiveSession } from "@/lib/sessionServer";
 import {
   DEFAULT_COMMITTEE_MEMBERS,
@@ -15,8 +22,21 @@ export async function GET(req: NextRequest) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
   const q = req.nextUrl.searchParams.get("q") || "";
-  const { cases, storage } = await listCases(q);
-  return NextResponse.json({ cases, storage, slotCatalog: INTAKE_SLOT_CATALOG });
+  try {
+    const { cases, storage } = await listCases(q);
+    return NextResponse.json({ cases, storage, slotCatalog: INTAKE_SLOT_CATALOG });
+  } catch (err) {
+    if (err instanceof PrimaryDatabaseError) {
+      return NextResponse.json({ error: err.message, code: "PRIMARY_DB_UNAVAILABLE" }, { status: 503 });
+    }
+    if (err instanceof StoreCorruptError) {
+      return NextResponse.json({ error: err.message, code: "STORE_CORRUPT" }, { status: 500 });
+    }
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "โหลดรายการสำนวนไม่สำเร็จ" },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -76,6 +96,12 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ case: saved }, { status: 201 });
   } catch (err) {
+    if (err instanceof PrimaryDatabaseError) {
+      return NextResponse.json({ error: err.message, code: "PRIMARY_DB_UNAVAILABLE" }, { status: 503 });
+    }
+    if (err instanceof StoreCorruptError) {
+      return NextResponse.json({ error: err.message, code: "STORE_CORRUPT" }, { status: 500 });
+    }
     if (err instanceof CloudDbOfflineError) {
       return NextResponse.json({ error: err.message, code: "CLOUD_DB_OFFLINE", storage: "browser_local" }, { status: 503 });
     }

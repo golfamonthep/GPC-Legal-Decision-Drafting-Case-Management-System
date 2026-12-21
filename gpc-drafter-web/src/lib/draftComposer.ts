@@ -87,7 +87,9 @@ export function formatDocumentBlockText(caseData: IntakeCase, doc: IntakeDocumen
   const docDate = toThaiDigits((doc.docDateText || "").trim());
   const docNo = toThaiDigits((doc.docNumber || "").trim());
   const verb = doc.verbStyle === "คัดค้าน" ? "คัดค้าน" : "โต้แย้ง";
-  const body = toThaiDigits((doc.editedText || doc.cleanedText || doc.rawText || "").trim());
+  // GPC-11: Use nullish coalescing so an intentionally cleared editedText ("") is NOT silently replaced by old cleanedText!
+  const effectiveText = doc.editedText ?? doc.cleanedText ?? doc.rawText ?? "";
+  const body = toThaiDigits(effectiveText.trim());
 
   let dateClause = docDate ? `มีหนังสือลงวันที่ ${docDate} ` : "";
   if (docNo && docDate) {
@@ -153,13 +155,20 @@ export function formatDocumentBlockText(caseData: IntakeCase, doc: IntakeDocumen
   };
 }
 
+/**
+ * GPC-04: Enforces locked-block protection inside the pure domain function so neither API nor IndexedDB
+ * can ever overwrite an officer-edited locked block without explicit unlock first.
+ * GPC-13: Auto-generated procedural transition lines are marked `pendingConfirmation: true` and are
+ * excluded from Word export until explicitly confirmed by the legal officer.
+ */
 export function appendDocumentToDraftPure(
   caseData: IntakeCase,
   docId: string,
   replaceExisting = false,
   actorName = "",
+  options?: { allowOverwriteLocked?: boolean },
 ): {
-  action: "appended" | "updated" | "already_in_draft";
+  action: "appended" | "updated" | "already_in_draft" | "locked_block";
   caseData: IntakeCase;
   message: string;
 } {
@@ -173,6 +182,17 @@ export function appendDocumentToDraftPure(
   );
 
   if (existingIdx >= 0) {
+    const existingBlock = caseData.draftBlocks[existingIdx];
+    // GPC-04: Never overwrite a locked block unless explicitly unlocked first
+    if (existingBlock.isLocked && !options?.allowOverwriteLocked) {
+      return {
+        action: "locked_block",
+        caseData,
+        message:
+          "บล็อกของเอกสารนี้ถูกล็อกไว้เพราะนิติกรแก้ไขข้อความเองแล้ว กรุณาปลดล็อกบล็อกในแท็บ ๓ ก่อนหากต้องการนำข้อความจากเอกสารมาแทนที่",
+      };
+    }
+
     if (!replaceExisting) {
       return {
         action: "already_in_draft",
@@ -180,11 +200,14 @@ export function appendDocumentToDraftPure(
         message: "เอกสารนี้อยู่ในฉบับร่างแล้ว (กดอัปเดตเฉพาะเอกสารนี้หากต้องการแทนที่)",
       };
     }
+
     const nextBlocks = caseData.draftBlocks.map((b, i) =>
       i === existingIdx
         ? {
             ...b,
             title: formatted.title,
+            previousContent: b.content,
+            previousUpdatedAt: b.updatedAt,
             content: formatted.content,
             isLocked: false,
             updatedBy: actorName || b.updatedBy,
@@ -197,8 +220,14 @@ export function appendDocumentToDraftPure(
     );
     return {
       action: "updated",
-      caseData: { ...caseData, documents: nextDocs, draftBlocks: nextBlocks, updatedBy: actorName || caseData.updatedBy, updatedAt: now },
-      message: "อัปเดตข้อความของเอกสารนี้ในฉบับร่างแล้ว (ส่วนอื่นคงเดิม)",
+      caseData: {
+        ...caseData,
+        documents: nextDocs,
+        draftBlocks: nextBlocks,
+        updatedBy: actorName || caseData.updatedBy,
+        updatedAt: now,
+      },
+      message: "อัปเดตข้อความของเอกสารนี้ในฉบับร่างแล้ว (เก็บสำเนาข้อความเดิมไว้ในประวัติบล็อก)",
     };
   }
 
@@ -225,7 +254,8 @@ export function appendDocumentToDraftPure(
     });
   }
 
-  // 2. Automatic official procedural notice transition between opposing actors
+  // 2. GPC-13: Procedural notice suggestion between opposing actors — marked pendingConfirmation=true
+  // so it is NOT exported into Word until the legal officer verifies and clicks confirm!
   if (lastDocBlock?.documentId && (!lastBlock || lastBlock.blockType !== "transition")) {
     const prevDoc = caseData.documents.find((d) => d.id === lastDocBlock.documentId);
     if (prevDoc) {
@@ -242,9 +272,10 @@ export function appendDocumentToDraftPure(
           id: newBlockId(),
           documentId: null,
           blockType: "transition",
-          title: "กระบวนพิจารณาส่งสำเนาให้ผู้ร้องทุกข์ทราบ",
+          title: "ข้อเสนอข้อความเชื่อม: ส่งสำเนาให้ผู้ร้องทุกข์ทราบ (รอยืนยัน)",
           content: transText,
           isLocked: false,
+          pendingConfirmation: true,
           updatedBy: actorName,
           createdAt: now,
           updatedAt: now,
@@ -259,9 +290,10 @@ export function appendDocumentToDraftPure(
           id: newBlockId(),
           documentId: null,
           blockType: "transition",
-          title: "กระบวนพิจารณาส่งสำเนาให้คู่กรณีทราบ",
+          title: "ข้อเสนอข้อความเชื่อม: ส่งสำเนาให้คู่กรณีทราบ (รอยืนยัน)",
           content: `กรรมการเจ้าของสำนวนได้ส่งสำเนาคำ${vPrev}คำแก้คำร้องทุกข์ให้คู่กรณีในการร้องทุกข์ทราบ`,
           isLocked: false,
+          pendingConfirmation: true,
           updatedBy: actorName,
           createdAt: now,
           updatedAt: now,
@@ -288,7 +320,13 @@ export function appendDocumentToDraftPure(
 
   return {
     action: "appended",
-    caseData: { ...caseData, documents: nextDocs, draftBlocks: nextBlocks, updatedBy: actorName || caseData.updatedBy, updatedAt: now },
+    caseData: {
+      ...caseData,
+      documents: nextDocs,
+      draftBlocks: nextBlocks,
+      updatedBy: actorName || caseData.updatedBy,
+      updatedAt: now,
+    },
     message: "นำเอกสารต่อท้ายฉบับร่างเรียบร้อยแล้ว (ข้อมูลเดิมที่จัดทำไว้ยังคงอยู่ครบ)",
   };
 }
@@ -310,9 +348,11 @@ export interface OfficialPreviewModel {
     blockType: DraftBlock["blockType"];
     title: string;
     isLocked: boolean;
+    pendingConfirmation: boolean;
     paragraphs: string[];
   }>;
   closingSkeleton: {
+    meetingConfirmed: boolean;
     meetingLine: string;
     issuesPlaceholder: string;
     lawPlaceholder: string;
@@ -324,19 +364,26 @@ export interface OfficialPreviewModel {
 }
 
 export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewModel {
-  const yearBe = toThaiDigits((caseData.decisionYearBe || "๒๕๖๙").trim());
-  const rawBlack = toThaiDigits((caseData.blackNumber || "......../๒๕๖๙").trim());
-  const blackDisplay = rawBlack.startsWith("รท.") ? `เรื่องดำที่ ${rawBlack}` : `เรื่องดำที่ รท.${rawBlack}`;
+  const yearBe = toThaiDigits((caseData.decisionYearBe || "").trim());
+  const yearDisplay = yearBe || "........";
+
+  // GPC-23: Never guess black-number year as hardcoded "๒๕๖๙" when blackNumber is blank!
+  const rawBlack = toThaiDigits((caseData.blackNumber || "").trim());
+  const blackDisplay = rawBlack
+    ? rawBlack.startsWith("รท.")
+      ? `เรื่องดำที่ ${rawBlack}`
+      : `เรื่องดำที่ รท.${rawBlack}`
+    : "เรื่องดำที่ รท. ......../........";
 
   const rawRed = toThaiDigits((caseData.redNumber || "").trim());
   const redDisplay = rawRed
     ? rawRed.startsWith("รท.")
       ? `เรื่องแดงที่ ${rawRed}`
       : `เรื่องแดงที่ รท.${rawRed}`
-    : `เรื่องแดงที่ รท. ......./${yearBe}`;
+    : `เรื่องแดงที่ รท. ......./${yearDisplay}`;
 
   const monthTxt = (caseData.decisionMonthText || "....................").trim();
-  const dateLine = `วันที่ ........ เดือน ${monthTxt} พุทธศักราช ${yearBe}`;
+  const dateLine = `วันที่ ........ เดือน ${monthTxt} พุทธศักราช ${yearDisplay}`;
 
   const respondents = caseData.respondents || [];
   const respondentLines =
@@ -349,16 +396,22 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
         ? [{ name: toThaiDigits(respondents[0].name.trim()), role: "คู่กรณีในการร้องทุกข์" }]
         : [{ name: "[ระบุคู่กรณีในการร้องทุกข์]", role: "คู่กรณีในการร้องทุกข์" }];
 
-  const meetingNo = toThaiDigits((caseData.meetingNo || `......../${yearBe}`).trim());
+  // GPC-13: Do not fabricate settled meeting prose when neither meetingNo nor meetingDateText is supplied
+  const hasMeetingInfo = Boolean((caseData.meetingNo || "").trim() || (caseData.meetingDateText || "").trim());
+  const meetingNo = toThaiDigits((caseData.meetingNo || `......../${yearDisplay}`).trim());
   const meetingDate = toThaiDigits(
     (caseData.meetingDateText || "........................................").trim(),
   );
+  const meetingLine = hasMeetingInfo
+    ? `คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ (ก.พ.ค.ตร.) ได้พิจารณาวินิจฉัยเรื่องร้องทุกข์นี้ ในการประชุมครั้งที่ ${meetingNo} เมื่อวันที่ ${meetingDate}`
+    : "[เว้นไว้ให้นิติกรระบุครั้งที่ประชุมและวันที่ประชุม ก.พ.ค.ตร. ในหน้าแก้ไขหัวเรื่อง]";
 
   const narrativeBlocks = (caseData.draftBlocks || []).map((b) => ({
     id: b.id,
     blockType: b.blockType,
     title: b.title,
     isLocked: b.isLocked,
+    pendingConfirmation: Boolean(b.pendingConfirmation),
     paragraphs: splitParagraphs(b.content).map((p) => toThaiDigits(p)),
   }));
 
@@ -376,7 +429,8 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
     },
     narrativeBlocks,
     closingSkeleton: {
-      meetingLine: `คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ (ก.พ.ค.ตร.) ได้พิจารณาวินิจฉัยเรื่องร้องทุกข์นี้ ในการประชุมครั้งที่ ${meetingNo} เมื่อวันที่ ${meetingDate}`,
+      meetingConfirmed: hasMeetingInfo,
+      meetingLine,
       issuesPlaceholder:
         "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์และที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
       lawPlaceholder: "พิเคราะห์แล้วเห็นว่า [เว้นไว้ให้นิติกร/กรรมการจัดทำข้อกฎหมายและหลักเกณฑ์ที่เกี่ยวข้อง]",

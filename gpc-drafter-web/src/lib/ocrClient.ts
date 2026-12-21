@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { normalizeThaiText } from "./proofreader";
+import type { OcrLineEntry } from "./types";
 
 export const IAPP_OCR_URL = "https://api.iapp.co.th/v3/store/ocr/document/markdown";
 export const DEFAULT_LOCAL_OCR_WORKER_URL = "http://127.0.0.1:4325";
@@ -46,7 +47,20 @@ const LOCAL_OCR_SCRIPT_CANDIDATES = [
 export interface OcrCapabilities {
   localPythonAvailable: boolean;
   localWarmWorkerAvailable: boolean;
+  dewarpModelAvailable: boolean;
   iappApiConfigured: boolean;
+}
+
+export interface OcrRunResult {
+  text: string;
+  lines: OcrLineEntry[];
+  avg_confidence: number | null;
+  confidence_unknown: boolean;
+  dropped_count: number;
+  low_confidence_count: number;
+  blank_page: boolean;
+  engine: string;
+  provider: "local_onnx" | "iapp_cloud_api";
 }
 
 async function checkCommandExists(cmd: string): Promise<boolean> {
@@ -55,6 +69,29 @@ async function checkCommandExists(cmd: string): Promise<boolean> {
       resolve(!err);
     });
   });
+}
+
+async function checkDewarpModelsExist(): Promise<boolean> {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
+  const bases = [
+    path.resolve(process.cwd(), "..", "tools", "openthai2-ocr-text", "dewarp"),
+    "C:\\Users\\polic\\.codex\\skills\\openthai-ocr\\models\\openthai2-ocr-text\\dewarp",
+  ];
+  for (const dir of bases) {
+    try {
+      await fs.access(path.join(dir, "dewarp_mask.onnx"));
+      try {
+        await fs.access(path.join(dir, "inference.onnx"));
+        return true;
+      } catch {
+        await fs.access(path.join(dir, "uvdoc.onnx"));
+        return true;
+      }
+    } catch {
+      // continue
+    }
+  }
+  return false;
 }
 
 async function checkWarmWorkerHealth(): Promise<boolean> {
@@ -67,8 +104,8 @@ async function checkWarmWorkerHealth(): Promise<boolean> {
       signal: controller.signal,
     });
     if (!res.ok) return false;
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
-    return Boolean(data.ok);
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; warm?: boolean };
+    return Boolean(data.ok && data.warm !== false);
   } catch {
     return false;
   } finally {
@@ -109,10 +146,15 @@ async function resolveLocalOcrTools(): Promise<{ pythonExe: string; scriptPath: 
 }
 
 export async function getOcrCapabilities(): Promise<OcrCapabilities> {
-  const [warm, local] = await Promise.all([checkWarmWorkerHealth(), resolveLocalOcrTools()]);
+  const [warm, local, dewarp] = await Promise.all([
+    checkWarmWorkerHealth(),
+    resolveLocalOcrTools(),
+    checkDewarpModelsExist(),
+  ]);
   return {
     localPythonAvailable: Boolean(local) || warm,
     localWarmWorkerAvailable: warm,
+    dewarpModelAvailable: dewarp,
     iappApiConfigured: Boolean((process.env.IAPP_API_KEY || "").trim()),
   };
 }
@@ -133,18 +175,15 @@ function markdownToPlainText(md: string): string {
   );
 }
 
+/**
+ * GPC-19: Never fabricate 0.96 confidence for Cloud API responses that do not report measured confidence!
+ */
 export async function runCloudIappOcr(params: {
   bytes: Buffer;
   fileName: string;
   mimeType: string;
   apiKey: string;
-}): Promise<{
-  text: string;
-  lines: Array<{ text: string; confidence: number; row: number }>;
-  avg_confidence: number;
-  engine: string;
-  provider: "iapp_cloud_api";
-}> {
+}): Promise<OcrRunResult> {
   const fd = new FormData();
   const blob = new Blob([new Uint8Array(params.bytes)], {
     type: params.mimeType || "image/png",
@@ -175,14 +214,22 @@ export async function runCloudIappOcr(params: {
       ? pages.map((p: Record<string, unknown>) => String(p.markdown || p.text || "")).join("\n\n")
       : String(raw.markdown || raw.text || "");
     const text = markdownToPlainText(md);
-    const lines = text
+    const measuredAvg =
+      typeof raw.avg_confidence === "number" && Number.isFinite(raw.avg_confidence)
+        ? raw.avg_confidence
+        : null;
+    const lines: OcrLineEntry[] = text
       .split("\n")
       .filter((l) => l.trim())
-      .map((l, i) => ({ text: l, confidence: 0.96, row: i }));
+      .map((l, i) => ({ text: l, confidence: measuredAvg, row: i }));
     return {
       text,
       lines,
-      avg_confidence: 0.96,
+      avg_confidence: measuredAvg,
+      confidence_unknown: measuredAvg === null,
+      dropped_count: 0,
+      low_confidence_count: 0,
+      blank_page: !text.trim(),
       engine: "iApp OpenThai 2.2 Cloud API",
       provider: "iapp_cloud_api",
     };
@@ -191,16 +238,46 @@ export async function runCloudIappOcr(params: {
   }
 }
 
+function parseLocalOpenThaiPayload(parsed: Record<string, unknown>, engineLabel: string): OcrRunResult {
+  const text = normalizeThaiText(String(parsed.text || ""));
+  const measuredAvg =
+    typeof parsed.avg_confidence === "number" && Number.isFinite(parsed.avg_confidence)
+      ? parsed.avg_confidence
+      : null;
+  const lines: OcrLineEntry[] = Array.isArray(parsed.lines)
+    ? parsed.lines.map((ln: Record<string, unknown>, idx: number) => ({
+        text: String(ln.text || ""),
+        confidence:
+          typeof ln.confidence === "number" && Number.isFinite(ln.confidence)
+            ? ln.confidence
+            : measuredAvg,
+        row: Number(ln.row ?? idx),
+      }))
+    : [];
+  const droppedCount = Number(
+    parsed.dropped_count ?? (Array.isArray(parsed.dropped) ? parsed.dropped.length : 0),
+  );
+  const lowConfCount = Number(
+    parsed.low_confidence_count ??
+      lines.filter((l) => typeof l.confidence === "number" && l.confidence < 0.9).length,
+  );
+  return {
+    text,
+    lines,
+    avg_confidence: measuredAvg,
+    confidence_unknown: measuredAvg === null,
+    dropped_count: Number.isFinite(droppedCount) ? droppedCount : 0,
+    low_confidence_count: Number.isFinite(lowConfCount) ? lowConfCount : 0,
+    blank_page: !text.trim(),
+    engine: engineLabel,
+    provider: "local_onnx",
+  };
+}
+
 async function tryWarmWorkerOcr(params: {
   bytes: Buffer;
   dewarp?: boolean;
-}): Promise<{
-  text: string;
-  lines: Array<{ text: string; confidence: number; row: number }>;
-  avg_confidence: number;
-  engine: string;
-  provider: "local_onnx";
-} | null> {
+}): Promise<OcrRunResult | null> {
   if (process.env.VERCEL || process.env.VERCEL_ENV) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60_000);
@@ -214,21 +291,7 @@ async function tryWarmWorkerOcr(params: {
     });
     if (!res.ok) return null;
     const parsed = (await res.json()) as Record<string, unknown>;
-    const text = normalizeThaiText(String(parsed.text || ""));
-    const lines = Array.isArray(parsed.lines)
-      ? parsed.lines.map((ln: Record<string, unknown>, idx: number) => ({
-          text: String(ln.text || ""),
-          confidence: Number(ln.confidence ?? parsed.avg_confidence ?? 0.95),
-          row: Number(ln.row ?? idx),
-        }))
-      : [];
-    return {
-      text,
-      lines,
-      avg_confidence: Number(parsed.avg_confidence ?? 0.95),
-      engine: "OpenThai 2.2.1 OCR (Warm RAM · judge9)",
-      provider: "local_onnx",
-    };
+    return parseLocalOpenThaiPayload(parsed, "OpenThai 2.2.1 OCR (Warm RAM · judge9)");
   } catch {
     return null;
   } finally {
@@ -240,14 +303,8 @@ export async function runLocalOpenThaiOcr(params: {
   bytes: Buffer;
   fileName: string;
   dewarp?: boolean;
-}): Promise<{
-  text: string;
-  lines: Array<{ text: string; confidence: number; row: number }>;
-  avg_confidence: number;
-  engine: string;
-  provider: "local_onnx";
-}> {
-  // Fast path: persistent in-RAM OpenThai 2.2.1 worker (~0.4s/page)
+}): Promise<OcrRunResult> {
+  // Fast path: persistent in-RAM OpenThai 2.2.1 worker (~0.32s/page)
   const warmResult = await tryWarmWorkerOcr({ bytes: params.bytes, dewarp: params.dewarp });
   if (warmResult) return warmResult;
 
@@ -287,22 +344,8 @@ export async function runLocalOpenThaiOcr(params: {
       );
     });
     const jsonStart = stdout.indexOf("{");
-    const parsed = JSON.parse(jsonStart >= 0 ? stdout.slice(jsonStart) : stdout);
-    const text = normalizeThaiText(String(parsed.text || ""));
-    const lines = Array.isArray(parsed.lines)
-      ? parsed.lines.map((ln: Record<string, unknown>, idx: number) => ({
-          text: String(ln.text || ""),
-          confidence: Number(ln.confidence ?? parsed.avg_confidence ?? 0.95),
-          row: Number(ln.row ?? idx),
-        }))
-      : [];
-    return {
-      text,
-      lines,
-      avg_confidence: Number(parsed.avg_confidence ?? 0.95),
-      engine: "OpenThai 2.2.1 OCR (Offline CPU · judge9)",
-      provider: "local_onnx",
-    };
+    const parsed = JSON.parse(jsonStart >= 0 ? stdout.slice(jsonStart) : stdout) as Record<string, unknown>;
+    return parseLocalOpenThaiPayload(parsed, "OpenThai 2.2.1 OCR (Offline CPU · judge9)");
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
   }
