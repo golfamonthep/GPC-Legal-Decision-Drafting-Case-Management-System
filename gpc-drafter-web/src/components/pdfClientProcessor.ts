@@ -17,6 +17,28 @@ export interface ClientOcrOptions {
   dewarp: boolean;
   iappApiKey?: string;
   useCloudApi?: boolean;
+  selectedPages?: number[];
+}
+
+export async function inspectPdfPageCount(file: File): Promise<number> {
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith(".pdf") && file.type !== "application/pdf") return 1;
+  const buffer = await file.arrayBuffer();
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    cMapUrl: "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    useSystemFonts: true,
+  });
+  const pdfDoc = await loadingTask.promise;
+  try {
+    return pdfDoc.numPages;
+  } finally {
+    void pdfDoc.destroy();
+  }
 }
 
 // ---------- Lightweight IndexedDB Store for PDF Page Preview Images & Offline Cases ----------
@@ -269,14 +291,30 @@ export async function processUploadedFileInBrowser(
 
   const pdfDoc = await loadingTask.promise;
   const totalPages = pdfDoc.numPages;
+  const targetPages =
+    options.selectedPages && options.selectedPages.length > 0
+      ? Array.from(
+          new Set(
+            options.selectedPages
+              .map((p) => Math.floor(p))
+              .filter((p) => p >= 1 && p <= totalPages),
+          ),
+        ).sort((a, b) => a - b)
+      : Array.from({ length: totalPages }, (_, i) => i + 1);
+  const workTotal = Math.max(1, targetPages.length);
   const pages: IntakePageRecord[] = [];
   const pagePreviews: Record<number, string> = {};
   let usedOcrEngine = "";
   let usedDigital = false;
 
   try {
-    for (let pageNo = 1; pageNo <= totalPages; pageNo += 1) {
-      onProgress?.(pageNo - 1, totalPages, `กำลังประมวลผลหน้า ${pageNo}/${totalPages}...`);
+    for (let idx = 0; idx < targetPages.length; idx += 1) {
+      const pageNo = targetPages[idx];
+      onProgress?.(
+        idx,
+        workTotal,
+        `กำลังอ่านหน้า ${pageNo} (${idx + 1}/${workTotal} หน้าจากทั้งหมด ${totalPages} หน้า)...`,
+      );
       const page = await pdfDoc.getPage(pageNo);
 
       // 1. Render preview JPEG (~130 DPI) for side-by-side visual number verification
@@ -320,7 +358,7 @@ export async function processUploadedFileInBrowser(
         const lines: OcrLineEntry[] = clean
           .split("\n")
           .filter((l) => l.trim())
-          .map((l, idx) => ({ text: l, confidence: 1.0, row: idx }));
+          .map((l, rowIdx) => ({ text: l, confidence: 1.0, row: rowIdx }));
         pages.push({
           pageNo,
           extractionMode: "digital_pdf",
@@ -330,7 +368,11 @@ export async function processUploadedFileInBrowser(
         });
       } else {
         // 3. Render page at 200 DPI PNG and send ONLY this single page to /api/ocr
-        onProgress?.(pageNo - 1, totalPages, `กำลังอ่าน OCR หน้า ${pageNo}/${totalPages} (OpenThai 2.2)...`);
+        onProgress?.(
+          idx,
+          workTotal,
+          `กำลังอ่าน OCR หน้า ${pageNo} (${idx + 1}/${workTotal})...`,
+        );
         const ocrVp = page.getViewport({ scale: 200 / 72 });
         const ocrCanvas = document.createElement("canvas");
         ocrCanvas.width = Math.max(1, Math.round(ocrVp.width));
@@ -358,7 +400,7 @@ export async function processUploadedFileInBrowser(
       }
 
       page.cleanup();
-      onProgress?.(pageNo, totalPages, `อ่านเสร็จแล้ว ${pageNo}/${totalPages} หน้า`);
+      onProgress?.(idx + 1, workTotal, `อ่านเสร็จ ${idx + 1}/${workTotal} หน้า`);
     }
   } finally {
     void pdfDoc.destroy();
@@ -383,6 +425,6 @@ export async function processUploadedFileInBrowser(
       .join("\n\n"),
     avgConfidence,
     ocrEngine,
-    pageCount: totalPages,
+    pageCount: pages.length,
   };
 }

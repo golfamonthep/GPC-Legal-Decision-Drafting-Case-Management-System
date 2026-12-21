@@ -149,7 +149,17 @@ export async function runLocalOpenThaiOcr(params: {
     const isReadPy = tools.scriptPath.endsWith("ocr_read.py");
     const args = isReadPy
       ? [tools.scriptPath, tmpFile, "--paragraphs", "--json", ...(params.dewarp ? ["--dewarp"] : [])]
-      : [tools.scriptPath, "--file", tmpFile, "--engine", "openthai-text", "--page", "1", ...(params.dewarp ? ["--dewarp"] : [])];
+      : [
+          tools.scriptPath,
+          "--file",
+          tmpFile,
+          "--engine",
+          "openthai-text",
+          "--page",
+          "1",
+          "--json",
+          ...(params.dewarp ? ["--dewarp"] : []),
+        ];
 
     const stdout = await new Promise<string>((resolve, reject) => {
       execFile(
@@ -162,7 +172,8 @@ export async function runLocalOpenThaiOcr(params: {
         },
       );
     });
-    const parsed = JSON.parse(stdout);
+    const jsonStart = stdout.indexOf("{");
+    const parsed = JSON.parse(jsonStart >= 0 ? stdout.slice(jsonStart) : stdout);
     const text = normalizeThaiText(String(parsed.text || ""));
     const lines = Array.isArray(parsed.lines)
       ? parsed.lines.map((ln: Record<string, unknown>, idx: number) => ({

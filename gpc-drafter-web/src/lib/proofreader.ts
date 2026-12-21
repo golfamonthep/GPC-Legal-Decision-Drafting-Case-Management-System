@@ -38,6 +38,9 @@ const MONTH_PATTERN = Object.keys(THAI_MONTHS)
 export const LEGAL_TYPO_RULES: Array<[string, string, string]> = [
   ["ปรากฎ", "ปรากฏ", "สะกดผิดตามพจนานุกรม (ใช้ ฏ)"],
   ["กฏหมาย", "กฎหมาย", "สะกดผิด (ใช้ ฎ ชฎา)"],
+  ["กฏระเบียบ", "กฎระเบียบ", "สะกดผิด (ใช้ ฎ ชฎา)"],
+  ["กฏเกณฑ์", "กฎเกณฑ์", "สะกดผิด (ใช้ ฎ ชฎา)"],
+  ["ปฎิบัติ", "ปฏิบัติ", "สะกดผิด (ใช้ ฏ ปฏัก)"],
   ["กฏ ก.ตร.", "กฎ ก.ตร.", "สะกดผิด (ใช้ ฎ ชฎา)"],
   ["กฏ ก.พ.ค.ตร.", "กฎ ก.พ.ค.ตร.", "สะกดผิด (ใช้ ฎ ชฎา)"],
   ["กฏกระทรวง", "กฎกระทรวง", "สะกดผิด (ใช้ ฎ ชฎา)"],
@@ -65,6 +68,10 @@ export const LEGAL_TYPO_RULES: Array<[string, string, string]> = [
   ["อุทธร ", "อุทธรณ์ ", "ตก ณ การันต์"],
   ["คำสัง ", "คำสั่ง ", "ตกไม้เอกในคำว่า คำสั่ง"],
   ["คำสั่งที ", "คำสั่งที่ ", "ตกไม้เอก"],
+  ["คำสั่ง ที ", "คำสั่ง ที่ ", "ตกไม้เอกในคำว่า ที่"],
+  ["ลงวันที ", "ลงวันที่ ", "ตกไม้เอกในคำว่า ลงวันที่"],
+  ["วันที ", "วันที่ ", "ตกไม้เอกในคำว่า วันที่"],
+  ["เนือหา", "เนื้อหา", "ตกไม้โทในคำว่า เนื้อหา"],
   ["อ้างอิ้ง", "อ้างอิง", "ไม้โทเกิน"],
   ["ความเป้นธรรม", "ความเป็นธรรม", "ไม้โทแทนไม้ไต่คู้"],
   ["เป็นทธรรม", "เป็นธรรม", "ท เกิน"],
@@ -85,6 +92,57 @@ export function toArabicDigits(text: string): string {
     const idx = THAI_DIGITS.indexOf(d);
     return idx >= 0 ? ARABIC_DIGITS[idx] : d;
   });
+}
+
+export function parsePageSelection(
+  spec: string,
+  totalPages: number,
+): { pages: number[]; error?: string } {
+  const safeTotal = Math.max(1, Math.floor(totalPages || 1));
+  const cleaned = toArabicDigits(spec || "").trim();
+  if (!cleaned) {
+    return { pages: Array.from({ length: safeTotal }, (_, i) => i + 1) };
+  }
+  const picked = new Set<number>();
+  const tokens = cleaned
+    .split(/[,;\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  for (const tok of tokens) {
+    const rangeMatch = tok.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+    if (rangeMatch) {
+      const a = Number(rangeMatch[1]);
+      const b = Number(rangeMatch[2]);
+      if (a < 1 || b < 1 || a > safeTotal || b > safeTotal || a > b) {
+        return {
+          pages: [],
+          error: `ช่วงหน้า "${tok}" ไม่ถูกต้อง (ไฟล์นี้มี ๑–${toThaiDigits(String(safeTotal))} หน้า)`,
+        };
+      }
+      for (let p = a; p <= b; p += 1) picked.add(p);
+      continue;
+    }
+    if (/^\d+$/.test(tok)) {
+      const p = Number(tok);
+      if (p < 1 || p > safeTotal) {
+        return {
+          pages: [],
+          error: `ไม่มีหน้า ${toThaiDigits(String(p))} (ไฟล์นี้มี ๑–${toThaiDigits(String(safeTotal))} หน้า)`,
+        };
+      }
+      picked.add(p);
+      continue;
+    }
+    return {
+      pages: [],
+      error: `รูปแบบเลขหน้า "${tok}" ไม่ถูกต้อง (ตัวอย่าง: 1-5, 8, 12)`,
+    };
+  }
+  const sorted = Array.from(picked).sort((a, b) => a - b);
+  if (!sorted.length) {
+    return { pages: [], error: "กรุณาระบุเลขหน้าอย่างน้อย ๑ หน้า" };
+  }
+  return { pages: sorted };
 }
 
 export function normalizeSaraAm(text: string): string {
@@ -228,11 +286,32 @@ export function extractDocMetadata(text: string): {
 
 export function proofreadText(text: string): {
   issues: ProofreadIssue[];
-  summary: { total: number; typo: number; sara_am: number; digits: number; duplicate: number };
+  summary: {
+    total: number;
+    charCount: number;
+    typo: number;
+    sara_am: number;
+    orthography: number;
+    ocr_noise: number;
+    digits: number;
+    duplicate: number;
+  };
 } {
   const issues: ProofreadIssue[] = [];
   if (!text) {
-    return { issues, summary: { total: 0, typo: 0, sara_am: 0, digits: 0, duplicate: 0 } };
+    return {
+      issues,
+      summary: {
+        total: 0,
+        charCount: 0,
+        typo: 0,
+        sara_am: 0,
+        orthography: 0,
+        ocr_noise: 0,
+        digits: 0,
+        duplicate: 0,
+      },
+    };
   }
 
   // 1. Decomposed sara-am
@@ -248,6 +327,104 @@ export function proofreadText(text: string): {
       reason: "สระอำแยกส่วน (◌ํ + า) ทำให้จัดบรรทัดและค้นหาใน Word เพี้ยน",
       offset: idx,
       context: text.slice(Math.max(0, idx - 20), Math.min(text.length, idx + raw.length + 20)),
+    });
+  }
+
+  // 1b. Deep Thai character-level orthography checks
+  // (a) Tone mark placed BEFORE above/below vowel (e.g. ก้ี -> กี้)
+  const toneBeforeVowelRe = /[\u0e01-\u0e2e]([\u0e48-\u0e4b])([\u0e31\u0e34-\u0e3a\u0e47])/g;
+  for (const m of text.matchAll(toneBeforeVowelRe)) {
+    const idx = m.index ?? 0;
+    const raw = m[0];
+    const fixed = raw[0] + m[2] + m[1];
+    issues.push({
+      type: "orthography",
+      severity: "critical",
+      found: raw,
+      suggestion: fixed,
+      reason: "ลำดับอักขระไทยผิด (วรรณยุกต์วางก่อนสระบน/สระล่าง)",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 18)),
+    });
+  }
+
+  // (b) Stacked duplicate tone/vowel combining marks (e.g. ตีี, ก่่)
+  const stackedMarkRe = /[\u0e01-\u0e2e]?([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\1+/g;
+  for (const m of text.matchAll(stackedMarkRe)) {
+    const idx = m.index ?? 0;
+    const raw = m[0];
+    const fixed = raw.replace(/([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\1+/g, "$1");
+    issues.push({
+      type: "orthography",
+      severity: "critical",
+      found: raw,
+      suggestion: fixed,
+      reason: "สระหรือวรรณยุกต์ซ้อนติดกันเกิน ๑ ตัว",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 18)),
+    });
+  }
+
+  // (c) Orphaned leading combining vowel/tone mark (floating mark without base consonant)
+  const floatingMarkRe = /(?:^|[\s([{"'])([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e][^\s]{0,10})/g;
+  for (const m of text.matchAll(floatingMarkRe)) {
+    const raw = m[1];
+    const idx = (m.index ?? 0) + (m[0].length - raw.length);
+    issues.push({
+      type: "orthography",
+      severity: "critical",
+      found: raw,
+      suggestion: raw.replace(/^[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]+/, ""),
+      reason: "สระหรือวรรณยุกต์ลอยไม่มีพยัญชนะต้น (มักเกิดจาก OCR อ่านพยัญชนะตกหล่น)",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 16), Math.min(text.length, idx + raw.length + 18)),
+    });
+  }
+
+  // (d) Legacy Thai PUA font glyphs or invisible zero-width characters
+  const puaRe = /[\uf700-\uf8ff\u200b\u200c\u200d]+/g;
+  for (const m of Array.from(text.matchAll(puaRe)).slice(0, 20)) {
+    const idx = m.index ?? 0;
+    issues.push({
+      type: "orthography",
+      severity: "warning",
+      found: m[0],
+      suggestion: "(ล้างอักขระซ่อน/ฟอนต์เก่า)",
+      reason: "พบอักขระซ่อนหรือรหัสฟอนต์เก่า (PUA) อาจทำให้จัดบรรทัดใน Word เพี้ยน",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 16), Math.min(text.length, idx + m[0].length + 16)),
+    });
+  }
+
+  // 1c. Character-level OCR noise inside Thai words (embedded Latin/symbol/digit between Thai consonants)
+  const embeddedNoiseRe = /[\u0e01-\u0e2e\u0e30-\u0e4e]{1,8}[A-Za-z|][\u0e01-\u0e2e\u0e30-\u0e4e]{1,8}/g;
+  for (const m of Array.from(text.matchAll(embeddedNoiseRe)).slice(0, 40)) {
+    const idx = m.index ?? 0;
+    const raw = m[0];
+    issues.push({
+      type: "ocr_noise",
+      severity: "critical",
+      found: raw,
+      suggestion: "ตรวจเทียบภาพต้นฉบับ",
+      reason: "พบตัวอักษรภาษาอังกฤษหรือสัญลักษณ์แทรกกลางคำไทย (สงสัย OCR อ่านอักขระเพี้ยน)",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 18)),
+    });
+  }
+
+  const isolatedDigitNoiseRe =
+    /((?:หมู่ที่|ครั้งที่|ข้อ|มาตรา|ลำดับที่|ฉบับที่|ชุดที่|หน้า)\s+[ไวอZlIOSB])(?=\s|$|[.,/)])/g;
+  for (const m of text.matchAll(isolatedDigitNoiseRe)) {
+    const idx = m.index ?? 0;
+    const raw = m[1];
+    issues.push({
+      type: "ocr_noise",
+      severity: "critical",
+      found: raw,
+      suggestion: "ตรวจเลขเทียบต้นฉบับ",
+      reason: "สงสัย OCR อ่านตัวเลขเดี่ยวเพี้ยนเป็นตัวอักษร (เช่น ไ/ว/อ/O/Z)",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 18)),
     });
   }
 
@@ -311,13 +488,18 @@ export function proofreadText(text: string): {
   issues.sort((a, b) => a.offset - b.offset);
   const typoCount = issues.filter((i) => i.type === "typo").length;
   const saraCount = issues.filter((i) => i.type === "sara_am").length;
+  const orthoCount = issues.filter((i) => i.type === "orthography").length;
+  const noiseCount = issues.filter((i) => i.type === "ocr_noise").length;
   const dupCount = issues.filter((i) => i.type === "duplicate").length;
   return {
     issues,
     summary: {
-      total: typoCount + saraCount + dupCount + totalArabic,
+      total: typoCount + saraCount + orthoCount + noiseCount + dupCount + totalArabic,
+      charCount: text.replace(/\s+/g, "").length,
       typo: typoCount,
       sara_am: saraCount,
+      orthography: orthoCount,
+      ocr_noise: noiseCount,
       digits: totalArabic,
       duplicate: dupCount,
     },
@@ -336,6 +518,20 @@ export function applySafeFixes(
   if (saraMatches?.length) {
     out = normalizeSaraAm(out);
     changes.push({ rule: "สระอำแยกส่วน", count: saraMatches.length });
+  }
+
+  const toneInvRe = /([\u0e01-\u0e2e])([\u0e48-\u0e4b])([\u0e31\u0e34-\u0e3a\u0e47])/g;
+  const toneInvMatches = out.match(toneInvRe);
+  if (toneInvMatches?.length) {
+    out = out.replace(toneInvRe, "$1$3$2");
+    changes.push({ rule: "เรียงลำดับสระ-วรรณยุกต์ไทย", count: toneInvMatches.length });
+  }
+
+  const stackedRe = /([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\1+/g;
+  const stackedMatches = out.match(stackedRe);
+  if (stackedMatches?.length) {
+    out = out.replace(stackedRe, "$1");
+    changes.push({ rule: "ตัดสระ/วรรณยุกต์ซ้อน", count: stackedMatches.length });
   }
 
   for (const [wrong, right] of LEGAL_TYPO_RULES) {

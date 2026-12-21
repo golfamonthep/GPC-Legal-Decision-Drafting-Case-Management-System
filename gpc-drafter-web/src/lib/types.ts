@@ -167,7 +167,7 @@ export interface NumericAuditItem {
 }
 
 export interface ProofreadIssue {
-  type: "sara_am" | "typo" | "duplicate" | "digits";
+  type: "sara_am" | "typo" | "duplicate" | "digits" | "orthography" | "ocr_noise";
   severity: "critical" | "warning";
   found: string;
   suggestion: string;

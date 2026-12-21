@@ -28,6 +28,7 @@ import {
   applySafeFixes,
   detectCrossDocDiscrepancies,
   extractNumericAudits,
+  parsePageSelection,
   proofreadText,
 } from "../src/lib/proofreader";
 import { appendDocumentToDraftPure } from "../src/lib/draftComposer";
@@ -177,10 +178,19 @@ test("10-User Seat Limit, disable/reset user, audit log, and optimistic concurre
 });
 
 test("Proofreader, statute-year guard, non-destructive append & Official 18pt DOCX with Garuda", async () => {
-  const pr = proofreadText("ปรากฎว่าคณะกรมการฯ วาระประปี 2569 ต\u0e4dารวจ");
-  assert.ok(pr.summary.typo >= 3);
-  const fixed = applySafeFixes("ปรากฎว่าคณะกรมการฯ วาระประปี 2569 ต\u0e4dารวจ", true);
-  assert.ok(fixed.text.includes("ปรากฏว่าคณะกรรมการฯ วาระประจำปี ๒๕๖๙ ตำรวจ"));
+  const pr = proofreadText("ปรากฎว่าคณะกรมการฯ ปฎิบัติ วาระประปี 2569 ต\u0e4dารวจ ก้ี ตีี ตำรlวจ");
+  assert.ok(pr.summary.typo >= 4);
+  assert.ok(pr.summary.orthography >= 2);
+  assert.ok(pr.summary.ocr_noise >= 1);
+  const fixed = applySafeFixes("ปรากฎว่าคณะกรมการฯ ปฎิบัติ วาระประปี 2569 ต\u0e4dารวจ ก้ี ตีี", true);
+  assert.ok(fixed.text.includes("ปรากฏว่าคณะกรรมการฯ ปฏิบัติ วาระประจำปี ๒๕๖๙ ตำรวจ กี้ ตี"));
+
+  // Selective PDF page parser (supports Arabic + Thai digits & rejects out-of-range)
+  const pOk = parsePageSelection("1-3, ๕, 7-8", 10);
+  assert.deepEqual(pOk.pages, [1, 2, 3, 5, 7, 8]);
+  assert.equal(pOk.error, undefined);
+  const pBad = parsePageSelection("1-15", 10);
+  assert.ok(pBad.error);
 
   const audits = extractNumericAudits(
     "d1",

@@ -35,9 +35,10 @@ import {
   type IntakeSlotType,
 } from "@/lib/types";
 import type { OfficialPreviewModel } from "@/lib/draftComposer";
-import { proofreadText, toThaiDigits } from "@/lib/proofreader";
+import { parsePageSelection, proofreadText, toThaiDigits } from "@/lib/proofreader";
 import {
   deletePagePreviews,
+  inspectPdfPageCount,
   loadPagePreviews,
   processUploadedFileInBrowser,
   savePagePreviews,
@@ -116,6 +117,10 @@ export default function DrafterWorkspace() {
   const [showUploadAdvanced, setShowUploadAdvanced] = useState(false);
   const uploadFormRef = useRef<HTMLFormElement | null>(null);
   const [upFile, setUpFile] = useState<File | null>(null);
+  const [upPdfTotalPages, setUpPdfTotalPages] = useState<number | null>(null);
+  const [upInspectingPdf, setUpInspectingPdf] = useState(false);
+  const [upPageMode, setUpPageMode] = useState<"all" | "range">("all");
+  const [upPageRangeText, setUpPageRangeText] = useState("");
   const [upRespIdx, setUpRespIdx] = useState(1);
   const [upRespName, setUpRespName] = useState("");
   const [upRepName, setUpRepName] = useState("");
@@ -291,12 +296,47 @@ export default function DrafterWorkspace() {
     setRevRoundNo(doc.roundNo || 1);
     setRevDocDate(doc.docDateText || "");
     setRevDocNo(doc.docNumber || "");
-    setCurrentPageNo(1);
+    const firstPg = doc.pages?.length ? Math.min(...doc.pages.map((p) => p.pageNo)) : 1;
+    setCurrentPageNo(firstPg);
     setAutoFixNotice("");
     void loadPagePreviews(doc.id).then((prev) => setPagePreviews(prev));
   }, []);
 
   const liveProofread = useMemo(() => proofreadText(editorText), [editorText]);
+
+  const parsedPageChoice = useMemo(() => {
+    if (!upPdfTotalPages || upPageMode === "all") {
+      return {
+        pages: upPdfTotalPages
+          ? Array.from({ length: upPdfTotalPages }, (_, i) => i + 1)
+          : ([] as number[]),
+        error: undefined as string | undefined,
+      };
+    }
+    return parsePageSelection(upPageRangeText, upPdfTotalPages);
+  }, [upPdfTotalPages, upPageMode, upPageRangeText]);
+
+  async function handleSelectUploadFile(file: File | null) {
+    setUpFile(file);
+    setUpPageMode("all");
+    setUpPageRangeText("");
+    setUpPdfTotalPages(null);
+    if (!file) return;
+    const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+    if (!isPdf) {
+      setUpPdfTotalPages(1);
+      return;
+    }
+    setUpInspectingPdf(true);
+    try {
+      const count = await inspectPdfPageCount(file);
+      setUpPdfTotalPages(count);
+    } catch {
+      setUpPdfTotalPages(null);
+    } finally {
+      setUpInspectingPdf(false);
+    }
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -445,6 +485,9 @@ export default function DrafterWorkspace() {
     setSelectedSlot(slot);
     setShowUploadAdvanced(false);
     setUpFile(null);
+    setUpPdfTotalPages(null);
+    setUpPageMode("all");
+    setUpPageRangeText("");
     setUpRoundNo(info.defaultRound);
     setUpDocDate("");
     setUpDocNo("");
@@ -464,16 +507,28 @@ export default function DrafterWorkspace() {
       notify("กรุณาเลือกไฟล์ PDF หรือภาพสแกนก่อนอัปโหลด", "error");
       return;
     }
+    if (upPageMode === "range" && upPdfTotalPages && upPdfTotalPages > 1) {
+      if (parsedPageChoice.error || !parsedPageChoice.pages.length) {
+        notify(parsedPageChoice.error || "กรุณาระบุเลขหน้าที่ต้องการอ่านให้ถูกต้อง", "error");
+        return;
+      }
+    }
 
     setUploading(true);
     setUploadProgress({ done: 0, total: 1, text: "กำลังเตรียมอ่านเอกสาร..." });
     try {
+      const selectedPages =
+        upPageMode === "range" && upPdfTotalPages && upPdfTotalPages > 1
+          ? parsedPageChoice.pages
+          : undefined;
+
       const processed = await processUploadedFileInBrowser(
         upFile,
         {
           forceOcr: upForceOcr,
           dewarp: upDewarp,
           iappApiKey: customIappKey,
+          selectedPages,
         },
         (done, total, text) => setUploadProgress({ done, total, text }),
       );
@@ -481,7 +536,7 @@ export default function DrafterWorkspace() {
       setUploadProgress({
         done: processed.pageCount,
         total: processed.pageCount,
-        text: "กำลังตรวจตัวเลขและบันทึกเข้าฐานข้อมูล...",
+        text: "กำลังวิเคราะห์อักขระ คำผิด และตัวเลข...",
       });
 
       const docPayload = {
@@ -521,13 +576,18 @@ export default function DrafterWorkspace() {
       if (newDoc) {
         await savePagePreviews(newDoc.id, processed.pagePreviews);
         selectDocForReview(newDoc);
+        const charAudit = proofreadText(newDoc.editedText || newDoc.cleanedText || newDoc.rawText || "");
+        setAuditSubTab(charAudit.issues.length > 0 ? "spelling" : "numbers");
       }
       setBundle(data as unknown as CaseBundle);
       setSelectedSlot(null);
       setUpFile(null);
+      setUpPdfTotalPages(null);
+      setUpPageMode("all");
+      setUpPageRangeText("");
       await refreshCases(searchQuery);
       notify(
-        `อ่าน OCR สำเร็จ ${toThaiDigits(String(processed.pageCount))} หน้า (${processed.ocrEngine}) — พร้อมตรวจคำผิดและตัวเลข`,
+        `อ่านเอกสาร ${toThaiDigits(String(processed.pageCount))} หน้าและวิเคราะห์อักขระเรียบร้อย — ตรวจทานก่อนพรีวิว`,
         "success",
       );
       if (newDoc) setActiveTab("review");
@@ -799,6 +859,18 @@ export default function DrafterWorkspace() {
     : "";
   const isEditorDirty = Boolean(activeDoc && editorText !== savedActiveDocText);
 
+  const availablePageNos = (() => {
+    if (!activeDoc) return [1];
+    const fromPages = (activeDoc.pages || []).map((p) => p.pageNo).filter((n) => n >= 1);
+    const fromPreviews = Object.keys(pagePreviews)
+      .map(Number)
+      .filter((n) => Number.isFinite(n) && n >= 1);
+    const merged = Array.from(new Set([...fromPages, ...fromPreviews])).sort((a, b) => a - b);
+    if (merged.length) return merged;
+    return Array.from({ length: Math.max(1, activeDoc.pageCount || 1) }, (_, i) => i + 1);
+  })();
+  const currentPageIdx = Math.max(0, availablePageNos.indexOf(currentPageNo));
+
   const firstAlertDoc = (bundle?.case.documents || []).find((d) =>
     (d.numericAudits || []).some(
       (a) => !a.verified && (a.severity === "critical" || a.severity === "warning"),
@@ -828,17 +900,11 @@ export default function DrafterWorkspace() {
             <img
               src="/kpkt-logo.png"
               alt="ตรา ก.พ.ค.ตร."
-              className="h-11 w-11 shrink-0 object-contain"
+              className="h-10 w-10 shrink-0 object-contain"
             />
-            <div>
-              <h1 className="text-base font-bold leading-tight text-[#7b1120] sm:text-lg">
-                ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
-              </h1>
-              <p className="text-xs text-stone-600">
-                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.{" "}
-                <span className="text-[#9e7220]">· ผู้สนับสนุนและที่ปรึกษา</span>
-              </p>
-            </div>
+            <h1 className="text-base font-bold leading-tight text-[#7b1120] sm:text-lg">
+              ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -933,7 +999,7 @@ export default function DrafterWorkspace() {
             สำนวน ({toThaiDigits(String(cases.length))})
           </div>
 
-          <div className="flex max-h-[54vh] flex-1 flex-col gap-2 overflow-y-auto">
+          <div className="flex max-h-[68vh] flex-1 flex-col gap-2 overflow-y-auto">
             {cases.length === 0 ? (
               <div className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">
                 ยังไม่มีสำนวน
@@ -985,26 +1051,6 @@ export default function DrafterWorkspace() {
               })
             )}
           </div>
-
-          {/* Subtle Bottom-Left Patron Card */}
-          <div className="mt-auto flex items-end gap-2.5 overflow-hidden rounded-xl border border-[#7b1120]/15 bg-[#faf6f6] px-3 pt-2.5">
-            <img
-              src="/wichian-portrait.png"
-              alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-              className="h-20 w-auto shrink-0 object-contain object-bottom"
-            />
-            <div className="min-w-0 pb-2.5 leading-snug">
-              <div className="truncate text-xs font-bold text-[#7b1120]">
-                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-              </div>
-              <div className="text-[11px] font-medium text-stone-700">
-                กรรมการ ก.พ.ค.ตร.
-              </div>
-              <div className="text-[10px] text-stone-500">
-                ผู้สนับสนุนและที่ปรึกษาเว็บไซต์
-              </div>
-            </div>
-          </div>
         </aside>
 
         {/* Right Main Panel */}
@@ -1021,14 +1067,14 @@ export default function DrafterWorkspace() {
                   จัดทำฉบับร่างคำวินิจฉัย
                 </h2>
                 <p className="mt-1.5 text-sm text-stone-600">
-                  นำเข้าเอกสารตามลำดับเวลา ตรวจคำผิด-ตัวเลข และส่งออก Word
+                  เลือกหน้า PDF · วิเคราะห์อักขระ-ตัวเลข · ส่งออก Word
                 </p>
 
                 <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {[
                     { no: "๑", title: "เปิดงาน" },
-                    { no: "๒", title: "อัปโหลด PDF" },
-                    { no: "๓", title: "ตรวจตัวเลข" },
+                    { no: "๒", title: "เลือกหน้า PDF" },
+                    { no: "๓", title: "ตรวจอักขระ" },
                     { no: "๔", title: "โหลด Word" },
                   ].map((s) => (
                     <div
@@ -1043,14 +1089,9 @@ export default function DrafterWorkspace() {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={openNewCaseModal}
-                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#7b1120] px-6 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#5e0c17]"
-                >
-                  <Plus className="h-4 w-4" />
-                  เปิดงานใหม่
-                </button>
+                <p className="mt-6 text-xs text-stone-500">
+                  กดปุ่ม <strong className="text-[#7b1120]">+ เปิดงานใหม่</strong> ด้านซ้ายเพื่อเริ่มต้น
+                </p>
               </div>
             </div>
           ) : (
@@ -1281,7 +1322,9 @@ export default function DrafterWorkspace() {
                             e.preventDefault();
                             setDraggingSlot(null);
                             openSlotUpload(slot.key);
-                            if (e.dataTransfer.files?.[0]) setUpFile(e.dataTransfer.files[0]);
+                            if (e.dataTransfer.files?.[0]) {
+                              void handleSelectUploadFile(e.dataTransfer.files[0]);
+                            }
                           }}
                           className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border-2 p-4 transition ${
                             isDraggingHere
@@ -1359,9 +1402,80 @@ export default function DrafterWorkspace() {
                               type="file"
                               accept=".pdf,.png,.jpg,.jpeg,.webp"
                               className="hidden"
-                              onChange={(e) => setUpFile(e.target.files?.[0] || null)}
+                              onChange={(e) => void handleSelectUploadFile(e.target.files?.[0] || null)}
                             />
                           </label>
+
+                          {/* Selective PDF Page Range Picker */}
+                          {upFile && (
+                            <div className="mt-3 rounded-xl border border-stone-200 bg-[#faf8f8] p-3.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-stone-800">
+                                  เลือกหน้าที่ต้องการอ่าน
+                                  {upInspectingPdf
+                                    ? " (กำลังนับหน้า...)"
+                                    : upPdfTotalPages
+                                      ? ` (ไฟล์นี้มี ${toThaiDigits(String(upPdfTotalPages))} หน้า)`
+                                      : ""}
+                                </span>
+                                {upPdfTotalPages && upPdfTotalPages > 1 && (
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setUpPageMode("all")}
+                                      className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                                        upPageMode === "all"
+                                          ? "bg-[#7b1120] text-white"
+                                          : "border border-stone-300 bg-white text-stone-700"
+                                      }`}
+                                    >
+                                      ทุกหน้า (๑–{toThaiDigits(String(upPdfTotalPages))})
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setUpPageMode("range")}
+                                      className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                                        upPageMode === "range"
+                                          ? "bg-[#7b1120] text-white"
+                                          : "border border-stone-300 bg-white text-stone-700"
+                                      }`}
+                                    >
+                                      เลือกเฉพาะหน้า
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {upPageMode === "range" && upPdfTotalPages && upPdfTotalPages > 1 && (
+                                <div className="mt-2.5 space-y-1.5">
+                                  <input
+                                    value={upPageRangeText}
+                                    onChange={(e) => setUpPageRangeText(e.target.value)}
+                                    placeholder={`ระบุเลขหน้า เช่น 1-5, 8, 12-${Math.min(15, upPdfTotalPages)}`}
+                                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
+                                  />
+                                  {parsedPageChoice.error ? (
+                                    <div className="text-xs font-semibold text-red-700">
+                                      {parsedPageChoice.error}
+                                    </div>
+                                  ) : (
+                                    <div className="text-xs text-stone-600">
+                                      จะอ่านเฉพาะ{" "}
+                                      <strong className="text-[#7b1120]">
+                                        {toThaiDigits(String(parsedPageChoice.pages.length))} หน้า
+                                      </strong>
+                                      :{" "}
+                                      {parsedPageChoice.pages
+                                        .slice(0, 12)
+                                        .map((p) => toThaiDigits(String(p)))
+                                        .join(", ")}
+                                      {parsedPageChoice.pages.length > 12 ? " ..." : ""}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {INTAKE_SLOT_CATALOG[selectedSlot].needsRespondent && (
@@ -1713,6 +1827,62 @@ export default function DrafterWorkspace() {
                         </div>
                       </div>
 
+                      {/* Deep Thai Character & Orthography Analysis Summary (Before Preview) */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7b1120]/20 bg-[#fbf5f6] px-4 py-2.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-[#7b1120]">ผลวิเคราะห์อักขระก่อนพรีวิว:</span>
+                          <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-stone-700 border border-stone-200">
+                            อักขระ {toThaiDigits(String(liveProofread.summary.charCount))}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAuditSubTab("spelling")}
+                            className={`rounded-full px-2.5 py-0.5 font-bold ${
+                              liveProofread.summary.orthography + liveProofread.summary.sara_am + liveProofread.summary.ocr_noise > 0
+                                ? "bg-red-100 text-red-800"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            สระ-วรรณยุกต์/อักขระเพี้ยน{" "}
+                            {toThaiDigits(
+                              String(
+                                liveProofread.summary.orthography +
+                                  liveProofread.summary.sara_am +
+                                  liveProofread.summary.ocr_noise,
+                              ),
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAuditSubTab("spelling")}
+                            className={`rounded-full px-2.5 py-0.5 font-bold ${
+                              liveProofread.summary.typo + liveProofread.summary.duplicate > 0
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            คำสะกดผิด/ซ้ำ{" "}
+                            {toThaiDigits(
+                              String(liveProofread.summary.typo + liveProofread.summary.duplicate),
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAuditSubTab("spelling")}
+                            className={`rounded-full px-2.5 py-0.5 font-bold ${
+                              liveProofread.summary.digits > 0
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            เลขอารบิกปน {toThaiDigits(String(liveProofread.summary.digits))}
+                          </button>
+                        </div>
+                        <span className="text-[11px] font-medium text-stone-600">
+                          ตรวจทานให้ถูกต้องแล้วกด &ldquo;นำเข้าต่อท้ายฉบับร่าง →&rdquo; เพื่อพรีวิว
+                        </span>
+                      </div>
+
                       {/* Quick Metadata Bar */}
                       <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-6">
                         <div className="col-span-2 md:col-span-1">
@@ -1782,18 +1952,29 @@ export default function DrafterWorkspace() {
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => setCurrentPageNo((p) => Math.max(1, p - 1))}
-                                className="rounded border border-slate-300 bg-white p-1 text-slate-700"
+                                onClick={() =>
+                                  setCurrentPageNo(availablePageNos[Math.max(0, currentPageIdx - 1)])
+                                }
+                                disabled={currentPageIdx <= 0}
+                                className="rounded border border-stone-300 bg-white p-1 text-stone-700 disabled:opacity-40"
                               >
                                 <ChevronLeft className="h-3.5 w-3.5" />
                               </button>
                               <span className="px-1.5 text-xs font-semibold">
-                                หน้า {toThaiDigits(String(currentPageNo))}/{toThaiDigits(String(activeDoc.pageCount))}
+                                หน้า {toThaiDigits(String(currentPageNo))} ({toThaiDigits(String(currentPageIdx + 1))}/
+                                {toThaiDigits(String(availablePageNos.length))})
                               </span>
                               <button
                                 type="button"
-                                onClick={() => setCurrentPageNo((p) => Math.min(activeDoc.pageCount, p + 1))}
-                                className="rounded border border-slate-300 bg-white p-1 text-slate-700"
+                                onClick={() =>
+                                  setCurrentPageNo(
+                                    availablePageNos[
+                                      Math.min(availablePageNos.length - 1, currentPageIdx + 1)
+                                    ],
+                                  )
+                                }
+                                disabled={currentPageIdx >= availablePageNos.length - 1}
+                                className="rounded border border-stone-300 bg-white p-1 text-stone-700 disabled:opacity-40"
                               >
                                 <ChevronRight className="h-3.5 w-3.5" />
                               </button>
@@ -1884,7 +2065,7 @@ export default function DrafterWorkspace() {
                                   : "border-transparent text-stone-500"
                               }`}
                             >
-                              ตรวจคำผิด ({toThaiDigits(String(liveProofread.issues.length))})
+                              ตรวจอักขระ-คำผิด ({toThaiDigits(String(liveProofread.issues.length))})
                             </button>
                           </div>
 
@@ -2033,7 +2214,16 @@ export default function DrafterWorkspace() {
                                     ข้อความสะอาด ตรงหลักภาษาไทยราชการและเลขไทยครบถ้วน
                                   </div>
                                 ) : (
-                                  liveProofread.issues.map((it, i) => (
+                                  liveProofread.issues.map((it, i) => {
+                                    const typeLabel: Record<string, string> = {
+                                      orthography: "อักขระ/สระ-วรรณยุกต์",
+                                      ocr_noise: "อักขระปน OCR",
+                                      typo: "คำสะกดผิด",
+                                      sara_am: "สระอำแยกส่วน",
+                                      duplicate: "คำซ้ำ",
+                                      digits: "เลขอารบิก",
+                                    };
+                                    return (
                                     <div
                                       key={i}
                                       className={`rounded-lg border border-l-4 p-2.5 text-xs ${
@@ -2042,6 +2232,11 @@ export default function DrafterWorkspace() {
                                           : "border-amber-200 border-l-amber-500 bg-amber-50/60"
                                       }`}
                                     >
+                                      <div className="mb-1 flex items-center justify-between gap-2">
+                                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-stone-700 border border-stone-200">
+                                          {typeLabel[it.type] || it.type}
+                                        </span>
+                                      </div>
                                       <div className="font-bold text-slate-900">
                                         {it.found} →{" "}
                                         <span className="text-emerald-700">{it.suggestion}</span>
@@ -2051,7 +2246,8 @@ export default function DrafterWorkspace() {
                                         &ldquo;...{it.context}...&rdquo;
                                       </div>
                                     </div>
-                                  ))
+                                    );
+                                  })
                                 )}
                               </div>
                             </div>
@@ -2614,14 +2810,23 @@ export default function DrafterWorkspace() {
       )}
       </div>
 
-      {/* Official Advisor Credit Footer */}
-      <footer className="mt-auto border-t border-stone-200 bg-white px-5 py-3 text-center">
-        <p className="text-xs font-bold text-[#7b1120]">
-          พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.{" "}
-          <span className="font-medium text-stone-600">
-            · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
-          </span>
-        </p>
+      {/* Deep Police Crimson Bottom Patron Block (Single Spot Only) */}
+      <footer className="mt-auto bg-[#660c18] px-5 pt-2.5 text-white">
+        <div className="mx-auto flex max-w-[1600px] items-end justify-center gap-3.5">
+          <img
+            src="/wichian-portrait.png"
+            alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+            className="h-16 w-auto shrink-0 object-contain object-bottom"
+          />
+          <div className="pb-2.5 text-left leading-snug">
+            <div className="text-xs font-bold text-white sm:text-sm">
+              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+            </div>
+            <div className="text-[11px] text-white/90 sm:text-xs">
+              กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+            </div>
+          </div>
+        </div>
       </footer>
 
       {/* Toast */}

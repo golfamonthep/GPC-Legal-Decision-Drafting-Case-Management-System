@@ -133,22 +133,19 @@ function LoginFormInner() {
           )}
         </div>
 
-        {/* Subtle Bottom Patron Credit Strip */}
-        <div className="flex items-end gap-3 border-t border-stone-200/80 bg-[#faf6f6] px-6 pt-3">
+        {/* Deep Police Crimson Bottom Patron Block (Single Spot) */}
+        <div className="flex items-end justify-center gap-3.5 bg-[#660c18] px-6 pt-3 text-white">
           <img
             src="/wichian-portrait.png"
             alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-            className="h-20 w-auto shrink-0 object-contain object-bottom"
+            className="h-16 w-auto shrink-0 object-contain object-bottom"
           />
           <div className="pb-3 text-left leading-snug">
-            <div className="text-xs font-bold text-[#7b1120]">
+            <div className="text-xs font-bold text-white">
               พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
             </div>
-            <div className="text-[11px] font-medium text-stone-700">
-              กรรมการ ก.พ.ค.ตร.
-            </div>
-            <div className="text-[11px] text-stone-500">
-              ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+            <div className="text-[11px] text-white/90">
+              กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
             </div>
           </div>
         </div>
