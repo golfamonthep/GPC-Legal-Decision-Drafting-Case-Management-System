@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T10:08:55.637Z",
+  "updatedAt": "2026-12-21T01:44:30.926Z",
   "summary": {
     "total": 221,
     "complaint": 108,
@@ -3172,7 +3172,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ปส.4\n 9 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n18 พ.ย.69 จัดส่งคำแก้ให้ผู้ร้องทุกข์ทราบ",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.ปส.4\n 9 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n18 พ.ย.69 จัดส่งคำแก้ให้ผู้ร้องทุกข์ทราบ\n18 ธ.ค.69 ให้คู่กรณีจัดส่งเอกสารเพิ่มเติม",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3188,7 +3188,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-11-18T05:30:34.691Z"
+      "updatedAt": "2026-12-21T01:44:30.926Z"
     },
     {
       "id": "case-complaint-115-69",
@@ -6643,6 +6643,14 @@
   ],
   "recentChanges": [
     {
+      "type": "ร้องทุกข์",
+      "blackNumber": "99/69",
+      "petitionerName": "พ.ต.อ.ศรีศักดิ์ พรหมบุญ",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "18 ธ.ค.69 ให้คู่กรณีจัดส่งเอกสารเพิ่มเติม",
+      "updatedAt": "2026-12-21T01:44:30.926Z"
+    },
+    {
       "type": "อุทธรณ์",
       "blackNumber": "73/67",
       "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
@@ -6793,14 +6801,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "2 ธ.ค. 69 ขอขยายเวลาออก 30 วัน ถึงวันที่ 8 ม.ค.70",
       "updatedAt": "2026-12-02T05:01:44.649Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "48/69",
-      "petitionerName": "พ.ต.อ.ปฐม อุ่นอบ",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "1 ธ.ค.69 ส่งคำแพร้อมเอกสารให้ผู้ร้องทุกข์ทราบ",
-      "updatedAt": "2026-12-01T05:05:54.903Z"
     }
   ]
 }
