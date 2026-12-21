@@ -4,6 +4,13 @@
   html,
   body {
     font-family: "Sarabun", "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
+    background-color: #f9f7f7;
+    color: #1c1917;
+  }
+
+  ::selection {
+    background-color: #f4d6da;
+    color: #5e0c17;
   }
 }
 

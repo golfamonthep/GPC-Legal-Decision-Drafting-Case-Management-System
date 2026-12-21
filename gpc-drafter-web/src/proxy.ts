@@ -14,6 +14,8 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/pdfjs/") ||
     pathname === "/garuda.png" ||
+    pathname === "/kpkt-logo.png" ||
+    pathname === "/wichian-portrait.png" ||
     pathname === "/favicon.ico"
   ) {
     return true;
@@ -111,5 +113,5 @@ export default async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|pdfjs/|garuda\\.png|favicon\\.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|pdfjs/|garuda\\.png|kpkt-logo\\.png|wichian-portrait\\.png|favicon\\.ico).*)"],
 };

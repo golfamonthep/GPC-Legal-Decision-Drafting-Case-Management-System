@@ -772,10 +772,10 @@ export default function DrafterWorkspace() {
   // ---------- Render: Loading Session ----------
   if (!me) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f4f6f9]">
-        <div className="flex items-center gap-3 text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          <span>กำลังโหลดข้อมูลผู้ใช้งาน...</span>
+      <div className="flex min-h-screen items-center justify-center bg-[#f9f7f7]">
+        <div className="flex items-center gap-3 text-stone-600">
+          <Loader2 className="h-5 w-5 animate-spin text-[#7b1120]" />
+          <span>กำลังโหลด...</span>
         </div>
       </div>
     );
@@ -808,78 +808,78 @@ export default function DrafterWorkspace() {
 
   const storageLabel =
     storageBackend === "postgresql" || storageBackend === "vercel_blob"
-      ? "เก็บงานคลาวด์ส่วนกลาง (แชร์ทีม)"
+      ? "คลาวด์ทีม"
       : storageBackend === "browser_local"
-        ? "โหมดสำรองในเบราว์เซอร์"
-        : "เก็บงานบนเครื่องเซิร์ฟเวอร์";
+        ? "สำรองในเครื่อง"
+        : "เซิร์ฟเวอร์";
 
   const ocrLabel = ocrCaps.localPythonAvailable
-    ? "อ่านเอกสารพร้อมใช้ (OpenThai 2.2)"
+    ? "OCR พร้อมใช้"
     : ocrCaps.iappApiConfigured || customIappKey
-      ? "อ่านเอกสารคลาวด์พร้อมใช้ (OpenThai 2.2)"
-      : "อ่าน PDF ดิจิทัลพร้อมใช้";
+      ? "OCR คลาวด์"
+      : "PDF ดิจิทัล";
 
   return (
-    <div className="min-h-screen bg-[#f4f6f9]">
-      {/* Standalone Judicial Top Navbar */}
-      <header className="sticky top-0 z-30 border-b-2 border-[#a8741a] bg-[#12233a] px-5 py-3 text-white shadow-md">
+    <div className="flex min-h-screen flex-col bg-[#f9f7f7]">
+      {/* White & Royal Thai Police Crimson Executive Navbar */}
+      <header className="sticky top-0 z-30 border-t-4 border-[#7b1120] border-b border-stone-200 bg-white px-5 py-2.5 shadow-xs">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <img
-            src="/garuda.png"
-            alt="ตราครุฑ"
-            className="h-10 w-10 rounded-full bg-white p-1 object-contain"
-          />
-          <div>
-            <h1 className="text-base font-bold leading-tight sm:text-lg">
-              จัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (๖ กล่อง PDF · OCR · ตัวเลขห้ามผิด)
-            </h1>
-            <p className="text-xs text-amber-200/95">
-              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/kpkt-logo.png"
+              alt="ตรา ก.พ.ค.ตร."
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <div>
+              <h1 className="text-base font-bold leading-tight text-[#7b1120] sm:text-lg">
+                ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
+              </h1>
+              <p className="text-xs text-stone-600">
+                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.{" "}
+                <span className="text-[#9e7220]">· ผู้สนับสนุนและที่ปรึกษา</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-stone-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              {storageLabel} · {ocrLabel}
+            </span>
+            {!ocrCaps.localPythonAvailable && !ocrCaps.iappApiConfigured && (
+              <button
+                type="button"
+                onClick={() => setShowKeyBox((v) => !v)}
+                className="rounded-full border border-[#7b1120]/25 bg-[#fbf2f3] px-2.5 py-1 text-xs font-semibold text-[#7b1120] hover:bg-[#f6e3e6]"
+              >
+                {customIappKey ? "เปลี่ยนคีย์สแกน" : "ใส่คีย์สแกน"}
+              </button>
+            )}
+            <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-stone-800">
+              {me.displayName}
+            </span>
+            {me.role === "ADMIN" && (
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
+              >
+                <Users className="h-3.5 w-3.5" />
+                จัดการนิติกร
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:border-[#7b1120] hover:text-[#7b1120]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              ออก
+            </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200">
-            {storageLabel}
-          </span>
-          <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200">
-            {ocrLabel}
-          </span>
-          {!ocrCaps.localPythonAvailable && !ocrCaps.iappApiConfigured && (
-            <button
-              type="button"
-              onClick={() => setShowKeyBox((v) => !v)}
-              className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/30"
-            >
-              {customIappKey ? "เปลี่ยนรหัสอ่านไฟล์สแกน" : "ใส่รหัสอ่านไฟล์สแกน"}
-            </button>
-          )}
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
-            {me.displayName} ({me.role === "ADMIN" ? "ผู้ดูแล" : "นิติกร"})
-          </span>
-          {me.role === "ADMIN" && (
-            <button
-              type="button"
-              onClick={() => setAdminModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1 text-xs font-bold text-white hover:bg-amber-700"
-            >
-              <Users className="h-3.5 w-3.5" />
-              จัดการนิติกร (สูงสุด {toThaiDigits(String(maxUsers))} คน)
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-red-600/85 px-3 py-1 text-xs font-bold text-white hover:bg-red-600"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            ออกจากระบบ
-          </button>
-        </div>
-        </div>
       </header>
-      <div className="mx-auto max-w-[1600px] space-y-4 p-4 sm:p-5">
+      <div className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 p-4 sm:p-5">
 
       {/* Optional temporary iApp API Key drawer for Vercel when env not configured */}
       {showKeyBox && (
@@ -905,18 +905,18 @@ export default function DrafterWorkspace() {
       {/* Main Split: Left Case List + Right Active Workspace */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
         {/* Left Sidebar: Persistent Cases */}
-        <aside className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <aside className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
           <button
             type="button"
             onClick={openNewCaseModal}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#12233a] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1c3354]"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7b1120] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#5e0c17]"
           >
             <Plus className="h-4 w-4" />
-            เปิดงานใหม่ (ผู้ร้องทุกข์)
+            เปิดงานใหม่
           </button>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
               value={searchQuery}
@@ -924,19 +924,19 @@ export default function DrafterWorkspace() {
                 setSearchQuery(e.target.value);
                 void refreshCases(e.target.value);
               }}
-              placeholder="ค้นหาผู้ร้องทุกข์ / เลขดำ..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+              placeholder="ค้นหาชื่อ / เลขดำ..."
+              className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
             />
           </div>
 
-          <div className="text-xs font-bold text-slate-500">
-            งานสำนวนที่บันทึกไว้ ({toThaiDigits(String(cases.length))})
+          <div className="text-xs font-bold text-stone-500">
+            สำนวน ({toThaiDigits(String(cases.length))})
           </div>
 
           <div className="flex max-h-[66vh] flex-col gap-2 overflow-y-auto">
             {cases.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
-                ยังไม่มีงานสำนวน กด &ldquo;เปิดงานใหม่&rdquo; ด้านบนเพื่อเริ่มต้น
+              <div className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">
+                ยังไม่มีสำนวน
               </div>
             ) : (
               cases.map((c) => {
@@ -954,29 +954,29 @@ export default function DrafterWorkspace() {
                     }}
                     className={`rounded-xl border p-3 text-left transition ${
                       isActive
-                        ? "border-[#12233a] bg-[#e9eff7] ring-1 ring-[#12233a] dark:bg-slate-800"
-                        : "border-slate-200 bg-white hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900"
+                        ? "border-[#7b1120] bg-[#fbf2f3] ring-1 ring-[#7b1120]"
+                        : "border-stone-200 bg-white hover:border-[#7b1120]/50"
                     }`}
                   >
-                    <div className="font-bold text-slate-900 dark:text-white">{c.petitionerName}</div>
-                    <div className="mt-0.5 truncate text-xs text-slate-600 dark:text-slate-400">
+                    <div className="font-bold text-stone-900">{c.petitionerName}</div>
+                    <div className="mt-0.5 truncate text-xs text-stone-500">
                       {c.blackNumber
                         ? c.blackNumber.startsWith("รท.")
                           ? c.blackNumber
                           : `รท.${c.blackNumber}`
-                        : "ยังไม่ระบุเลขดำ"}{" "}
-                      · {c.subject || "ยังไม่ได้ระบุเรื่อง"}
+                        : "ไม่ระบุเลขดำ"}
+                      {c.subject ? ` · ${c.subject}` : ""}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-                        เอกสาร {toThaiDigits(String(c.docCount))}
+                      <span className="whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-700">
+                        ไฟล์ {toThaiDigits(String(c.docCount))}
                       </span>
-                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                         ลงร่าง {toThaiDigits(String(c.draftedDocCount))}
                       </span>
                       {c.pendingAlerts > 0 && (
                         <span className="whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
-                          เตือนเลข {toThaiDigits(String(c.pendingAlerts))}
+                          ตรวจเลข {toThaiDigits(String(c.pendingAlerts))}
                         </span>
                       )}
                     </div>
@@ -990,67 +990,81 @@ export default function DrafterWorkspace() {
         {/* Right Main Panel */}
         <section className="min-w-0 space-y-4">
           {!bundle ? (
-            <div className="flex min-h-[65vh] items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
-              <div className="w-full max-w-2xl">
-                <img
-                  src="/garuda.png"
-                  alt="ตราครุฑ"
-                  className="mx-auto mb-3 h-16 w-auto object-contain"
-                />
-                <h2 className="text-2xl font-bold text-[#12233a] dark:text-white">
-                  จัดทำฉบับร่างคำวินิจฉัยเรื่องร้องทุกข์
-                </h2>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                  ทำตาม ๔ ขั้นตอนด้านล่างทีละข้อได้เลย ไม่ต้องจัดหน้า Word เอง และกลับมาอัปโหลดเอกสารรอบใหม่ต่อท้ายได้ตลอดเวลา
-                </p>
+            <div className="overflow-hidden rounded-2xl border border-[#7b1120]/15 bg-white shadow-xs">
+              <div className="grid grid-cols-1 items-center md:grid-cols-[1.25fr_0.95fr]">
+                <div className="p-7 sm:p-10">
+                  <img
+                    src="/kpkt-logo.png"
+                    alt="ตรา ก.พ.ค.ตร."
+                    className="mb-4 h-16 w-16 object-contain"
+                  />
+                  <h2 className="text-2xl font-bold text-[#7b1120]">
+                    จัดทำฉบับร่างคำวินิจฉัย
+                  </h2>
+                  <p className="mt-1.5 text-sm text-stone-600">
+                    นำเข้าเอกสารตามลำดับเวลา ตรวจคำผิด-ตัวเลข และส่งออก Word
+                  </p>
 
-                <div className="mt-5 grid grid-cols-2 gap-2.5 text-left sm:grid-cols-4">
-                  {[
-                    { no: "๑", title: "เปิดงานใหม่", desc: "ใส่แค่ชื่อผู้ร้องทุกข์" },
-                    { no: "๒", title: "ลาก PDF ลงกล่อง", desc: "เรียงกล่อง ๑–๖ ตามเวลา" },
-                    { no: "๓", title: "ตรวจตัวเลขห้ามผิด", desc: "เทียบภาพต้นฉบับทีละจุด" },
-                    { no: "๔", title: "โหลด Word ๑๘ pt", desc: "ตราครุฑและเลขไทยครบ" },
-                  ].map((s) => (
-                    <div
-                      key={s.no}
-                      className="rounded-xl border border-slate-200 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/60"
-                    >
-                      <div className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#12233a] text-xs font-bold text-white">
-                        {s.no}
+                  <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      { no: "๑", title: "เปิดงาน" },
+                      { no: "๒", title: "อัปโหลด PDF" },
+                      { no: "๓", title: "ตรวจตัวเลข" },
+                      { no: "๔", title: "โหลด Word" },
+                    ].map((s) => (
+                      <div
+                        key={s.no}
+                        className="flex items-center gap-2 rounded-xl border border-stone-200 bg-[#faf8f8] px-3 py-2.5"
+                      >
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#7b1120] text-xs font-bold text-white">
+                          {s.no}
+                        </span>
+                        <span className="text-xs font-bold text-stone-800">{s.title}</span>
                       </div>
-                      <div className="mt-1.5 text-xs font-bold text-[#12233a] dark:text-white">
-                        {s.title}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                        {s.desc}
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openNewCaseModal}
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#7b1120] px-6 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#5e0c17]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    เปิดงานใหม่
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={openNewCaseModal}
-                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#12233a] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#1c3354]"
-                >
-                  <Plus className="h-4 w-4" />
-                  เปิดงานสำนวนใหม่
-                </button>
+                {/* Right: Dignified Police Crimson Portrait Showcase (Transparent Cutout) */}
+                <div className="relative flex h-full min-h-[320px] flex-col items-center justify-end overflow-hidden bg-gradient-to-b from-[#8b1424] via-[#7b1120] to-[#560a15] px-6 pt-6 text-white">
+                  <img
+                    src="/wichian-portrait.png"
+                    alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+                    className="h-64 w-auto object-contain object-bottom drop-shadow-[0_12px_22px_rgba(0,0,0,0.35)] sm:h-72"
+                  />
+                  <div className="-mx-6 w-[calc(100%+3rem)] border-t border-white/15 bg-[#460811]/90 px-4 py-3 text-center">
+                    <div className="text-sm font-bold text-white">
+                      พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+                    </div>
+                    <div className="text-xs text-amber-200">
+                      กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
             <>
               {/* Case Header Banner */}
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="whitespace-nowrap rounded-full bg-[#e9eff7] px-2.5 py-0.5 text-xs font-bold text-[#12233a]">
+                    <span className="whitespace-nowrap rounded-full bg-[#fbf2f3] px-2.5 py-0.5 text-xs font-bold text-[#7b1120]">
                       {bundle.case.blackNumber
                         ? `เรื่องดำที่ ${bundle.case.blackNumber.startsWith("รท.") ? bundle.case.blackNumber : "รท." + bundle.case.blackNumber}`
-                        : "ยังไม่ระบุเลขดำ รท."}
+                        : "ไม่ระบุเลขดำ"}
                     </span>
-                    <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                      เอกสาร {toThaiDigits(String(bundle.case.documents.length))} ฉบับ · ลงร่าง{" "}
+                    <span className="whitespace-nowrap rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-700">
+                      เอกสาร {toThaiDigits(String(bundle.case.documents.length))} · ร่าง{" "}
                       {toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน
                     </span>
                     <span
@@ -1061,41 +1075,40 @@ export default function DrafterWorkspace() {
                       }`}
                     >
                       {totalAlerts > 0
-                        ? `ตัวเลขรอตรวจ ${toThaiDigits(String(totalAlerts))} จุด`
-                        : "ไม่มีตัวเลขแจ้งเตือนค้าง"}
+                        ? `ตรวจเลข ${toThaiDigits(String(totalAlerts))} จุด`
+                        : "ตัวเลขครบถ้วน"}
                     </span>
                   </div>
-                  <h2 className="mt-1.5 text-xl font-bold text-[#12233a] dark:text-white">
+                  <h2 className="mt-1.5 text-xl font-bold text-[#7b1120]">
                     {bundle.case.petitionerName}
                   </h2>
-                  <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-                    {bundle.case.subject ||
-                      "ยังไม่ได้ระบุชื่อเรื่อง (กรอกได้ในข้อมูลหัวเรื่อง หรือให้ OCR ดึงจากคำร้องทุกข์)"}
-                  </p>
+                  {bundle.case.subject && (
+                    <p className="mt-0.5 text-sm text-stone-600">{bundle.case.subject}</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => activeCaseId && void loadCaseBundle(activeCaseId)}
-                    title="รีเฟรชข้อมูลล่าสุดจากฐานข้อมูล"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    title="รีเฟรช"
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={openEditCaseModal}
-                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50"
                   >
-                    ข้อมูลหัวเรื่อง / คู่กรณี
+                    แก้ไขหัวเรื่อง
                   </button>
                   <button
                     type="button"
                     onClick={handleExportDocx}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#a8741a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#8f6114]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    ส่งออก Word (.docx)
+                    ส่งออก Word
                   </button>
                 </div>
               </div>
@@ -1105,8 +1118,7 @@ export default function DrafterWorkspace() {
                 <div className="rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-900">
                   <div className="flex items-center gap-2 font-bold">
                     <AlertTriangle className="h-4 w-4 text-red-600" />
-                    ตรวจพบตัวเลขคลาดเคลื่อน ๑ หลักระหว่างเอกสารในสำนวนเดียวกัน (
-                    {toThaiDigits(String(bundle.discrepancies.length))} คู่):
+                    พบตัวเลขต่างกัน ๑ หลักข้ามเอกสาร ({toThaiDigits(String(bundle.discrepancies.length))} คู่)
                   </div>
                   <ul className="mt-1.5 list-disc pl-5 text-xs">
                     {bundle.discrepancies.map((d, i) => (
@@ -1116,14 +1128,13 @@ export default function DrafterWorkspace() {
                 </div>
               )}
 
-              {/* Zero-Learning-Curve Guided Next-Step Bar */}
+              {/* Concise Guided Next-Step Bar */}
               {(() => {
                 if (bundle.case.documents.length === 0) {
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#12233a]/20 bg-[#edf2f8] px-4 py-3">
-                      <div className="text-sm text-[#12233a]">
-                        <span className="font-bold">ขั้นตอนถัดไป (๑/๓):</span>{" "}
-                        อัปโหลดไฟล์ PDF <strong>&ldquo;๑. คำร้องทุกข์&rdquo;</strong> ลงกล่องด้านล่าง หรือคลิกปุ่มขวาเพื่อเลือกไฟล์ทันที
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7b1120]/20 bg-[#fbf2f3] px-4 py-2.5">
+                      <div className="text-sm text-[#7b1120]">
+                        <strong>ถัดไป:</strong> อัปโหลดไฟล์ PDF &ldquo;๑. คำร้องทุกข์&rdquo;
                       </div>
                       <button
                         type="button"
@@ -1131,10 +1142,10 @@ export default function DrafterWorkspace() {
                           setActiveTab("intake");
                           openSlotUpload("complaint");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#12233a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
                       >
                         <Upload className="h-3.5 w-3.5" />
-                        อัปโหลดคำร้องทุกข์ทันที
+                        อัปโหลดคำร้องทุกข์
                       </button>
                     </div>
                   );
@@ -1142,11 +1153,9 @@ export default function DrafterWorkspace() {
                 if (firstAlertDoc) {
                   const slotShort = INTAKE_SLOT_CATALOG[firstAlertDoc.slotType]?.short || "เอกสาร";
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5">
                       <div className="text-sm text-amber-950">
-                        <span className="font-bold">ขั้นตอนถัดไป (๒/๓):</span> พบจุดตัวเลขรอตรวจยืนยัน{" "}
-                        <strong>{toThaiDigits(String(totalAlerts))} จุด</strong> ใน{" "}
-                        <strong>{slotShort}</strong> — ตรวจเทียบภาพต้นฉบับก่อนนำเข้าฉบับร่าง
+                        <strong>ถัดไป:</strong> ตรวจตัวเลข {toThaiDigits(String(totalAlerts))} จุด ({slotShort})
                       </div>
                       <button
                         type="button"
@@ -1156,9 +1165,9 @@ export default function DrafterWorkspace() {
                           setNumFilter("alerts");
                           setActiveTab("review");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-800"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800"
                       >
-                        เปิดตรวจตัวเลขทันที
+                        ตรวจตัวเลข
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -1167,34 +1176,32 @@ export default function DrafterWorkspace() {
                 if (firstUndraftedDoc) {
                   const slotShort = INTAKE_SLOT_CATALOG[firstUndraftedDoc.slotType]?.short || "เอกสาร";
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5">
                       <div className="text-sm text-emerald-950">
-                        <span className="font-bold">ขั้นตอนถัดไป (๒/๓):</span>{" "}
-                        <strong>{slotShort}</strong> ผ่านการตรวจแล้ว — กดนำเข้าต่อท้ายฉบับร่างคำวินิจฉัยได้เลย
+                        <strong>ถัดไป:</strong> นำ &ldquo;{slotShort}&rdquo; ต่อท้ายฉบับร่าง
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleAppendToDraft(firstUndraftedDoc.id, false)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                       >
-                        นำเข้าต่อท้ายร่างทันที
+                        นำลงร่าง
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   );
                 }
                 return (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5">
                     <div className="text-sm text-emerald-950">
-                      <span className="font-bold">พร้อมใช้งาน (๓/๓):</span>{" "}
-                      นำเข้าเอกสารครบทุกฉบับแล้ว ดาวน์โหลดไฟล์ Word (๑๘ pt) หรืออัปโหลดเอกสารรอบใหม่เพิ่มได้ทันที
+                      <strong>พร้อมใช้งาน:</strong> ฉบับร่างครบตามเอกสารที่มีแล้ว
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab("draft")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#a8741a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#8f6114]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
                     >
-                      ดูตัวอย่าง A4 &amp; ดาวน์โหลด Word
+                      ดูร่าง &amp; โหลด Word
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -1202,19 +1209,19 @@ export default function DrafterWorkspace() {
               })()}
 
               {/* Navigation Tabs */}
-              <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700">
+              <div className="flex flex-wrap gap-2 border-b border-stone-200">
                 {(
                   [
-                    { id: "intake", label: "๑. กล่องรับเอกสาร PDF ตามลำดับเวลา" },
+                    { id: "intake", label: "๑. เอกสาร PDF" },
                     {
                       id: "review",
-                      label: "๒. ตรวจ OCR · คำผิด · ตัวเลขห้ามผิด",
+                      label: "๒. ตรวจคำผิด-ตัวเลข",
                       badge: totalAlerts > 0 ? totalAlerts : undefined,
                       danger: totalAlerts > 0,
                     },
                     {
                       id: "draft",
-                      label: "๓. ฉบับร่างคำวินิจฉัย & ส่งออก Word",
+                      label: "๓. ฉบับร่าง & Word",
                       badge: bundle.case.draftBlocks.length,
                     },
                   ] as const
@@ -1228,10 +1235,10 @@ export default function DrafterWorkspace() {
                         selectDocForReview(bundle.case.documents[0]);
                       }
                     }}
-                    className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-bold transition ${
+                    className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-bold transition ${
                       activeTab === t.id
-                        ? "border-[#12233a] text-[#12233a] dark:border-amber-400 dark:text-white"
-                        : "border-transparent text-slate-500 hover:text-slate-800"
+                        ? "border-[#7b1120] text-[#7b1120]"
+                        : "border-transparent text-stone-500 hover:text-stone-800"
                     }`}
                   >
                     {t.label}
@@ -1240,7 +1247,7 @@ export default function DrafterWorkspace() {
                         className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                           "danger" in t && t.danger
                             ? "bg-red-600 text-white"
-                            : "bg-slate-200 text-slate-800"
+                            : "bg-stone-200 text-stone-800"
                         }`}
                       >
                         {toThaiDigits(String(t.badge))}
@@ -1277,36 +1284,36 @@ export default function DrafterWorkspace() {
                           }}
                           className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border-2 p-4 transition ${
                             isDraggingHere
-                              ? "border-[#a8741a] bg-amber-50 ring-2 ring-[#a8741a]/40"
+                              ? "border-[#7b1120] bg-[#fbf2f3] ring-2 ring-[#7b1120]/30"
                               : isSel
-                                ? "border-[#12233a] bg-[#e9eff7] dark:bg-slate-800"
-                                : "border-dashed border-slate-300 bg-white hover:border-[#12233a] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
+                                ? "border-[#7b1120] bg-[#fbf2f3]"
+                                : "border-dashed border-stone-300 bg-white hover:border-[#7b1120] hover:bg-[#faf8f8]"
                           }`}
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-bold text-[#12233a] dark:text-white">
+                              <div className="text-sm font-bold text-[#7b1120]">
                                 {slot.label}
                               </div>
                               <span
                                 className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                                   count > 0
                                     ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-slate-100 text-slate-600"
+                                    : "bg-stone-100 text-stone-600"
                                 }`}
                               >
-                                {count > 0 ? `มีแล้ว ${toThaiDigits(String(count))} ไฟล์` : "ยังไม่มี"}
+                                {count > 0 ? `มีแล้ว ${toThaiDigits(String(count))}` : "ว่าง"}
                               </span>
                             </div>
-                            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                              {isDraggingHere ? "ปล่อยไฟล์ PDF เพื่ออัปโหลดลงกล่องนี้ทันที" : slot.description}
+                            <p className="mt-1 text-xs text-stone-500">
+                              {isDraggingHere ? "ปล่อยไฟล์เพื่ออัปโหลด" : slot.description}
                             </p>
                           </div>
-                          <div className="flex items-center justify-between text-xs font-semibold text-[#12233a] dark:text-amber-300">
+                          <div className="flex items-center justify-between text-xs font-semibold text-[#7b1120]">
                             <span className="inline-flex items-center gap-1">
-                              <Upload className="h-3.5 w-3.5" /> คลิกหรือลาก PDF มาวาง
+                              <Upload className="h-3.5 w-3.5" /> อัปโหลด PDF
                             </span>
-                            <span>{slot.actor}</span>
+                            <span className="text-stone-500">{slot.actor}</span>
                           </div>
                         </div>
                       );
@@ -1318,21 +1325,21 @@ export default function DrafterWorkspace() {
                     <form
                       ref={uploadFormRef}
                       onSubmit={handleUploadAndOcr}
-                      className="space-y-4 rounded-2xl border-2 border-[#12233a] bg-white p-5 shadow-md dark:bg-slate-900"
+                      className="space-y-4 rounded-2xl border-2 border-[#7b1120] bg-white p-5 shadow-sm"
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="rounded-full bg-[#e9eff7] px-2.5 py-0.5 text-xs font-bold text-[#12233a]">
+                          <span className="rounded-full bg-[#fbf2f3] px-2.5 py-0.5 text-xs font-bold text-[#7b1120]">
                             {INTAKE_SLOT_CATALOG[selectedSlot].actor}
                           </span>
-                          <h3 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                            อัปโหลดไฟล์เข้ากล่อง: {INTAKE_SLOT_CATALOG[selectedSlot].label}
+                          <h3 className="mt-1 text-base font-bold text-stone-900">
+                            {INTAKE_SLOT_CATALOG[selectedSlot].label}
                           </h3>
                         </div>
                         <button
                           type="button"
                           onClick={() => setSelectedSlot(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-600"
+                          className="rounded-lg border border-stone-300 px-3 py-1 text-xs font-semibold text-stone-600"
                         >
                           ปิด
                         </button>
@@ -1340,15 +1347,12 @@ export default function DrafterWorkspace() {
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div className="md:col-span-2">
-                          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                            ไฟล์ PDF หรือภาพสแกน (PNG/JPG) — รองรับไฟล์หลายหน้า แบ่งส่งอ่านทีละหน้าอัตโนมัติ *
-                          </label>
-                          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#12233a] bg-slate-50 px-4 py-5 text-center hover:bg-slate-100 dark:bg-slate-800">
-                            <Upload className="mb-1.5 h-6 w-6 text-[#12233a] dark:text-amber-400" />
-                            <span className="text-sm font-semibold text-[#12233a] dark:text-white">
+                          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#7b1120]/50 bg-[#faf8f8] px-4 py-5 text-center hover:bg-[#fbf2f3]">
+                            <Upload className="mb-1.5 h-6 w-6 text-[#7b1120]" />
+                            <span className="text-sm font-semibold text-[#7b1120]">
                               {upFile
-                                ? `เลือกไฟล์แล้ว: ${upFile.name} (${(upFile.size / 1024 / 1024).toFixed(2)} MB)`
-                                : "คลิกเลือกไฟล์ PDF หรือลากไฟล์มาวางตรงนี้"}
+                                ? `${upFile.name} (${(upFile.size / 1024 / 1024).toFixed(2)} MB)`
+                                : "คลิกเลือกหรือลากไฟล์ PDF / ภาพสแกนมาวาง"}
                             </span>
                             <input
                               type="file"
@@ -1453,14 +1457,14 @@ export default function DrafterWorkspace() {
                         <button
                           type="button"
                           onClick={() => setShowUploadAdvanced((v) => !v)}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#12233a]"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 hover:text-[#7b1120]"
                         >
                           {showUploadAdvanced ? (
                             <ChevronUp className="h-3.5 w-3.5" />
                           ) : (
                             <ChevronDown className="h-3.5 w-3.5" />
                           )}
-                          ตั้งค่าเพิ่มเติม (วันที่หนังสือ / เลขที่หนังสือ / โหมดภาพถ่ายมือถือ — ปกติระบบดึงให้อัตโนมัติ)
+                          ตั้งค่าเพิ่มเติม
                         </button>
 
                         {showUploadAdvanced && (
@@ -1523,7 +1527,7 @@ export default function DrafterWorkspace() {
                         <div className="rounded-xl bg-slate-100 p-3">
                           <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
                             <span className="inline-flex items-center gap-2">
-                              <Loader2 className="h-4 w-4 animate-spin text-[#12233a]" />
+                              <Loader2 className="h-4 w-4 animate-spin text-[#7b1120]" />
                               {uploadProgress.text}
                             </span>
                             <span>
@@ -1531,9 +1535,9 @@ export default function DrafterWorkspace() {
                               {toThaiDigits(String(uploadProgress.total))}
                             </span>
                           </div>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-300">
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-200">
                             <div
-                              className="h-full bg-[#12233a] transition-all"
+                              className="h-full bg-[#7b1120] transition-all"
                               style={{
                                 width: `${Math.round((uploadProgress.done / Math.max(1, uploadProgress.total)) * 100)}%`,
                               }}
@@ -1546,29 +1550,26 @@ export default function DrafterWorkspace() {
                         <button
                           type="submit"
                           disabled={uploading || !upFile}
-                          className="inline-flex items-center gap-2 rounded-xl bg-[#12233a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1c3354] disabled:opacity-50"
+                          className="inline-flex items-center gap-2 rounded-xl bg-[#7b1120] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#5e0c17] disabled:opacity-50"
                         >
                           {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                          อัปโหลดและเริ่ม OCR ทันที
+                          อัปโหลดและอ่าน OCR
                         </button>
                       </div>
                     </form>
                   )}
 
                   {/* Chronological Document Timeline */}
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <div className="border-b border-slate-200 px-5 py-3.5 dark:border-slate-700">
-                      <h3 className="text-sm font-bold text-[#12233a] dark:text-white">
-                        ลำดับเอกสารในสำนวนนี้ (เรียงตามลำดับการรับเข้า)
+                  <div className="rounded-2xl border border-stone-200 bg-white shadow-xs">
+                    <div className="border-b border-stone-200 px-5 py-3">
+                      <h3 className="text-sm font-bold text-[#7b1120]">
+                        รายการเอกสารในสำนวน
                       </h3>
-                      <p className="text-xs text-slate-500">
-                        เมื่อมีเอกสารรอบใหม่ส่งมาเพิ่มในวันหลัง ให้อัปโหลดเพิ่มด้านบนแล้วกด &ldquo;นำเข้าต่อท้ายร่าง&rdquo; ได้ทันที
-                      </p>
                     </div>
                     <div className="space-y-2.5 p-4">
                       {bundle.case.documents.length === 0 ? (
-                        <div className="py-8 text-center text-sm text-slate-500">
-                          ยังไม่มีไฟล์เอกสารในสำนวนนี้ — เลือกกล่องด้านบน (เริ่มจาก ๑. คำร้องทุกข์) เพื่ออัปโหลด PDF
+                        <div className="py-6 text-center text-xs text-stone-500">
+                          ยังไม่มีเอกสาร — เลือกกล่องด้านบนเพื่ออัปโหลด PDF
                         </div>
                       ) : (
                         bundle.case.documents.map((d, idx) => {
@@ -1697,9 +1698,9 @@ export default function DrafterWorkspace() {
                           <button
                             type="button"
                             onClick={() => void handleSaveReview(false)}
-                            className="rounded-lg bg-[#12233a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1c3354]"
+                            className="rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
                           >
-                            บันทึกการแก้ไข
+                            บันทึก
                           </button>
                           <button
                             type="button"
@@ -1867,8 +1868,8 @@ export default function DrafterWorkspace() {
                               onClick={() => setAuditSubTab("numbers")}
                               className={`border-b-2 py-2.5 text-xs font-bold ${
                                 auditSubTab === "numbers"
-                                  ? "border-[#12233a] bg-white text-[#12233a]"
-                                  : "border-transparent text-slate-500"
+                                  ? "border-[#7b1120] bg-white text-[#7b1120]"
+                                  : "border-transparent text-stone-500"
                               }`}
                             >
                               ตัวเลขห้ามผิด ({toThaiDigits(String(activeDoc.numericAudits.length))})
@@ -1878,8 +1879,8 @@ export default function DrafterWorkspace() {
                               onClick={() => setAuditSubTab("spelling")}
                               className={`border-b-2 py-2.5 text-xs font-bold ${
                                 auditSubTab === "spelling"
-                                  ? "border-[#12233a] bg-white text-[#12233a]"
-                                  : "border-transparent text-slate-500"
+                                  ? "border-[#7b1120] bg-white text-[#7b1120]"
+                                  : "border-transparent text-stone-500"
                               }`}
                             >
                               ตรวจคำผิด ({toThaiDigits(String(liveProofread.issues.length))})
@@ -1921,8 +1922,8 @@ export default function DrafterWorkspace() {
                                     onClick={() => setNumFilter(f.id)}
                                     className={`rounded-md px-2 py-0.5 font-bold ${
                                       numFilter === f.id
-                                        ? "bg-[#12233a] text-white"
-                                        : "border border-slate-300 bg-white text-slate-700"
+                                        ? "bg-[#7b1120] text-white"
+                                        : "border border-stone-300 bg-white text-stone-700"
                                     }`}
                                   >
                                     {f.label}
@@ -2064,44 +2065,39 @@ export default function DrafterWorkspace() {
               {/* TAB 3: Draft Blocks & Official A4 Preview + DOCX Export */}
               {activeTab === "draft" && (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#12233a] dark:text-white">
-                        ฉบับร่างคำวินิจฉัย (ต่อท้ายตามลำดับเวลา · ไม่เขียนทับส่วนที่นิติกรแก้ไขแล้ว)
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        เฉพาะส่วนนำเข้าข้อเท็จจริงจากเอกสาร ๑–๖ · ส่วนองค์ประชุม/พิเคราะห์/พิจารณาเว้นโครงร่างมาตรฐานไว้ให้นิติกรเติมต่อเอง
-                      </p>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+                    <h3 className="text-sm font-bold text-[#7b1120]">
+                      ฉบับร่างคำวินิจฉัย
+                    </h3>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setShowProcPanel((v) => !v)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                        className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50"
                       >
-                        + เพิ่มข้อความกระบวนพิจารณา
+                        + ข้อความกระบวนพิจารณา
                       </button>
                       <button
                         type="button"
                         onClick={handleExportDocx}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#a8741a] px-4 py-2 text-xs font-bold text-white hover:bg-[#8f6114]"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
                       >
                         <FileText className="h-4 w-4" />
-                        ดาวน์โหลด Word (.docx · ๑๘ pt)
+                        ดาวน์โหลด Word (.docx)
                       </button>
                     </div>
                   </div>
 
                   {showProcPanel && (
-                    <div className="space-y-2.5 rounded-xl border border-[#12233a]/25 bg-white p-4 shadow-sm">
+                    <div className="space-y-2.5 rounded-xl border border-[#7b1120]/25 bg-white p-4 shadow-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#12233a]">
-                          เลือกถ้อยคำกระบวนพิจารณามาตรฐาน ก.พ.ค.ตร. หรือพิมพ์เองเพื่อต่อท้ายร่าง:
+                        <span className="text-xs font-bold text-[#7b1120]">
+                          ข้อความกระบวนพิจารณามาตรฐาน
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowProcPanel(false)}
-                          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                          className="text-xs font-semibold text-stone-500 hover:text-stone-800"
                         >
                           ปิด
                         </button>
@@ -2112,7 +2108,7 @@ export default function DrafterWorkspace() {
                             key={i}
                             type="button"
                             onClick={() => setProcInputText(tpl)}
-                            className="rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-left text-[11px] font-semibold text-slate-700 hover:border-[#12233a] hover:bg-[#edf2f8]"
+                            className="rounded-full border border-stone-300 bg-stone-50 px-3 py-1 text-left text-[11px] font-semibold text-stone-700 hover:border-[#7b1120] hover:bg-[#fbf2f3]"
                           >
                             {tpl}
                           </button>
@@ -2122,7 +2118,7 @@ export default function DrafterWorkspace() {
                         <input
                           value={procInputText}
                           onChange={(e) => setProcInputText(e.target.value)}
-                          className="min-w-[260px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                          className="min-w-[260px] flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900"
                         />
                         <button
                           type="button"
@@ -2134,11 +2130,11 @@ export default function DrafterWorkspace() {
                                 title: "ข้อความกระบวนพิจารณา",
                                 content: procInputText.trim(),
                               },
-                              "เพิ่มข้อความกระบวนพิจารณาต่อท้ายฉบับร่างแล้ว",
+                              "เพิ่มข้อความต่อท้ายร่างแล้ว",
                             );
                             setShowProcPanel(false);
                           }}
-                          className="rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                          className="rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
                         >
                           เพิ่มต่อท้ายร่าง
                         </button>
@@ -2165,7 +2161,7 @@ export default function DrafterWorkspace() {
                               className="rounded-xl border border-slate-200 bg-slate-50 p-3"
                             >
                               <div className="mb-1.5 flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-[#12233a]">
+                                <span className="text-xs font-bold text-[#7b1120]">
                                   ส่วนที่ {toThaiDigits(String(idx + 1))} · {b.title}
                                 </span>
                                 <span
@@ -2228,9 +2224,9 @@ export default function DrafterWorkspace() {
                                       "บันทึกและล็อกบล็อกนี้แล้ว (เอกสารรอบหน้าจะไม่เขียนทับ)",
                                     )
                                   }
-                                  className="rounded-lg bg-[#12233a] px-3 py-1 text-xs font-bold text-white"
+                                  className="rounded-lg bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
                                 >
-                                  บันทึกบล็อกนี้
+                                  บันทึก
                                 </button>
                               </div>
                             </div>
@@ -2361,14 +2357,14 @@ export default function DrafterWorkspace() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <h3 className="text-base font-bold text-[#12233a]">
-                {editingExisting ? "แก้ไขข้อมูลหัวเรื่องคำวินิจฉัย / คู่กรณี" : "เปิดงานสำนวนใหม่"}
+            <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
+              <h3 className="text-base font-bold text-[#7b1120]">
+                {editingExisting ? "แก้ไขหัวเรื่อง / คู่กรณี" : "เปิดงานใหม่"}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100"
               >
                 ✕
               </button>
@@ -2376,46 +2372,46 @@ export default function DrafterWorkspace() {
             <form onSubmit={handleSaveCaseModal} className="space-y-3 p-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-800">
-                    ชื่อ–นามสกุลผู้ร้องทุกข์ (ชื่องานหลัก) *
+                  <label className="mb-1 block text-xs font-bold text-stone-800">
+                    ชื่อ–นามสกุลผู้ร้องทุกข์ *
                   </label>
                   <input
                     required
                     value={cfPetitionerName}
                     onChange={(e) => setCfPetitionerName(e.target.value)}
-                    placeholder="เช่น พันตำรวจเอก สมชาย  ใจดี"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    placeholder="เช่น พันตำรวจเอก สมชาย ใจดี"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">
-                    เรื่องดำที่ รท. (เว้นว่างไว้เติมทีหลังได้)
+                  <label className="mb-1 block text-xs font-bold text-stone-800">
+                    เรื่องดำที่ รท.
                   </label>
                   <input
                     value={cfBlackNo}
                     onChange={(e) => setCfBlackNo(e.target.value)}
                     placeholder="เช่น ๗๑/๒๕๖๙"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-800">ปี พ.ศ.</label>
+                  <label className="mb-1 block text-xs font-bold text-stone-800">ปี พ.ศ.</label>
                   <input
                     value={cfYear}
                     onChange={(e) => setCfYear(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-800">
-                    รายชื่อคู่กรณีในการร้องทุกข์ (บรรทัดละ ๑ ตำแหน่ง — เว้นว่างได้)
+                  <label className="mb-1 block text-xs font-bold text-stone-800">
+                    คู่กรณี (บรรทัดละ ๑ ตำแหน่ง)
                   </label>
                   <textarea
                     rows={2}
                     value={cfRespondents}
                     onChange={(e) => setCfRespondents(e.target.value)}
                     placeholder={"คณะกรรมการข้าราชการตำรวจ\nผู้บัญชาการตำรวจแห่งชาติ"}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
                   />
                 </div>
 
@@ -2423,16 +2419,14 @@ export default function DrafterWorkspace() {
                   <button
                     type="button"
                     onClick={() => setShowMoreCaseFields((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#12233a] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7b1120] hover:underline"
                   >
                     {showMoreCaseFields ? (
                       <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
                       <ChevronDown className="h-3.5 w-3.5" />
                     )}
-                    {showMoreCaseFields
-                      ? "ซ่อนรายละเอียดเพิ่มเติม"
-                      : "กรอกรายละเอียดเพิ่มเติม (ตำแหน่ง / เรื่อง / เลขแดง / วันประชุม — ปกติเว้นว่างได้)"}
+                    {showMoreCaseFields ? "ซ่อนข้อมูลเพิ่มเติม" : "ข้อมูลเพิ่มเติม"}
                   </button>
                 </div>
 
@@ -2520,9 +2514,9 @@ export default function DrafterWorkspace() {
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                    className="rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
                   >
-                    บันทึกงานสำนวน
+                    บันทึก
                   </button>
                 </div>
               </div>
@@ -2609,9 +2603,9 @@ export default function DrafterWorkspace() {
                     setActiveTab("review");
                   }
                 }}
-                className="rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354]"
+                className="rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
               >
-                กลับไปตรวจตัวเลขก่อน (แนะนำ)
+                ตรวจตัวเลขก่อน (แนะนำ)
               </button>
             </div>
           </div>
@@ -2620,11 +2614,11 @@ export default function DrafterWorkspace() {
       </div>
 
       {/* Official Advisor Credit Footer */}
-      <footer className="mt-6 border-t border-slate-200 bg-white/80 px-5 py-3.5 text-center">
-        <p className="text-xs font-bold text-[#12233a]">
+      <footer className="mt-auto border-t border-stone-200 bg-white px-5 py-3 text-center">
+        <p className="text-xs font-bold text-[#7b1120]">
           พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.{" "}
-          <span className="font-semibold text-[#8f6114]">
-            ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+          <span className="font-medium text-stone-600">
+            · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
           </span>
         </p>
       </footer>
@@ -2637,7 +2631,7 @@ export default function DrafterWorkspace() {
               ? "bg-emerald-700"
               : toastMsg.kind === "error"
                 ? "bg-red-700"
-                : "bg-[#12233a]"
+                : "bg-[#7b1120]"
           }`}
         >
           {toastMsg.text}

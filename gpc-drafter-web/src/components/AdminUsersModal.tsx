@@ -131,51 +131,50 @@ export default function AdminUsersModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-[#12233a] px-5 py-3.5 text-white">
+        <div className="flex items-center justify-between border-b border-stone-200 bg-[#7b1120] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2.5">
-            <Users className="h-5 w-5 text-amber-300" />
+            <Users className="h-5 w-5 text-amber-200" />
             <div>
               <h3 className="text-base font-bold">
-                จัดการบัญชีนิติกร (จำกัดสูงสุด {toThaiDigits(String(maxUsers))} คน)
+                จัดการบัญชีนิติกร ({toThaiDigits(String(users.length))}/{toThaiDigits(String(maxUsers))})
               </h3>
-              <p className="text-xs text-slate-300">
-                ใช้ไปแล้ว {toThaiDigits(String(users.length))} / {toThaiDigits(String(maxUsers))} บัญชี ·{" "}
+              <p className="text-xs text-rose-100/90">
                 {storage === "postgresql" || storage === "vercel_blob"
-                  ? "ฐานข้อมูลคลาวด์ส่วนกลาง (แชร์ทีม)"
-                  : "ฐานข้อมูลในเครื่องเซิร์ฟเวอร์"}
+                  ? "คลาวด์ส่วนกลาง"
+                  : "เซิร์ฟเวอร์เครื่องนี้"}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1.5 text-rose-100 hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Modal Tabs */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-5">
+        <div className="flex border-b border-stone-200 bg-stone-50 px-5">
           <button
             type="button"
             onClick={() => setTab("users")}
             className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-bold ${
-              tab === "users" ? "border-[#12233a] text-[#12233a]" : "border-transparent text-slate-500"
+              tab === "users" ? "border-[#7b1120] text-[#7b1120]" : "border-transparent text-stone-500"
             }`}
           >
             <Shield className="h-3.5 w-3.5" />
-            รายชื่อบัญชีนิติกร ({toThaiDigits(String(users.length))}/{toThaiDigits(String(maxUsers))})
+            รายชื่อนิติกร ({toThaiDigits(String(users.length))}/{toThaiDigits(String(maxUsers))})
           </button>
           <button
             type="button"
             onClick={() => setTab("audit")}
             className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-bold ${
-              tab === "audit" ? "border-[#12233a] text-[#12233a]" : "border-transparent text-slate-500"
+              tab === "audit" ? "border-[#7b1120] text-[#7b1120]" : "border-transparent text-stone-500"
             }`}
           >
             <History className="h-3.5 w-3.5" />
-            ประวัติการเข้าใช้งานและแก้ไข ({toThaiDigits(String(logs.length))})
+            ประวัติใช้งาน ({toThaiDigits(String(logs.length))})
           </button>
         </div>
 
@@ -196,7 +195,7 @@ export default function AdminUsersModal({
                 className="rounded-xl border border-slate-200 bg-slate-50 p-4"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#12233a]">+ เพิ่มบัญชีนิติกรใหม่</span>
+                  <span className="text-xs font-bold text-[#7b1120]">+ เพิ่มบัญชีนิติกร</span>
                   {seatsFull && (
                     <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
                       เต็มโควตา {toThaiDigits(String(maxUsers))} คนแล้ว
@@ -242,7 +241,7 @@ export default function AdminUsersModal({
                     <button
                       type="submit"
                       disabled={submitting || seatsFull || storage === "browser_local"}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#12233a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1c3354] disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17] disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       เพิ่ม
@@ -351,7 +350,7 @@ export default function AdminUsersModal({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
                   >
                     <div>
-                      <span className="font-bold text-[#12233a]">{l.displayName || l.username}</span>{" "}
+                      <span className="font-bold text-[#7b1120]">{l.displayName || l.username}</span>{" "}
                       <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
                         {l.action}
                       </span>{" "}
