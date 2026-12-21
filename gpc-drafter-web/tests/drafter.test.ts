@@ -33,6 +33,12 @@ import {
 } from "../src/lib/proofreader";
 import { appendDocumentToDraftPure } from "../src/lib/draftComposer";
 import { buildOfficialDecisionDocxBuffer } from "../src/lib/docxExporter";
+import {
+  isLocalOfficerMode,
+  maskTokenHint,
+  normalizePortalUrl,
+  verifySyncToken,
+} from "../src/lib/localMode";
 import { DEFAULT_COMMITTEE_MEMBERS, type IntakeCase } from "../src/lib/types";
 
 const LOCAL_STORE = path.join(process.cwd(), "data", "drafter-store.json");
@@ -283,4 +289,56 @@ test("Proofreader, statute-year guard, non-destructive append & Official 18pt DO
   assert.ok(xml.includes('w:val="36"'));
   assert.ok(xml.includes("เรื่องดำที่ รท.๗๑/๒๕๖๙"));
   assert.ok(xml.includes("ศาลปกครองสูงสุด"));
+});
+
+test("Local Officer Desktop Mode safety, URL validation, and timing-safe Sync Token", () => {
+  const prevVercel = process.env.VERCEL;
+  const prevVercelEnv = process.env.VERCEL_ENV;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevToken = process.env.PORTAL_SYNC_TOKEN;
+
+  try {
+    // 1. Local mode activates ONLY when LOCAL_OFFICER_MODE=1 and NOT on Vercel
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    assert.equal(isLocalOfficerMode(), true);
+
+    // 2. Fail-closed on Vercel even if LOCAL_OFFICER_MODE=1 is accidentally set
+    process.env.VERCEL = "1";
+    assert.equal(isLocalOfficerMode(), false);
+    delete process.env.VERCEL;
+    process.env.VERCEL_ENV = "production";
+    assert.equal(isLocalOfficerMode(), false);
+    delete process.env.VERCEL_ENV;
+    process.env.LOCAL_OFFICER_MODE = "0";
+    assert.equal(isLocalOfficerMode(), false);
+
+    // 3. Portal URL SSRF / scheme guard
+    assert.equal(
+      normalizePortalUrl("https://gpc-drafter-web.vercel.app/"),
+      "https://gpc-drafter-web.vercel.app",
+    );
+    assert.equal(normalizePortalUrl("http://127.0.0.1:3010/foo"), "http://127.0.0.1:3010");
+    assert.throws(() => normalizePortalUrl("http://evil.example.com"), /https:\/\//);
+
+    // 4. Sync Token fail-closed when unset, exact timing-safe match when set
+    process.env.PORTAL_SYNC_TOKEN = "";
+    assert.deepEqual(verifySyncToken("anything"), { ok: false, configured: false });
+
+    process.env.PORTAL_SYNC_TOKEN = "gpc-sync-secret-9876543210";
+    assert.deepEqual(verifySyncToken("gpc-sync-secret-9876543210"), { ok: true, configured: true });
+    assert.deepEqual(verifySyncToken("gpc-sync-secret-9876543211"), { ok: false, configured: true });
+    assert.deepEqual(verifySyncToken(""), { ok: false, configured: true });
+    assert.equal(maskTokenHint("gpc-sync-secret-9876543210"), "••••3210");
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prevVercelEnv;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevToken === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevToken;
+  }
 });

@@ -5,32 +5,95 @@ import path from "path";
 import { normalizeThaiText } from "./proofreader";
 
 export const IAPP_OCR_URL = "https://api.iapp.co.th/v3/store/ocr/document/markdown";
+export const DEFAULT_LOCAL_OCR_WORKER_URL = "http://127.0.0.1:4325";
 
-const LOCAL_PYTHON_CANDIDATES = [
-  process.env.LOCAL_PYTHON_EXE || "",
-  "C:\\Users\\polic\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
-].filter(Boolean);
+function getLocalWorkerUrl(): string {
+  const raw = (process.env.LOCAL_OCR_WORKER_URL || DEFAULT_LOCAL_OCR_WORKER_URL).trim().replace(/\/+$/, "");
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost")
+    ) {
+      return parsed.origin;
+    }
+  } catch {
+    // ignore invalid override
+  }
+  return DEFAULT_LOCAL_OCR_WORKER_URL;
+}
+
+function getLocalPythonCandidates(): string[] {
+  const localAppData = process.env.LOCALAPPDATA || "";
+  const list = [
+    process.env.LOCAL_PYTHON_EXE || "",
+    localAppData ? path.join(localAppData, "Programs", "Python", "Python311", "python.exe") : "",
+    localAppData ? path.join(localAppData, "Programs", "Python", "Python312", "python.exe") : "",
+    localAppData ? path.join(localAppData, "Programs", "Python", "Python313", "python.exe") : "",
+    "C:\\Python311\\python.exe",
+    "C:\\Python312\\python.exe",
+    "C:\\Users\\polic\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+  ].filter(Boolean);
+  return Array.from(new Set(list));
+}
 
 const LOCAL_OCR_SCRIPT_CANDIDATES = [
   path.resolve(process.cwd(), "..", "scripts", "ocr_processor.py"),
+  path.resolve(process.cwd(), "scripts", "ocr_processor.py"),
   "C:\\Users\\polic\\.codex\\skills\\openthai-ocr\\scripts\\ocr_read.py",
 ];
 
 export interface OcrCapabilities {
   localPythonAvailable: boolean;
+  localWarmWorkerAvailable: boolean;
   iappApiConfigured: boolean;
 }
 
+async function checkCommandExists(cmd: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(cmd, ["--version"], { timeout: 2500 }, (err) => {
+      resolve(!err);
+    });
+  });
+}
+
+async function checkWarmWorkerHealth(): Promise<boolean> {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 500);
+  try {
+    const res = await fetch(`${getLocalWorkerUrl()}/health`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) return false;
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
+    return Boolean(data.ok);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function resolveLocalOcrTools(): Promise<{ pythonExe: string; scriptPath: string } | null> {
-  if (process.env.VERCEL) return null;
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return null;
   let py = "";
-  for (const cand of LOCAL_PYTHON_CANDIDATES) {
+  for (const cand of getLocalPythonCandidates()) {
     try {
       await fs.access(cand);
       py = cand;
       break;
     } catch {
       // continue
+    }
+  }
+  if (!py) {
+    for (const cmd of ["python", "python3"]) {
+      if (await checkCommandExists(cmd)) {
+        py = cmd;
+        break;
+      }
     }
   }
   if (!py) return null;
@@ -46,9 +109,10 @@ async function resolveLocalOcrTools(): Promise<{ pythonExe: string; scriptPath: 
 }
 
 export async function getOcrCapabilities(): Promise<OcrCapabilities> {
-  const local = await resolveLocalOcrTools();
+  const [warm, local] = await Promise.all([checkWarmWorkerHealth(), resolveLocalOcrTools()]);
   return {
-    localPythonAvailable: Boolean(local),
+    localPythonAvailable: Boolean(local) || warm,
+    localWarmWorkerAvailable: warm,
     iappApiConfigured: Boolean((process.env.IAPP_API_KEY || "").trim()),
   };
 }
@@ -127,6 +191,51 @@ export async function runCloudIappOcr(params: {
   }
 }
 
+async function tryWarmWorkerOcr(params: {
+  bytes: Buffer;
+  dewarp?: boolean;
+}): Promise<{
+  text: string;
+  lines: Array<{ text: string; confidence: number; row: number }>;
+  avg_confidence: number;
+  engine: string;
+  provider: "local_onnx";
+} | null> {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const url = `${getLocalWorkerUrl()}/ocr?dewarp=${params.dewarp ? "1" : "0"}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: new Uint8Array(params.bytes),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const parsed = (await res.json()) as Record<string, unknown>;
+    const text = normalizeThaiText(String(parsed.text || ""));
+    const lines = Array.isArray(parsed.lines)
+      ? parsed.lines.map((ln: Record<string, unknown>, idx: number) => ({
+          text: String(ln.text || ""),
+          confidence: Number(ln.confidence ?? parsed.avg_confidence ?? 0.95),
+          row: Number(ln.row ?? idx),
+        }))
+      : [];
+    return {
+      text,
+      lines,
+      avg_confidence: Number(parsed.avg_confidence ?? 0.95),
+      engine: "OpenThai 2.2.1 OCR (Warm RAM · judge9)",
+      provider: "local_onnx",
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function runLocalOpenThaiOcr(params: {
   bytes: Buffer;
   fileName: string;
@@ -138,6 +247,11 @@ export async function runLocalOpenThaiOcr(params: {
   engine: string;
   provider: "local_onnx";
 }> {
+  // Fast path: persistent in-RAM OpenThai 2.2.1 worker (~0.4s/page)
+  const warmResult = await tryWarmWorkerOcr({ bytes: params.bytes, dewarp: params.dewarp });
+  if (warmResult) return warmResult;
+
+  // Fallback path: invoke Python CLI script
   const tools = await resolveLocalOcrTools();
   if (!tools) {
     throw new Error("ไม่พบเครื่องมือ OpenThai 2.2 OCR บนเครื่องนี้");

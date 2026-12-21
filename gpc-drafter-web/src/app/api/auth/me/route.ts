@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import pkg from "../../../../../package.json";
 import { MAX_USERS_LIMIT, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { getStorageBackend } from "@/lib/db";
+import { isLocalOfficerMode, maskTokenHint, readLocalOfficerConfig } from "@/lib/localMode";
 import { getOcrCapabilities } from "@/lib/ocrClient";
 import { getActiveSession } from "@/lib/sessionServer";
 
@@ -19,7 +21,12 @@ export async function GET(req: NextRequest) {
     });
     return res;
   }
-  const [storage, ocr] = await Promise.all([getStorageBackend(), getOcrCapabilities()]);
+  const localMode = isLocalOfficerMode();
+  const [storage, ocr, officerCfg] = await Promise.all([
+    getStorageBackend(),
+    getOcrCapabilities(),
+    localMode ? readLocalOfficerConfig() : Promise.resolve(null),
+  ]);
   return NextResponse.json({
     user: {
       id: session.uid,
@@ -27,6 +34,17 @@ export async function GET(req: NextRequest) {
       displayName: session.displayName,
       role: session.role,
     },
+    localOfficerMode: localMode,
+    appVersion: pkg.version,
+    officerConfig: officerCfg
+      ? {
+          officerName: officerCfg.officerName,
+          portalUrl: officerCfg.portalUrl,
+          syncConfigured: Boolean(officerCfg.syncToken),
+          tokenHint: maskTokenHint(officerCfg.syncToken),
+          autoSyncOnDraft: officerCfg.autoSyncOnDraft,
+        }
+      : null,
     storage,
     maxUsers: MAX_USERS_LIMIT,
     ocr,

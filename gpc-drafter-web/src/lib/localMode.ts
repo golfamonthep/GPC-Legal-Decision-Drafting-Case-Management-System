@@ -1,0 +1,128 @@
+import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
+
+export const DEFAULT_PORTAL_URL = "https://gpc-drafter-web.vercel.app";
+const OFFICER_CONFIG_PATH = path.join(process.cwd(), "data", "officer-config.json");
+
+export interface LocalOfficerConfig {
+  officerName: string;
+  portalUrl: string;
+  syncToken: string;
+  autoSyncOnDraft: boolean;
+}
+
+/**
+ * Local Officer Desktop Mode (passwordless) is strictly forbidden on Vercel.
+ * Only activates on an officer's own PC when LOCAL_OFFICER_MODE=1.
+ */
+export function isLocalOfficerMode(): boolean {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
+  return (process.env.LOCAL_OFFICER_MODE || "").trim() === "1";
+}
+
+export function normalizePortalUrl(raw: string): string {
+  const trimmed = String(raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return DEFAULT_PORTAL_URL;
+  try {
+    const parsed = new URL(trimmed);
+    const isHttps = parsed.protocol === "https:";
+    const isLocalHttp =
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost");
+    if (!isHttps && !isLocalHttp) {
+      throw new Error("URL เว็บท่านกรรมการต้องขึ้นต้นด้วย https:// เท่านั้น");
+    }
+    return parsed.origin;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("https://")) throw err;
+    throw new Error("รูปแบบ URL เว็บท่านกรรมการไม่ถูกต้อง");
+  }
+}
+
+export function getEnvSyncToken(): string {
+  return (process.env.PORTAL_SYNC_TOKEN || "").trim();
+}
+
+export function verifySyncToken(supplied: string | null | undefined): {
+  ok: boolean;
+  configured: boolean;
+} {
+  const expected = getEnvSyncToken();
+  if (!expected) return { ok: false, configured: false };
+  const candidate = String(supplied || "").trim();
+  if (!candidate) return { ok: false, configured: true };
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(candidate, "utf8");
+  if (a.length !== b.length) return { ok: false, configured: true };
+  return { ok: crypto.timingSafeEqual(a, b), configured: true };
+}
+
+export function maskTokenHint(token: string): string {
+  const t = token.trim();
+  if (!t) return "";
+  if (t.length <= 6) return "••••••";
+  return `••••${t.slice(-4)}`;
+}
+
+export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
+  const fallback: LocalOfficerConfig = {
+    officerName: (process.env.OFFICER_NAME || "นิติกร ก.พ.ค.ตร.").trim() || "นิติกร ก.พ.ค.ตร.",
+    portalUrl: (() => {
+      try {
+        return normalizePortalUrl(process.env.PORTAL_SYNC_URL || DEFAULT_PORTAL_URL);
+      } catch {
+        return DEFAULT_PORTAL_URL;
+      }
+    })(),
+    syncToken: getEnvSyncToken(),
+    autoSyncOnDraft: false,
+  };
+
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return fallback;
+
+  try {
+    const raw = await fs.readFile(OFFICER_CONFIG_PATH, "utf8");
+    const parsed = JSON.parse(raw) as Partial<LocalOfficerConfig>;
+    let portalUrl = fallback.portalUrl;
+    if (parsed.portalUrl) {
+      try {
+        portalUrl = normalizePortalUrl(parsed.portalUrl);
+      } catch {
+        portalUrl = fallback.portalUrl;
+      }
+    }
+    return {
+      officerName: String(parsed.officerName || fallback.officerName).trim() || fallback.officerName,
+      portalUrl,
+      syncToken: String(parsed.syncToken || fallback.syncToken).trim(),
+      autoSyncOnDraft: Boolean(parsed.autoSyncOnDraft),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function writeLocalOfficerConfig(
+  patch: Partial<LocalOfficerConfig>,
+): Promise<LocalOfficerConfig> {
+  if (!isLocalOfficerMode()) {
+    throw new Error("การตั้งค่าเครื่องนิติกรใช้ได้เฉพาะในโหมดติดตั้งบนเครื่องเท่านั้น");
+  }
+  const current = await readLocalOfficerConfig();
+  const next: LocalOfficerConfig = {
+    officerName:
+      patch.officerName !== undefined
+        ? String(patch.officerName).trim().slice(0, 120) || "นิติกร ก.พ.ค.ตร."
+        : current.officerName,
+    portalUrl:
+      patch.portalUrl !== undefined ? normalizePortalUrl(patch.portalUrl) : current.portalUrl,
+    syncToken:
+      patch.syncToken !== undefined ? String(patch.syncToken).trim() : current.syncToken,
+    autoSyncOnDraft:
+      patch.autoSyncOnDraft !== undefined ? Boolean(patch.autoSyncOnDraft) : current.autoSyncOnDraft,
+  };
+  await fs.mkdir(path.dirname(OFFICER_CONFIG_PATH), { recursive: true });
+  await fs.writeFile(OFFICER_CONFIG_PATH, JSON.stringify(next, null, 2), "utf8");
+  return next;
+}

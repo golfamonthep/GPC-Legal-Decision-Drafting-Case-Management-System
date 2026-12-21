@@ -9,11 +9,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CloudUpload,
   Download,
   FileText,
   Loader2,
   Plus,
   Search,
+  Settings,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -25,6 +27,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import AdminUsersModal from "./AdminUsersModal";
+import OfficerSettingsModal, {
+  type LocalOfficerConfigView,
+  type UpdateCheckResult,
+} from "./OfficerSettingsModal";
 import type { UserRole } from "@/lib/types";
 import {
   INTAKE_SLOT_CATALOG,
@@ -86,12 +92,50 @@ interface CaseBundle {
 
 interface OcrCapabilities {
   localPythonAvailable: boolean;
+  localWarmWorkerAvailable?: boolean;
   iappApiConfigured: boolean;
+}
+
+const THAI_SHORT_MONTHS = [
+  "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
+];
+
+function formatThaiShortDateTime(iso?: string): string {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "";
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Bangkok",
+      day: "numeric",
+      month: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(dt);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+    const d = Number(get("day"));
+    const m = Number(get("month")) - 1;
+    const beYear = (Number(get("year")) + 543) % 100;
+    const hh = get("hour");
+    const mm = get("minute");
+    return toThaiDigits(`${d} ${THAI_SHORT_MONTHS[m] || ""} ${String(beYear).padStart(2, "0")} ${hh}:${mm}`);
+  } catch {
+    return iso.slice(0, 16).replace("T", " ");
+  }
 }
 
 export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
+  const [localOfficerMode, setLocalOfficerMode] = useState(false);
+  const [appVersion, setAppVersion] = useState("1.1.0");
+  const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
+  const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
+  const [syncingCase, setSyncingCase] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [maxUsers, setMaxUsers] = useState(10);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
 
@@ -99,6 +143,7 @@ export default function DrafterWorkspace() {
   const [storageBackend, setStorageBackend] = useState<string>("loading");
   const [ocrCaps, setOcrCaps] = useState<OcrCapabilities>({
     localPythonAvailable: false,
+    localWarmWorkerAvailable: false,
     iappApiConfigured: false,
   });
   const [customIappKey, setCustomIappKey] = useState("");
@@ -264,15 +309,28 @@ export default function DrafterWorkspace() {
       .then((d) => {
         if (!d?.user) return;
         setMe(d.user as MeUser);
+        const isLocal = Boolean(d.localOfficerMode);
+        setLocalOfficerMode(isLocal);
+        if (d.appVersion) setAppVersion(String(d.appVersion));
+        if (d.officerConfig) setOfficerConfig(d.officerConfig as LocalOfficerConfigView);
         if (d.maxUsers) setMaxUsers(Number(d.maxUsers));
         if (d.storage) setStorageBackend(String(d.storage));
         if (d.ocr) {
           setOcrCaps({
             localPythonAvailable: Boolean(d.ocr.localPythonAvailable),
+            localWarmWorkerAvailable: Boolean(d.ocr.localWarmWorkerAvailable),
             iappApiConfigured: Boolean(d.ocr.iappApiConfigured),
           });
         }
         void refreshCases();
+        if (isLocal) {
+          fetch("/api/local/update", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((u: UpdateCheckResult | null) => {
+              if (u) setUpdateInfo(u);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => window.location.assign("/login"));
   }, [refreshCases]);
@@ -829,6 +887,32 @@ export default function DrafterWorkspace() {
     await executeExportDocx(0);
   }
 
+  async function handlePushToPortal() {
+    if (!activeCaseId || !bundle || !localOfficerMode) return;
+    if (!officerConfig?.syncConfigured) {
+      setOfficerSettingsOpen(true);
+      notify("กรุณาใส่รหัสเชื่อมต่อเว็บท่านกรรมการ (Sync Token) ก่อนส่งงาน", "info");
+      return;
+    }
+    setSyncingCase(true);
+    try {
+      const res = await fetch("/api/local/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caseId: activeCaseId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "ส่งงานขึ้นเว็บท่านกรรมการไม่สำเร็จ");
+      await loadCaseBundle(activeCaseId);
+      await refreshCases(searchQuery);
+      notify("ส่งฉบับร่างล่าสุดขึ้นเว็บ พล.ต.อ.วิเชียร เรียบร้อยแล้ว", "success");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "ส่งงานขึ้นเว็บไม่สำเร็จ", "error");
+    } finally {
+      setSyncingCase(false);
+    }
+  }
+
   // ---------- Render: Loading Session ----------
   if (!me) {
     return (
@@ -878,18 +962,21 @@ export default function DrafterWorkspace() {
   );
   const firstUndraftedDoc = (bundle?.case.documents || []).find((d) => !d.isInDraft);
 
-  const storageLabel =
-    storageBackend === "postgresql" || storageBackend === "vercel_blob"
-      ? "คลาวด์ทีม"
+  const storageLabel = localOfficerMode
+    ? "เครื่องนิติกร"
+    : storageBackend === "postgresql" || storageBackend === "vercel_blob"
+      ? "คลาวด์ส่วนตัว"
       : storageBackend === "browser_local"
         ? "สำรองในเครื่อง"
         : "เซิร์ฟเวอร์";
 
-  const ocrLabel = ocrCaps.localPythonAvailable
-    ? "OCR พร้อมใช้"
-    : ocrCaps.iappApiConfigured || customIappKey
-      ? "OCR คลาวด์"
-      : "PDF ดิจิทัล";
+  const ocrLabel = ocrCaps.localWarmWorkerAvailable
+    ? "OpenThai 2.2 (เร็วพิเศษ)"
+    : ocrCaps.localPythonAvailable
+      ? "OpenThai 2.2 พร้อมใช้"
+      : ocrCaps.iappApiConfigured || customIappKey
+        ? "OCR คลาวด์"
+        : "พร้อมตรวจ Word";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f9f7f7]">
@@ -912,36 +999,61 @@ export default function DrafterWorkspace() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
               {storageLabel} · {ocrLabel}
             </span>
-            {!ocrCaps.localPythonAvailable && !ocrCaps.iappApiConfigured && (
-              <button
-                type="button"
-                onClick={() => setShowKeyBox((v) => !v)}
-                className="rounded-full border border-[#7b1120]/25 bg-[#fbf2f3] px-2.5 py-1 text-xs font-semibold text-[#7b1120] hover:bg-[#f6e3e6]"
-              >
-                {customIappKey ? "เปลี่ยนคีย์สแกน" : "ใส่คีย์สแกน"}
-              </button>
+            {localOfficerMode ? (
+              <>
+                {updateInfo?.updateAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => setOfficerSettingsOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    มีอัปเดตใหม่
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOfficerSettingsOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-bold text-stone-800 hover:border-[#7b1120] hover:text-[#7b1120]"
+                >
+                  <Settings className="h-3.5 w-3.5 text-[#7b1120]" />
+                  {officerConfig?.officerName || me.displayName}
+                </button>
+              </>
+            ) : (
+              <>
+                {!ocrCaps.localPythonAvailable && !ocrCaps.iappApiConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyBox((v) => !v)}
+                    className="rounded-full border border-[#7b1120]/25 bg-[#fbf2f3] px-2.5 py-1 text-xs font-semibold text-[#7b1120] hover:bg-[#f6e3e6]"
+                  >
+                    {customIappKey ? "เปลี่ยนคีย์สแกน" : "ใส่คีย์สแกน"}
+                  </button>
+                )}
+                <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-stone-800">
+                  {me.displayName}
+                </span>
+                {me.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => setAdminModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    จัดการระบบ
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:border-[#7b1120] hover:text-[#7b1120]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  ออก
+                </button>
+              </>
             )}
-            <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-stone-800">
-              {me.displayName}
-            </span>
-            {me.role === "ADMIN" && (
-              <button
-                type="button"
-                onClick={() => setAdminModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
-              >
-                <Users className="h-3.5 w-3.5" />
-                จัดการนิติกร
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:border-[#7b1120] hover:text-[#7b1120]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              ออก
-            </button>
           </div>
         </div>
       </header>
@@ -1015,7 +1127,7 @@ export default function DrafterWorkspace() {
                       setActiveCaseId(c.id);
                       setActiveDocId(null);
                       setSelectedSlot(null);
-                      setActiveTab("intake");
+                      setActiveTab(!localOfficerMode && c.blockCount > 0 ? "draft" : "intake");
                       void loadCaseBundle(c.id);
                     }}
                     className={`rounded-xl border p-3 text-left transition ${
@@ -1033,6 +1145,13 @@ export default function DrafterWorkspace() {
                         : "ไม่ระบุเลขดำ"}
                       {c.subject ? ` · ${c.subject}` : ""}
                     </div>
+                    {c.syncedByOfficer && (
+                      <div className="mt-1 truncate text-[11px] font-semibold text-[#7b1120]">
+                        {localOfficerMode
+                          ? `ส่งแล้ว · ${formatThaiShortDateTime(c.syncedAt)}`
+                          : `ส่งโดย: ${c.syncedByOfficer}${c.syncedAt ? ` · ${formatThaiShortDateTime(c.syncedAt)}` : ""}`}
+                      </div>
+                    )}
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <span className="whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-700">
                         ไฟล์ {toThaiDigits(String(c.docCount))}
@@ -1120,6 +1239,13 @@ export default function DrafterWorkspace() {
                         ? `ตรวจเลข ${toThaiDigits(String(totalAlerts))} จุด`
                         : "ตัวเลขครบถ้วน"}
                     </span>
+                    {bundle.case.syncedAt && (
+                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                        {localOfficerMode
+                          ? `ส่งขึ้นเว็บแล้ว · ${formatThaiShortDateTime(bundle.case.syncedAt)}`
+                          : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
+                      </span>
+                    )}
                   </div>
                   <h2 className="mt-1.5 text-xl font-bold text-[#7b1120]">
                     {bundle.case.petitionerName}
@@ -1144,6 +1270,21 @@ export default function DrafterWorkspace() {
                   >
                     แก้ไขหัวเรื่อง
                   </button>
+                  {localOfficerMode && (
+                    <button
+                      type="button"
+                      disabled={syncingCase}
+                      onClick={() => void handlePushToPortal()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                    >
+                      {syncingCase ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CloudUpload className="h-3.5 w-3.5" />
+                      )}
+                      {syncingCase ? "กำลังส่ง..." : "ส่งขึ้นเว็บท่านกรรมการ"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleExportDocx}
@@ -2727,6 +2868,22 @@ export default function DrafterWorkspace() {
         <AdminUsersModal
           currentUserId={me.id}
           onClose={() => setAdminModalOpen(false)}
+          onNotify={notify}
+        />
+      )}
+
+      {/* Local Officer PC Settings & Auto-Update Modal */}
+      {officerSettingsOpen && localOfficerMode && (
+        <OfficerSettingsModal
+          initialConfig={officerConfig}
+          appVersion={appVersion}
+          initialUpdateInfo={updateInfo}
+          onSaved={(next) => {
+            setOfficerConfig(next);
+            setMe((prev) => (prev ? { ...prev, displayName: next.officerName } : prev));
+          }}
+          onUpdateInfo={setUpdateInfo}
+          onClose={() => setOfficerSettingsOpen(false)}
           onNotify={notify}
         />
       )}

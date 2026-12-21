@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { History, KeyRound, Plus, Shield, Trash2, UserCheck, UserX, Users, X } from "lucide-react";
+import { Check, Copy, History, KeyRound, Laptop, Plus, Shield, Trash2, UserCheck, UserX, Users, X } from "lucide-react";
 import type { AuditLogEntry, PublicUser, UserRole } from "@/lib/types";
 import { toThaiDigits } from "@/lib/proofreader";
 
@@ -16,11 +16,13 @@ export default function AdminUsersModal({
   onClose,
   onNotify,
 }: AdminUsersModalProps) {
-  const [tab, setTab] = useState<"users" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "sync" | "audit">("users");
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [maxUsers, setMaxUsers] = useState(10);
   const [storage, setStorage] = useState("postgresql");
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [syncInfo, setSyncInfo] = useState<{ configured: boolean; portalUrl: string; token: string } | null>(null);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [newUsername, setNewUsername] = useState("");
@@ -32,9 +34,10 @@ export default function AdminUsersModal({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [uRes, aRes] = await Promise.all([
+      const [uRes, aRes, sRes] = await Promise.all([
         fetch("/api/users", { cache: "no-store" }),
         fetch("/api/audit?limit=80", { cache: "no-store" }),
+        fetch("/api/sync/info", { cache: "no-store" }),
       ]);
       const uData = await uRes.json();
       if (uRes.ok) {
@@ -44,6 +47,8 @@ export default function AdminUsersModal({
       }
       const aData = await aRes.json();
       if (aRes.ok) setLogs(aData.logs || []);
+      const sData = await sRes.json().catch(() => null);
+      if (sRes.ok && sData) setSyncInfo(sData);
     } finally {
       setLoading(false);
     }
@@ -165,6 +170,16 @@ export default function AdminUsersModal({
           >
             <Shield className="h-3.5 w-3.5" />
             รายชื่อนิติกร ({toThaiDigits(String(users.length))}/{toThaiDigits(String(maxUsers))})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("sync")}
+            className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-bold ${
+              tab === "sync" ? "border-[#7b1120] text-[#7b1120]" : "border-transparent text-stone-500"
+            }`}
+          >
+            <Laptop className="h-3.5 w-3.5" />
+            เชื่อมเครื่องนิติกร
           </button>
           <button
             type="button"
@@ -337,6 +352,55 @@ export default function AdminUsersModal({
                     );
                   })
                 )}
+              </div>
+            </div>
+          ) : tab === "sync" ? (
+            <div className="space-y-4">
+              <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs text-stone-700">
+                <div className="text-sm font-bold text-[#7b1120]">
+                  เชื่อมต่อโปรแกรมติดตั้งบนคอมพิวเตอร์ของนิติกร
+                </div>
+                <p>
+                  นิติกรแต่ละท่านใช้โปรแกรมบนเครื่องตัวเอง (ไม่ต้องมีรหัสผ่าน · รัน OpenThai 2.2 OCR ฟรีในเครื่อง)
+                  แล้วกดปุ่ม <strong>ส่งขึ้นเว็บท่านกรรมการ</strong> เพื่ออัปโหลดงานล่าสุดเข้ามาที่เว็บนี้ทันที
+                </p>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+                <div>
+                  <div className="text-xs font-bold text-stone-600">ที่อยู่เว็บปลายทาง (Portal URL)</div>
+                  <div className="mt-1 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs text-stone-900">
+                    {syncInfo?.portalUrl || "https://gpc-drafter-web.vercel.app"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-bold text-stone-600">รหัสเชื่อมต่อส่งงาน (Sync Token)</div>
+                  {syncInfo?.configured ? (
+                    <div className="mt-1 flex items-center gap-2">
+                      <code className="flex-1 overflow-x-auto rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs text-stone-900">
+                        {syncInfo.token}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(syncInfo.token);
+                          setCopiedToken(true);
+                          onNotify("คัดลอกรหัสเชื่อมต่อแล้ว", "success");
+                          setTimeout(() => setCopiedToken(false), 2500);
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#7b1120] px-3 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
+                      >
+                        {copiedToken ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedToken ? "คัดลอกแล้ว" : "คัดลอก"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      ยังไม่ได้ตั้งค่า <code>PORTAL_SYNC_TOKEN</code> บนเซิร์ฟเวอร์ Vercel
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           ) : (

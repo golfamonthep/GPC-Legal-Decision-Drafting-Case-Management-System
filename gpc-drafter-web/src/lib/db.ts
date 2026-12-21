@@ -598,6 +598,9 @@ export function summarizeCase(c: IntakeCase): IntakeCaseSummary {
     pendingAlerts,
     createdBy: c.createdBy || "",
     updatedBy: c.updatedBy || "",
+    syncedByOfficer: c.syncedByOfficer || undefined,
+    syncedAt: c.syncedAt || undefined,
+    syncSource: c.syncSource || undefined,
     updatedAt: c.updatedAt,
   };
 }

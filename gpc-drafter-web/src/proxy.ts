@@ -6,7 +6,14 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/logout",
   "/api/health",
+  "/api/sync/push",
+  "/api/sync/ping",
 ]);
+
+function isLocalOfficerModeEdge(): boolean {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
+  return (process.env.LOCAL_OFFICER_MODE || "").trim() === "1";
+}
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
@@ -73,6 +80,18 @@ async function verifyTokenEdge(token: string | undefined): Promise<boolean> {
 
 export default async function proxy(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+
+  // Passwordless local desktop mode on officer PC (strictly disabled on Vercel)
+  if (isLocalOfficerModeEdge()) {
+    if (pathname === "/login") {
+      const homeUrl = req.nextUrl.clone();
+      homeUrl.pathname = "/";
+      homeUrl.search = "";
+      return NextResponse.redirect(homeUrl, 302);
+    }
+    return NextResponse.next();
+  }
+
   if (isPublicPath(pathname)) {
     if (pathname === "/login") {
       if (req.nextUrl.searchParams.has("expired")) {

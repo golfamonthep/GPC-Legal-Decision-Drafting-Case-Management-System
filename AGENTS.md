@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ชุดโปรแกรมติดตั้งบนเครื่องนิติกร (Local Desktop Mode ไม่ต้องรหัสผ่าน + Warm OpenThai 2.2.1 OCR + ซิงค์ขึ้นเว็บส่วนตัว พล.ต.อ. `https://gpc-drafter-web.vercel.app` + อัปเดตผ่านเน็ต) (2026-12-21)**:
+  - เพิ่ม `src/lib/localMode.ts` (`LOCAL_OFFICER_MODE=1` fail-closed บน Vercel), `desktop-kit/ocr_worker.py` (Warm RAM OpenThai 2.2.1 ~0.32 วิ/หน้า), `POST /api/sync/push` + `GET /api/sync/ping` + `GET /api/sync/info` (timing-safe `PORTAL_SYNC_TOKEN`), `POST /api/local/sync` + `GET/POST /api/local/update`, `OfficerSettingsModal.tsx`, แท็บ `เชื่อมเครื่องนิติกร` ใน `AdminUsersModal.tsx`, ปุ่ม `ส่งขึ้นเว็บท่านกรรมการ` และสคริปต์ `desktop-kit/install-officer.bat`, `start-officer.bat`, `update-app.bat`, `stop-officer.bat` (`npm test` 4/4, `typecheck` 0 errors, `next build` 21 routes)
+
 - **สร้างและ Deploy เว็บไซต์แยกอิสระสำหรับนิติกรไม่เกิน ๑๐ คน (`gpc-drafter-web/` → `https://gpc-drafter-web.vercel.app`) (2026-12-21)**:
   - แยกโปรเจกต์ Vercel `gpc-drafter-web` (`Root Directory = gpc-drafter-web`, Private Vercel Blob `gpc-drafter-store` ใน `sin1`, Env Vars `wpp`/`wpp` + `MAX_USERS=10` + `SESSION_SECRET`, ปลด SSO Production, `/api/health` 200 OK), ธีม **สีขาว–แดงตำรวจ (`#7B1120`)** ลดคำให้กระชับมืออาชีพ, เลือกหน้า PDF ก่อนอ่าน OCR (`parsePageSelection`), วิเคราะห์อักขระไทยอย่างละเอียดก่อนพรีวิว, บล็อก พล.ต.อ.วิเชียร แดงเข้ม (`#660C18`) ตัวขาวล่างสุดจุดเดียว + ปุ่มเปิดงานใหม่จุดเดียว (`unittest` 5/5, `npm test` 3/3, `typecheck` 0 errors, `next build` 15 routes, ตรวจ E2E ผ่าน 0 errors)
 

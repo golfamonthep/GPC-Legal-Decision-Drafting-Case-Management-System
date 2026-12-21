@@ -255,6 +255,9 @@ export interface IntakeCase {
   exports: ExportHistoryEntry[];
   createdBy: string;
   updatedBy: string;
+  syncedByOfficer?: string;
+  syncedAt?: string;
+  syncSource?: "officer_desktop" | "portal";
   createdAt: string;
   updatedAt: string;
 }
@@ -271,5 +274,8 @@ export interface IntakeCaseSummary {
   pendingAlerts: number;
   createdBy: string;
   updatedBy: string;
+  syncedByOfficer?: string;
+  syncedAt?: string;
+  syncSource?: "officer_desktop" | "portal";
   updatedAt: string;
 }
