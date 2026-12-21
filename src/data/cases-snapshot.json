@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-21T06:50:43.543Z",
+  "updatedAt": "2026-12-21T06:53:42.769Z",
   "summary": {
-    "total": 223,
-    "complaint": 110,
+    "total": 224,
+    "complaint": 111,
     "appeal": 113,
     "completed": 172,
-    "pending": 51,
-    "withProceedingNotes": 201,
+    "pending": 52,
+    "withProceedingNotes": 202,
     "adminCourt": 16
   },
   "cases": [
@@ -6699,9 +6699,47 @@
       "adminCourtSource": null,
       "createdAt": "2026-12-21T06:48:35.595Z",
       "updatedAt": "2026-12-21T06:50:43.543Z"
+    },
+    {
+      "id": "case-complaint-1621-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "1621/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-21T06:53:42.769Z",
+      "updatedAt": "2026-12-21T06:53:42.769Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "1621/69",
+      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
+      "updatedAt": "2026-12-21T06:53:42.769Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "161/69",
@@ -6853,14 +6891,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 15 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
       "updatedAt": "2026-12-14T08:57:42.159Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "58/69",
-      "petitionerName": "พ.ต.อ.อำนาจ โฉมฉาย",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "14 ธ.ต.69 ส่งคำแก้ให้ผู้ร้องทราบ",
-      "updatedAt": "2026-12-14T07:49:36.007Z"
     }
   ]
 }
