@@ -290,11 +290,11 @@ export function proofreadText(text: string): {
     });
   }
 
-  // 4. Standalone Arabic digits mixed in Thai official prose
+  // 4. Standalone Arabic digits mixed in Thai official prose (report true total, cap list at 60)
   const arRe = /(?<![A-Za-z])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z])/g;
-  let arAdded = 0;
-  for (const m of text.matchAll(arRe)) {
-    if (arAdded >= 40) break;
+  const allArabicMatches = Array.from(text.matchAll(arRe));
+  const totalArabic = allArabicMatches.length;
+  for (const m of allArabicMatches.slice(0, 60)) {
     const idx = m.index ?? 0;
     const raw = m[0];
     issues.push({
@@ -306,18 +306,20 @@ export function proofreadText(text: string): {
       offset: idx,
       context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 18)),
     });
-    arAdded += 1;
   }
 
   issues.sort((a, b) => a.offset - b.offset);
+  const typoCount = issues.filter((i) => i.type === "typo").length;
+  const saraCount = issues.filter((i) => i.type === "sara_am").length;
+  const dupCount = issues.filter((i) => i.type === "duplicate").length;
   return {
     issues,
     summary: {
-      total: issues.length,
-      typo: issues.filter((i) => i.type === "typo").length,
-      sara_am: issues.filter((i) => i.type === "sara_am").length,
-      digits: issues.filter((i) => i.type === "digits").length,
-      duplicate: issues.filter((i) => i.type === "duplicate").length,
+      total: typoCount + saraCount + dupCount + totalArabic,
+      typo: typoCount,
+      sara_am: saraCount,
+      digits: totalArabic,
+      duplicate: dupCount,
     },
   };
 }
@@ -446,9 +448,23 @@ export function extractNumericAudits(
         }
 
         if (category === "year" || category === "order_no" || category === "case_no") {
+          const isStatuteYear =
+            category === "year" &&
+            [
+              "พระราชบัญญัติ",
+              "ประมวลกฎหมาย",
+              "พระราชกฤษฎีกา",
+              "กฎกระทรวง",
+              "กฎ ก.พ.",
+              "กฎ ก.ตร.",
+              "ระเบียบ",
+              "ประกาศ",
+              "รัฐธรรมนูญ",
+            ].some((kw) => ctx.includes(kw));
+          const minValidYear = isStatuteYear ? 2450 : 2520;
           for (const ym of ar.matchAll(/\b(\d{4})\b/g)) {
             const yr = Number(ym[1]);
-            if ((yr >= 2400 && yr < 2520) || yr > expectedYearBe + 2) {
+            if ((yr >= 2400 && yr < minValidYear) || yr > expectedYearBe + 2) {
               severity = "critical";
               notes.push(`ปี พ.ศ. ผิดปกติ (${toThaiDigits(String(yr))}) — อาจสับสนเลข ๐/๖ หรือ ๕/๙`);
             }

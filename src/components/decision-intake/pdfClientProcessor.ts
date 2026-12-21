@@ -1,7 +1,7 @@
 "use client";
 
 import { isCleanThaiTextLayer, normalizeThaiText } from "@/lib/decision-intake/proofreader";
-import type { IntakePageRecord, OcrLineEntry } from "@/lib/decision-intake/types";
+import type { IntakeCase, IntakePageRecord, OcrLineEntry } from "@/lib/decision-intake/types";
 
 export interface ProcessedClientDocument {
   pages: IntakePageRecord[];
@@ -19,10 +19,11 @@ export interface ClientOcrOptions {
   useCloudApi?: boolean;
 }
 
-// ---------- Lightweight IndexedDB Store for PDF Page Preview Images ----------
+// ---------- Lightweight IndexedDB Store for PDF Page Preview Images & Offline Cases ----------
 
 const IDB_NAME = "gpc_decision_intake_previews";
 const IDB_STORE = "doc_pages";
+const IDB_CASES_STORE = "cases_v1";
 
 function openPreviewDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -30,16 +31,79 @@ function openPreviewDb(): Promise<IDBDatabase> {
       reject(new Error("IndexedDB unavailable"));
       return;
     }
-    const req = window.indexedDB.open(IDB_NAME, 1);
+    const req = window.indexedDB.open(IDB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(IDB_STORE)) {
         db.createObjectStore(IDB_STORE);
       }
+      if (!db.objectStoreNames.contains(IDB_CASES_STORE)) {
+        db.createObjectStore(IDB_CASES_STORE, { keyPath: "id" });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
   });
+}
+
+export async function listBrowserCases(): Promise<IntakeCase[]> {
+  try {
+    const db = await openPreviewDb();
+    const res = await new Promise<IntakeCase[]>((resolve, reject) => {
+      const tx = db.transaction(IDB_CASES_STORE, "readonly");
+      const req = tx.objectStore(IDB_CASES_STORE).getAll();
+      req.onsuccess = () => resolve((req.result as IntakeCase[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return res.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  } catch {
+    return [];
+  }
+}
+
+export async function getBrowserCase(id: string): Promise<IntakeCase | null> {
+  try {
+    const db = await openPreviewDb();
+    const res = await new Promise<IntakeCase | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_CASES_STORE, "readonly");
+      const req = tx.objectStore(IDB_CASES_STORE).get(id);
+      req.onsuccess = () => resolve((req.result as IntakeCase) || null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveBrowserCase(caseData: IntakeCase): Promise<IntakeCase> {
+  const stamped: IntakeCase = { ...caseData, updatedAt: new Date().toISOString() };
+  const db = await openPreviewDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(IDB_CASES_STORE, "readwrite");
+    tx.objectStore(IDB_CASES_STORE).put(stamped);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+  return stamped;
+}
+
+export async function deleteBrowserCase(id: string): Promise<void> {
+  try {
+    const db = await openPreviewDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(IDB_CASES_STORE, "readwrite");
+      tx.objectStore(IDB_CASES_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+    db.close();
+  } catch {
+    // ignore
+  }
 }
 
 export async function savePagePreviews(

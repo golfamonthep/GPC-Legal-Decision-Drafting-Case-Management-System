@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ตรวจเช็คและแก้ไขข้อผิดพลาดเชิงลึกทั้ง `decision-intake-app/` และหน้าเว็บ Vercel `/decision-intake` (2026-12-21)**:
+  - แก้ `EROFS` บน Vercel เมื่อ PostgreSQL 503 ด้วยโหมด `browser_local` IndexedDB + `POST /api/decision-intake/export-docx` แบบ stateless, บีบอัด `pages[]` รองรับ PDF ๘๐+ หน้า, แก้ `/login` `callbackUrl`, ปรับเกณฑ์ปี พ.ศ. กฎหมายเก่า (`พ.ศ. ๒๕๐๒`) ไม่ให้แจ้งเตือนหลอก, เพิ่มปุ่มกรองตัวเลข (`ทั้งหมด`/`เฉพาะแจ้งเตือน`/`ยังไม่ยืนยัน`) และกู้คืน OCR ค้างหลังรีสตาร์ต (`unittest` 5/5, `decisionIntake.test.ts` 3/3, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่าน)
+
 - **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าหน้า (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:
   - เพิ่ม `src/lib/decision-intake/` (`accessGate.ts`, `proofreader.ts`, `draftComposer.ts`, `docxExporter.ts` + `public/documents/garuda.png`, `store.ts` PostgreSQL auto-table), API `/api/decision-intake/**`, หน้าเว็บ `/decision-intake` (`DecisionIntakeClient.tsx`, `pdfClientProcessor.ts`, เมนู `Sidebar.tsx`) และ `decisionIntake.test.ts` (`3/3` ผ่าน, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่านครบทุก routes)
 

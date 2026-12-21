@@ -283,6 +283,11 @@
                       <span id="numVerifySummary" class="muted-sm">ยืนยันแล้ว 0/0</span>
                       <button id="btnVerifyAllNums" class="btn btn-ghost btn-xs">ติ๊กยืนยันทั้งหมด</button>
                     </div>
+                    <div class="audit-actions-bar" style="gap:4px;justify-content:flex-start;">
+                      <button type="button" class="btn btn-primary btn-xs num-filter-btn" data-filter="all">ทั้งหมด</button>
+                      <button type="button" class="btn btn-ghost btn-xs num-filter-btn" data-filter="alerts">เฉพาะแจ้งเตือน</button>
+                      <button type="button" class="btn btn-ghost btn-xs num-filter-btn" data-filter="unverified">ยังไม่ยืนยัน</button>
+                    </div>
                     <div id="numericAuditList" class="audit-list"></div>
                   </div>
 

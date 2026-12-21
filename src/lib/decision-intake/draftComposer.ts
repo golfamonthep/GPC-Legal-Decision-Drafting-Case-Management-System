@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import {
   DEFAULT_COMMITTEE_MEMBERS,
   INTAKE_SLOT_CATALOG,
@@ -8,6 +7,13 @@ import {
   type IntakeDocument,
 } from "./types";
 import { normalizeThaiText, toThaiDigits } from "./proofreader";
+
+function newBlockId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return `blk_${globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  }
+  return `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export const COURT_RIGHT_STANDARD_TEXT =
   "ทั้งนี้ หากผู้ร้องทุกข์ไม่พอใจในผลการพิจารณาของ ก.พ.ค.ตร. มีสิทธิอุทธรณ์ต่อศาลปกครองสูงสุด " +
@@ -199,7 +205,7 @@ export function appendDocumentToDraftPure(
     !nextBlocks.some((b) => b.blockType === "multi_respondent_intro")
   ) {
     nextBlocks.push({
-      id: `blk_${crypto.randomBytes(6).toString("hex")}`,
+      id: newBlockId(),
       documentId: null,
       blockType: "multi_respondent_intro",
       title: "ข้อความนำคำแก้คำร้องทุกข์ (หลายคู่กรณี)",
@@ -224,7 +230,7 @@ export function appendDocumentToDraftPure(
               ? "กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์เพิ่มเติมให้ผู้ร้องทุกข์ทราบ"
               : "กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์ให้ผู้ร้องทุกข์ทราบ";
         nextBlocks.push({
-          id: `blk_${crypto.randomBytes(6).toString("hex")}`,
+          id: newBlockId(),
           documentId: null,
           blockType: "transition",
           title: "กระบวนพิจารณาส่งสำเนาให้ผู้ร้องทุกข์ทราบ",
@@ -240,7 +246,7 @@ export function appendDocumentToDraftPure(
       ) {
         const vPrev = prevDoc.verbStyle === "คัดค้าน" ? "คัดค้าน" : "โต้แย้ง";
         nextBlocks.push({
-          id: `blk_${crypto.randomBytes(6).toString("hex")}`,
+          id: newBlockId(),
           documentId: null,
           blockType: "transition",
           title: "กระบวนพิจารณาส่งสำเนาให้คู่กรณีทราบ",
@@ -254,7 +260,7 @@ export function appendDocumentToDraftPure(
   }
 
   nextBlocks.push({
-    id: `blk_${crypto.randomBytes(6).toString("hex")}`,
+    id: newBlockId(),
     documentId: docId,
     blockType: "doc_section",
     title: formatted.title,

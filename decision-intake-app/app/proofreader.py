@@ -328,10 +328,11 @@ def proofread_text(text: str) -> dict[str, Any]:
             "context": text[max(0, m.start() - 18): min(len(text), m.end() + 18)],
         })
 
-    # 4. Mixed Arabic digits inside Thai official document
+    # 4. Mixed Arabic digits inside Thai official document (report true count, cap rendered rows at 60)
     arabic_matches = list(re.finditer(r"(?<![A-Za-z])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z])", text))
+    total_arabic_digits = len(arabic_matches)
     if arabic_matches:
-        for m in arabic_matches[:40]:
+        for m in arabic_matches[:60]:
             raw = m.group(0)
             issues.append({
                 "type": "digits",
@@ -344,12 +345,15 @@ def proofread_text(text: str) -> dict[str, Any]:
             })
 
     issues.sort(key=lambda x: x["offset"])
+    typo_cnt = sum(1 for i in issues if i["type"] == "typo")
+    sara_cnt = sum(1 for i in issues if i["type"] == "sara_am")
+    dup_cnt = sum(1 for i in issues if i["type"] == "duplicate")
     summary = {
-        "total": len(issues),
-        "typo": sum(1 for i in issues if i["type"] == "typo"),
-        "sara_am": sum(1 for i in issues if i["type"] == "sara_am"),
-        "digits": sum(1 for i in issues if i["type"] == "digits"),
-        "duplicate": sum(1 for i in issues if i["type"] == "duplicate"),
+        "total": typo_cnt + sara_cnt + dup_cnt + total_arabic_digits,
+        "typo": typo_cnt,
+        "sara_am": sara_cnt,
+        "digits": total_arabic_digits,
+        "duplicate": dup_cnt,
     }
     return {"issues": issues, "summary": summary}
 
@@ -518,9 +522,17 @@ def extract_numeric_audits(
                             )
 
                 if category in ("year", "order_no", "case_no"):
+                    is_statute_year = category == "year" and any(
+                        kw in ctx
+                        for kw in (
+                            "พระราชบัญญัติ", "ประมวลกฎหมาย", "พระราชกฤษฎีกา",
+                            "กฎกระทรวง", "กฎ ก.พ.", "กฎ ก.ตร.", "ระเบียบ", "ประกาศ", "รัฐธรรมนูญ",
+                        )
+                    )
+                    min_valid_yr = 2450 if is_statute_year else 2520
                     for y_str in re.findall(r"\b(\d{4})\b", ar):
                         yr = int(y_str)
-                        if (2400 <= yr < 2520) or yr > expected_year_be + 2:
+                        if (2400 <= yr < min_valid_yr) or yr > expected_year_be + 2:
                             severity = "critical"
                             notes.append(
                                 f"ปี พ.ศ. ผิดปกติ ({to_thai_digits(str(yr))}) — อาจสับสนเลข ๐/๖ หรือ ๕/๙"

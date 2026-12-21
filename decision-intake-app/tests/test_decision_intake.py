@@ -111,7 +111,22 @@ class TestProofreaderAndNumericAudit(unittest.TestCase):
         audits_a = extract_numeric_audits(pages_a, expected_year_be=2569)
         severities = {a["raw_value"]: a["severity"] for a in audits_a}
 
-        # Year ๒๕๐๘ (0 swapped for 6) MUST be flagged critical!
+        # Year ๒๕๐๘ (0 swapped for 6) MUST be flagged critical, while historical statute พ.ศ. ๒๕๐๒ MUST NOT!
+        pages_statute = [{
+            "page_no": 1,
+            "text": "ตามพระราชบัญญัติวิธีพิจารณา พ.ศ. ๒๕๐๒ มาตรา ๑๐ แต่มีวาระประจำปี ๒๕๐๘",
+            "lines": [],
+        }]
+        audits_stat = extract_numeric_audits(pages_statute, expected_year_be=2569)
+        self.assertFalse(
+            any(a["severity"] == "critical" and "๒๕๐๒" in a["raw_value"] for a in audits_stat),
+            f"Historical statute year ๒๕๐๒ should not be critical: {audits_stat}",
+        )
+        self.assertTrue(
+            any(a["severity"] == "critical" and "๒๕๐๘" in a["raw_value"] for a in audits_stat),
+            f"Abnormal annual round year ๒๕๐๘ MUST be critical: {audits_stat}",
+        )
+
         self.assertTrue(
             any(a["severity"] == "critical" and "๒๕๐๘" in a["raw_value"] for a in audits_a),
             f"Expected critical flag for year ๒๕๐๘, got: {audits_a}",

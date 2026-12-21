@@ -26,6 +26,7 @@
     imageZoom: 100,
     pollTimer: null,
     activeTab: "intake",
+    numFilter: "all",
   };
 
   const $ = (id) => document.getElementById(id);
@@ -502,12 +503,21 @@
     }
     // Sort: critical first, then warning, then info, then page
     const rank = { critical: 0, warning: 1, info: 2 };
-    const sorted = [...audits].sort((a, b) => {
+    const filtered = audits.filter((a) => {
+      if (state.numFilter === "alerts") return a.severity === "critical" || a.severity === "warning";
+      if (state.numFilter === "unverified") return !a.verified;
+      return true;
+    });
+    const sorted = [...filtered].sort((a, b) => {
       if (a.verified !== b.verified) return a.verified - b.verified;
       const ra = rank[a.severity] ?? 3;
       const rb = rank[b.severity] ?? 3;
       return ra - rb || a.page_no - b.page_no;
     });
+    if (!sorted.length) {
+      list.innerHTML = `<div class="muted-sm" style="padding:12px;">ไม่มีรายการตัวเลขตามตัวกรองที่เลือก</div>`;
+      return;
+    }
 
     list.innerHTML = sorted
       .map((a) => {
@@ -1120,6 +1130,17 @@
       } catch (err) {
         toast(err.message, "error");
       }
+    });
+
+    document.querySelectorAll(".num-filter-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.numFilter = b.dataset.filter || "all";
+        document.querySelectorAll(".num-filter-btn").forEach((x) => {
+          x.classList.toggle("btn-primary", x === b);
+          x.classList.toggle("btn-ghost", x !== b);
+        });
+        renderNumericAudits(state.docDetail?.numeric_audits || []);
+      });
     });
 
     document.querySelectorAll(".audit-tab-btn").forEach((b) => {

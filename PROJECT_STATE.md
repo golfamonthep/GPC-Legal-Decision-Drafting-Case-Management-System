@@ -1,5 +1,12 @@
 > **กฎเหล็กการใช้สกิล**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills`) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพสูงสุด และต้องบันทึกการเปลี่ยนแปลงลง skill ทุกครั้ง
 
+## สรุปสถานะระบบล่าสุด (2026-12-21)
+
+- **ตรวจเช็คและแก้ไขข้อผิดพลาดเชิงลึกทั้งโปรแกรมในเครื่อง (`decision-intake-app/`) และหน้าเว็บ Vercel (`/decision-intake`) (2026-12-21)**:
+  - **แก้บั๊ก Vercel `EROFS` เมื่อ PostgreSQL 503**: ปรับ `src/lib/decision-intake/store.ts` ไม่เขียนลง `/var/task/.state` บน Vercel และเพิ่มโหมดสำรองอัตโนมัติ `browser_local` (IndexedDB `cases_v1` ใน `browserCaseOps.ts` + `pdfClientProcessor.ts`) พร้อม `POST /api/decision-intake/export-docx` สำหรับส่งออกไฟล์ Word ๑๘ pt แบบ stateless ทำงานได้ ๑๐๐% แม้ Cloud DB ออฟไลน์
+  - **รองรับไฟล์ PDF หนา ๘๐+ หน้า & แก้ `/login` callbackUrl**: บีบอัด `pages[]` ตัด `lines[]` ซ้ำซ้อนหลังสกัดตัวเลข (ลดขนาด JSON >85% กันชนลิมิต 4.5 MB บน Vercel), แก้ `src/app/login/page.tsx` + `actions.ts` ให้ส่งต่อ `callbackUrl` ปลอดภัย, และปรับ `accessGate.ts` ไม่ให้ถามรหัสซ้ำเมื่อรหัสตรงกับ `MVP_ACCESS_CODE` ที่เพิ่งล็อกอินผ่าน `/login`
+  - **ยกระดับระบบตรวจตัวเลขและแอปในเครื่อง (`decision-intake-app/`)**: ปรับ `proofreader.py` / `proofreader.ts` แยกปี พ.ศ. กฎหมายเก่า (`พระราชบัญญัติ ... พ.ศ. ๒๕๐๒`) ออกจากปีวาระ/คำสั่งผิดปกติ (`๒๕๐๘`), รายงานยอดเลขอารบิกครบถ้วน, เพิ่มปุ่มกรองตัวเลข (`ทั้งหมด` / `เฉพาะแจ้งเตือน` / `ยังไม่ยืนยัน`), กู้คืนงาน OCR ค้างหลังรีสตาร์ตเครื่องใน `server.py` และปิด warning ขยะ `pypdf` (`python -m unittest` **5/5**, `decisionIntake.test.ts` **3/3**, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่าน)
+
 ## สรุปสถานะระบบล่าสุด (2026-12-18)
 
 - **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าเว็บ (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:

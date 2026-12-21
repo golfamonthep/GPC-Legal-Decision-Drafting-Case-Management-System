@@ -46,6 +46,7 @@ function LoginContent() {
     const formData = new FormData();
     formData.append("username", username);
     formData.append("password", password);
+    formData.append("callbackUrl", callbackUrl);
 
     try {
       const result = await loginWithMvpCredentials(formData);

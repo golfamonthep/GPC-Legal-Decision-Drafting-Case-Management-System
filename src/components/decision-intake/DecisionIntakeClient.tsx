@@ -38,6 +38,15 @@ import {
   processUploadedFileInBrowser,
   savePagePreviews,
 } from "./pdfClientProcessor";
+import {
+  buildBrowserBundle,
+  createBrowserCase,
+  deleteBrowserCase,
+  getBrowserCase,
+  listBrowserCaseSummaries,
+  patchBrowserCase,
+  saveBrowserCase,
+} from "./browserCaseOps";
 
 const CATEGORY_LABELS: Record<string, string> = {
   date: "วันที่",
@@ -124,6 +133,7 @@ export default function DecisionIntakeClient() {
   const [revDocDate, setRevDocDate] = useState("");
   const [revDocNo, setRevDocNo] = useState("");
   const [auditSubTab, setAuditSubTab] = useState<"numbers" | "spelling">("numbers");
+  const [numFilter, setNumFilter] = useState<"all" | "alerts" | "unverified">("all");
   const [autoFixNotice, setAutoFixNotice] = useState("");
 
   // Draft Block Inline Edits
@@ -151,7 +161,12 @@ export default function DecisionIntakeClient() {
     setTimeout(() => setToastMsg((prev) => (prev?.text === text ? null : prev)), 4500);
   }, []);
 
-  const refreshCases = useCallback(async (q = "") => {
+  const refreshCases = useCallback(async (q = "", forceBrowser = false) => {
+    if (forceBrowser) {
+      setStorageBackend("browser_local");
+      setCases(await listBrowserCaseSummaries(q));
+      return;
+    }
     const res = await fetch(`/api/decision-intake/cases${q ? `?q=${encodeURIComponent(q)}` : ""}`, {
       cache: "no-store",
     });
@@ -161,30 +176,53 @@ export default function DecisionIntakeClient() {
     }
     const data = await res.json();
     if (res.ok) {
-      setCases(data.cases || []);
-      setStorageBackend(data.storage || "local_file");
+      const backend = String(data.storage || "local_file");
+      setStorageBackend(backend);
+      if (backend === "browser_local") {
+        setCases(await listBrowserCaseSummaries(q));
+      } else {
+        setCases(data.cases || []);
+      }
     }
   }, []);
 
-  const loadCaseBundle = useCallback(async (caseId: string) => {
-    const res = await fetch(`/api/decision-intake/cases/${caseId}`, { cache: "no-store" });
-    if (res.status === 401) {
-      setAuthStatus((prev) => (prev ? { ...prev, authorized: false } : prev));
-      return null;
-    }
-    const data = await res.json();
-    if (!res.ok) {
-      notify(data.error || "โหลดสำนวนไม่สำเร็จ", "error");
-      return null;
-    }
-    setBundle(data);
+  const syncBlockDrafts = useCallback((c: IntakeCase) => {
     const nextBlockText: Record<string, string> = {};
-    for (const b of data.case.draftBlocks || []) {
+    for (const b of c.draftBlocks || []) {
       nextBlockText[b.id] = b.content;
     }
     setBlockDrafts(nextBlockText);
-    return data as CaseBundle;
-  }, [notify]);
+  }, []);
+
+  const loadCaseBundle = useCallback(
+    async (caseId: string, useBrowser = false) => {
+      if (useBrowser || storageBackend === "browser_local") {
+        const found = await getBrowserCase(caseId);
+        if (!found) {
+          notify("ไม่พบงานสำนวนนี้ในหน่วยความจำเครื่อง", "error");
+          return null;
+        }
+        const b = buildBrowserBundle(found);
+        setBundle(b);
+        syncBlockDrafts(found);
+        return b;
+      }
+      const res = await fetch(`/api/decision-intake/cases/${caseId}`, { cache: "no-store" });
+      if (res.status === 401) {
+        setAuthStatus((prev) => (prev ? { ...prev, authorized: false } : prev));
+        return null;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || "โหลดสำนวนไม่สำเร็จ", "error");
+        return null;
+      }
+      setBundle(data);
+      syncBlockDrafts(data.case);
+      return data as CaseBundle;
+    },
+    [notify, storageBackend, syncBlockDrafts],
+  );
 
   // Initial Gate + OCR Capabilities Check
   useEffect(() => {
@@ -220,25 +258,29 @@ export default function DecisionIntakeClient() {
       .catch(() => {});
   }, [refreshCases]);
 
-  // Sync review editor when active document changes
+  // Active document selector (syncs review form imperatively — zero effect cascading)
   const activeDoc: IntakeDocument | null = useMemo(() => {
     if (!bundle?.case?.documents?.length) return null;
     return bundle.case.documents.find((d) => d.id === activeDocId) || null;
   }, [bundle, activeDocId]);
 
-  useEffect(() => {
-    if (!activeDoc) return;
-    setEditorText(activeDoc.editedText || activeDoc.cleanedText || activeDoc.rawText || "");
-    setRevSlot(activeDoc.slotType);
-    setRevRespName(activeDoc.respondentName || "");
-    setRevRepName(activeDoc.representativeName || "");
-    setRevRoundNo(activeDoc.roundNo || 1);
-    setRevDocDate(activeDoc.docDateText || "");
-    setRevDocNo(activeDoc.docNumber || "");
+  const selectDocForReview = useCallback((doc: IntakeDocument | null) => {
+    if (!doc) {
+      setActiveDocId(null);
+      return;
+    }
+    setActiveDocId(doc.id);
+    setEditorText(doc.editedText || doc.cleanedText || doc.rawText || "");
+    setRevSlot(doc.slotType);
+    setRevRespName(doc.respondentName || "");
+    setRevRepName(doc.representativeName || "");
+    setRevRoundNo(doc.roundNo || 1);
+    setRevDocDate(doc.docDateText || "");
+    setRevDocNo(doc.docNumber || "");
     setCurrentPageNo(1);
     setAutoFixNotice("");
-    void loadPagePreviews(activeDoc.id).then((prev) => setPagePreviews(prev));
-  }, [activeDoc]);
+    void loadPagePreviews(doc.id).then((prev) => setPagePreviews(prev));
+  }, []);
 
   const liveProofread = useMemo(() => proofreadText(editorText), [editorText]);
 
@@ -335,16 +377,28 @@ export default function DecisionIntakeClient() {
     };
 
     try {
+      const isBrowser = storageBackend === "browser_local";
       if (editingExisting && activeCaseId) {
-        const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "update_meta", ...payload }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        setBundle(data);
+        const data = isBrowser
+          ? await patchBrowserCase(activeCaseId, { action: "update_meta", ...payload })
+          : await (async () => {
+              const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "update_meta", ...payload }),
+              });
+              const j = await res.json();
+              if (!res.ok) throw new Error(j.error);
+              return j;
+            })();
+        setBundle(data as unknown as CaseBundle);
         notify("บันทึกข้อมูลหัวเรื่องและคู่กรณีเรียบร้อย", "success");
+      } else if (isBrowser) {
+        const created = await createBrowserCase(payload);
+        setActiveCaseId(created.id);
+        await loadCaseBundle(created.id, true);
+        setActiveTab("intake");
+        notify("เปิดงานสำนวนใหม่เรียบร้อย (โหมดเก็บในเครื่อง) พร้อมอัปโหลดไฟล์ PDF", "success");
       } else {
         const res = await fetch("/api/decision-intake/cases", {
           method: "POST",
@@ -352,6 +406,17 @@ export default function DecisionIntakeClient() {
           body: JSON.stringify(payload),
         });
         const data = await res.json();
+        if (res.status === 503 && data.code === "CLOUD_DB_OFFLINE") {
+          setStorageBackend("browser_local");
+          const created = await createBrowserCase(payload);
+          setActiveCaseId(created.id);
+          await loadCaseBundle(created.id, true);
+          setActiveTab("intake");
+          await refreshCases(searchQuery, true);
+          setModalOpen(false);
+          notify("ฐานข้อมูลคลาวด์ไม่พร้อม — สลับเก็บงานในเบราว์เซอร์ให้อัตโนมัติแล้ว", "info");
+          return;
+        }
         if (!res.ok) throw new Error(data.error);
         setActiveCaseId(data.case.id);
         await loadCaseBundle(data.case.id);
@@ -367,12 +432,22 @@ export default function DecisionIntakeClient() {
 
   async function handleDeleteCase() {
     if (!activeCaseId || !confirm("ยืนยันลบงานสำนวนนี้พร้อมเอกสารและฉบับร่างทั้งหมด?")) return;
+    if (storageBackend === "browser_local") {
+      await deleteBrowserCase(activeCaseId);
+      setModalOpen(false);
+      setActiveCaseId(null);
+      setBundle(null);
+      selectDocForReview(null);
+      await refreshCases(searchQuery, true);
+      notify("ลบงานสำนวนแล้ว");
+      return;
+    }
     const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, { method: "DELETE" });
     if (res.ok) {
       setModalOpen(false);
       setActiveCaseId(null);
       setBundle(null);
-      setActiveDocId(null);
+      selectDocForReview(null);
       await refreshCases(searchQuery);
       notify("ลบงานสำนวนแล้ว");
     }
@@ -420,37 +495,45 @@ export default function DecisionIntakeClient() {
         text: "กำลังตรวจตัวเลขและบันทึกเข้าฐานข้อมูล...",
       });
 
-      const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "add_document",
-          slotType: selectedSlot,
-          respondentIndex: upRespIdx,
-          respondentName: upRespName,
-          representativeName: upRepName,
-          roundNo: upRoundNo,
-          docDateText: upDocDate,
-          docNumber: upDocNo,
-          verbStyle: upVerbStyle,
-          originalFilename: upFile.name,
-          pageCount: processed.pageCount,
-          ocrEngine: processed.ocrEngine,
-          avgConfidence: processed.avgConfidence,
-          trimBoilerplate: upTrimBoilerplate,
-          rawText: processed.rawText,
-          pages: processed.pages,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "บันทึกเอกสารไม่สำเร็จ");
+      const docPayload = {
+        action: "add_document",
+        slotType: selectedSlot,
+        respondentIndex: upRespIdx,
+        respondentName: upRespName,
+        representativeName: upRepName,
+        roundNo: upRoundNo,
+        docDateText: upDocDate,
+        docNumber: upDocNo,
+        verbStyle: upVerbStyle,
+        originalFilename: upFile.name,
+        pageCount: processed.pageCount,
+        ocrEngine: processed.ocrEngine,
+        avgConfidence: processed.avgConfidence,
+        trimBoilerplate: upTrimBoilerplate,
+        rawText: processed.rawText,
+        pages: processed.pages,
+      };
 
-      const newDoc: IntakeDocument | undefined = data.document;
+      const data =
+        storageBackend === "browser_local"
+          ? await patchBrowserCase(activeCaseId, docPayload)
+          : await (async () => {
+              const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(docPayload),
+              });
+              const j = await res.json();
+              if (!res.ok) throw new Error(j.error || "บันทึกเอกสารไม่สำเร็จ");
+              return j;
+            })();
+
+      const newDoc = data.document as IntakeDocument | undefined;
       if (newDoc) {
         await savePagePreviews(newDoc.id, processed.pagePreviews);
-        setActiveDocId(newDoc.id);
+        selectDocForReview(newDoc);
       }
-      setBundle(data);
+      setBundle(data as unknown as CaseBundle);
       setSelectedSlot(null);
       setUpFile(null);
       await refreshCases(searchQuery);
@@ -471,6 +554,20 @@ export default function DecisionIntakeClient() {
 
   async function patchCase(payload: Record<string, unknown>, successMsg?: string) {
     if (!activeCaseId) return null;
+    if (storageBackend === "browser_local") {
+      try {
+        const data = await patchBrowserCase(activeCaseId, payload);
+        const nextBundle = data as unknown as CaseBundle;
+        setBundle(nextBundle);
+        syncBlockDrafts(nextBundle.case);
+        await refreshCases(searchQuery, true);
+        if (successMsg) notify(successMsg, "success");
+        return data;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "บันทึกข้อมูลไม่สำเร็จ", "error");
+        return null;
+      }
+    }
     const res = await fetch(`/api/decision-intake/cases/${activeCaseId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -482,9 +579,7 @@ export default function DecisionIntakeClient() {
       return null;
     }
     setBundle(data);
-    const nextBlockText: Record<string, string> = {};
-    for (const b of data.case.draftBlocks || []) nextBlockText[b.id] = b.content;
-    setBlockDrafts(nextBlockText);
+    syncBlockDrafts(data.case);
     await refreshCases(searchQuery);
     if (successMsg) notify(successMsg, "success");
     return data;
@@ -516,9 +611,10 @@ export default function DecisionIntakeClient() {
       text: editorText,
       convertThaiDigits: true,
     });
-    if (data?.document) {
-      setEditorText(data.document.editedText || "");
-      const changes: Array<{ rule: string; count: number }> = data.changes || [];
+    const fixedDoc = data?.document as IntakeDocument | undefined;
+    if (fixedDoc) {
+      setEditorText(fixedDoc.editedText || "");
+      const changes = (data?.changes as Array<{ rule: string; count: number }> | undefined) || [];
       if (changes.length) {
         setAutoFixNotice(
           "แก้ไขอัตโนมัติแล้ว: " +
@@ -551,7 +647,7 @@ export default function DecisionIntakeClient() {
       }
       return;
     }
-    notify(data.message || "นำเข้าต่อท้ายฉบับร่างแล้ว", "success");
+    notify(String(data.message || "นำเข้าต่อท้ายฉบับร่างแล้ว"), "success");
     setActiveTab("draft");
   }
 
@@ -559,7 +655,7 @@ export default function DecisionIntakeClient() {
     if (!confirm("ยืนยันลบไฟล์เอกสารนี้?")) return;
     await deletePagePreviews(docId);
     await patchCase({ action: "delete_document", docId }, "ลบเอกสารแล้ว");
-    if (activeDocId === docId) setActiveDocId(null);
+    if (activeDocId === docId) selectDocForReview(null);
   }
 
   async function handleMoveBlock(idx: number, delta: number) {
@@ -571,7 +667,7 @@ export default function DecisionIntakeClient() {
     await patchCase({ action: "reorder_blocks", blockIds: arr.map((b) => b.id) });
   }
 
-  function handleExportDocx() {
+  async function handleExportDocx() {
     if (!activeCaseId || !bundle) return;
     const alerts = bundle.case.documents.reduce(
       (s, d) =>
@@ -587,8 +683,64 @@ export default function DecisionIntakeClient() {
       );
       if (!ok) return;
     }
-    window.location.href = `/api/decision-intake/cases/${activeCaseId}/export-docx`;
-    setTimeout(() => void loadCaseBundle(activeCaseId), 1400);
+    try {
+      let res: Response;
+      if (storageBackend === "browser_local") {
+        // Send compact case payload (strip rawText/pages to keep payload tiny <100 KB)
+        const compactCase: IntakeCase = {
+          ...bundle.case,
+          documents: [],
+        };
+        res = await fetch("/api/decision-intake/export-docx", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ caseData: compactCase }),
+        });
+      } else {
+        res = await fetch(`/api/decision-intake/cases/${activeCaseId}/export-docx`);
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `ส่งออก Word ไม่สำเร็จ (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const fnMatch = cd.match(/filename\*=UTF-8''([^;]+)/i);
+      const fname = fnMatch
+        ? decodeURIComponent(fnMatch[1])
+        : `ร่างคำวินิจฉัย_${bundle.case.petitionerName.replace(/\s+/g, "_")}.docx`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      if (storageBackend === "browser_local") {
+        const updated = await saveBrowserCase({
+          ...bundle.case,
+          exports: [
+            {
+              id: `exp_${Date.now().toString(36)}`,
+              filename: fname,
+              blockCount: bundle.case.draftBlocks.length,
+              unverifiedNumbers: alerts,
+              exportedAt: new Date().toISOString(),
+            },
+            ...(bundle.case.exports || []).slice(0, 19),
+          ],
+        });
+        setBundle(buildBrowserBundle(updated));
+      } else {
+        await loadCaseBundle(activeCaseId);
+      }
+      notify(`ดาวน์โหลด ${fname} เรียบร้อย`, "success");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "ส่งออกไฟล์ Word ไม่สำเร็จ", "error");
+    }
   }
 
   // ---------- Render: Loading or Passcode Gate ----------
@@ -730,7 +882,12 @@ export default function DecisionIntakeClient() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-200">
-            ฐานข้อมูล: {storageBackend === "postgresql" ? "PostgreSQL (Cloud)" : "Local Store"}
+            ฐานข้อมูล:{" "}
+            {storageBackend === "postgresql"
+              ? "PostgreSQL (Cloud)"
+              : storageBackend === "browser_local"
+                ? "IndexedDB ในเครื่องนี้ (Cloud DB ออฟไลน์)"
+                : "Local Store"}
           </span>
           <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200">
             OCR:{" "}
@@ -985,7 +1142,7 @@ export default function DecisionIntakeClient() {
                     onClick={() => {
                       setActiveTab(t.id);
                       if (t.id === "review" && !activeDocId && bundle.case.documents.length) {
-                        setActiveDocId(bundle.case.documents[0].id);
+                        selectDocForReview(bundle.case.documents[0]);
                       }
                     }}
                     className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
@@ -1348,7 +1505,7 @@ export default function DecisionIntakeClient() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setActiveDocId(d.id);
+                                    selectDocForReview(d);
                                     setActiveTab("review");
                                   }}
                                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
@@ -1397,7 +1554,10 @@ export default function DecisionIntakeClient() {
                           <span className="text-xs font-bold text-slate-600">เอกสาร:</span>
                           <select
                             value={activeDoc.id}
-                            onChange={(e) => setActiveDocId(e.target.value)}
+                            onChange={(e) => {
+                              const next = bundle.case.documents.find((x) => x.id === e.target.value) || null;
+                              selectDocForReview(next);
+                            }}
                             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900"
                           >
                             {bundle.case.documents.map((d) => (
@@ -1629,6 +1789,28 @@ export default function DecisionIntakeClient() {
                                   ติ๊กยืนยันทั้งหมด
                                 </button>
                               </div>
+                              <div className="flex items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px]">
+                                {(
+                                  [
+                                    { id: "all", label: "ทั้งหมด" },
+                                    { id: "alerts", label: "เฉพาะแจ้งเตือน" },
+                                    { id: "unverified", label: "ยังไม่ยืนยัน" },
+                                  ] as const
+                                ).map((f) => (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() => setNumFilter(f.id)}
+                                    className={`rounded-md px-2 py-0.5 font-bold ${
+                                      numFilter === f.id
+                                        ? "bg-[#12233a] text-white"
+                                        : "border border-slate-300 bg-white text-slate-700"
+                                    }`}
+                                  >
+                                    {f.label}
+                                  </button>
+                                ))}
+                              </div>
                               <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
                                 {activeDoc.numericAudits.length === 0 ? (
                                   <div className="p-4 text-center text-xs text-slate-500">
@@ -1636,6 +1818,13 @@ export default function DecisionIntakeClient() {
                                   </div>
                                 ) : (
                                   [...activeDoc.numericAudits]
+                                    .filter((a) => {
+                                      if (numFilter === "alerts") {
+                                        return a.severity === "critical" || a.severity === "warning";
+                                      }
+                                      if (numFilter === "unverified") return !a.verified;
+                                      return true;
+                                    })
                                     .sort((a, b) => {
                                       if (a.verified !== b.verified) return Number(a.verified) - Number(b.verified);
                                       const r = { critical: 0, warning: 1, info: 2 };

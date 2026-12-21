@@ -6,12 +6,15 @@ Smart per-page digital Thai text detection with Mojibake guard + 200/250 DPI ada
 """
 from __future__ import annotations
 
+import logging
 import re
 import sys
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
+
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 from .proofreader import normalize_thai_text
 
@@ -194,7 +197,10 @@ def process_document_file(
         import pypdf
         import pypdfium2 as pdfium
 
-        pypdf_reader = pypdf.PdfReader(str(src))
+        try:
+            pypdf_reader = pypdf.PdfReader(str(src), strict=False)
+        except Exception:
+            pypdf_reader = None
         pdf_doc = pdfium.PdfDocument(str(src))
         total_pages = len(pdf_doc)
         if progress_cb:
@@ -218,7 +224,7 @@ def process_document_file(
 
                 # 2. Try clean embedded Thai text layer unless force_ocr=True
                 digital_txt = ""
-                if not force_ocr and idx < len(pypdf_reader.pages):
+                if not force_ocr and pypdf_reader is not None and idx < len(pypdf_reader.pages):
                     try:
                         digital_txt = pypdf_reader.pages[idx].extract_text() or ""
                     except Exception:

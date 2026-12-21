@@ -144,8 +144,15 @@ export async function isIntakeRequestAuthorized(req: NextRequest): Promise<{
     if (verifySignedIntakeGateToken(token)) {
       return { authorized: true, status };
     }
-    // If credentials came from shared MVP_ACCESS_CODE and user already holds a valid site mvp_session cookie, honor it
-    if (status.passcodeSource === "MVP_ACCESS_CODE") {
+    // Honor an active site mvp_session cookie when the credentials match the site login
+    // (avoids forcing the user to type the exact same username/password twice in a row)
+    const creds = getConfiguredCredentials();
+    const sameAsSiteLogin =
+      status.passcodeSource === "MVP_ACCESS_CODE" ||
+      (Boolean(process.env.MVP_ACCESS_CODE) &&
+        creds.password === (process.env.MVP_ACCESS_CODE || "").trim() &&
+        (!creds.username || creds.username === (process.env.MVP_USERNAME || "").trim()));
+    if (sameAsSiteLogin) {
       const mvpToken = req.cookies.get(MVP_SESSION_COOKIE)?.value;
       if (await verifySignedMvpSessionToken(mvpToken)) {
         return { authorized: true, status };

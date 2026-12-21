@@ -717,6 +717,16 @@ def make_handler(db: Database):
 
 def create_server(host: str = "127.0.0.1", port: int = 4320, data_dir: Path | str | None = None) -> tuple[ThreadingHTTPServer, Database]:
     db = Database(data_dir=data_dir)
+    # Recover any OCR job interrupted by an unexpected restart so nothing stays stuck
+    with db.connect() as conn:
+        conn.execute(
+            """
+            UPDATE documents
+            SET ocr_status = 'error',
+                ocr_error = 'การอ่าน OCR หยุดชะงักจากการปิด/รีสตาร์ตเครื่อง กรุณากด "อ่าน OCR ใหม่" เพื่อดำเนินการต่อ'
+            WHERE ocr_status IN ('queued', 'processing')
+            """
+        )
     handler_cls = make_handler(db)
     server = ThreadingHTTPServer((host, port), handler_cls)
     server.daemon_threads = True

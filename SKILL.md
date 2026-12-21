@@ -13,6 +13,13 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
+### สรุปสถานะระบบล่าสุด (2026-12-21)
+
+- **ตรวจเช็คและแก้ไขข้อผิดพลาดเชิงลึกทั้งแอปในเครื่อง (`decision-intake-app/`) และหน้าเว็บ Vercel (`/decision-intake`) (2026-12-21)**:
+  - แก้บั๊ก `EROFS: read-only file system` บน Vercel เมื่อ PostgreSQL ออฟไลน์ (503) โดยให้ `store.ts` สลับเป็นโหมด `browser_local` (IndexedDB ใน `browserCaseOps.ts` + `pdfClientProcessor.ts`) พร้อมเพิ่ม `POST /api/decision-intake/export-docx` ส่งออก Word ๑๘ pt แบบ stateless ไม่พึ่ง DB
+  - บีบอัดข้อมูล `pages[]` ตัด array `lines[]` ซ้ำซ้อนรองรับไฟล์ PDF หนา ๘๐+ หน้าไม่เกินลิมิต 4.5 MB ของ Vercel, แก้ `login/actions.ts` ให้รีไดเรกต์กลับ `callbackUrl` (เช่น `/decision-intake`) หลังล็อกอิน, ล้าง `react-hooks/set-state-in-effect` / `window.location.href` warning
+  - ปรับเกณฑ์ตรวจปี พ.ศ. ใน `proofreader.py`/`.ts` ไม่แจ้งเตือนผิดพลาดกับปี พ.ศ. กฎหมายเก่า (เช่น `พระราชบัญญัติ ... พ.ศ. ๒๕๐๒`), รายงานยอดเลขอารบิกจริงครบทุกตัว, เพิ่มตัวกรองรายการตัวเลข (`ทั้งหมด` / `เฉพาะแจ้งเตือน` / `ยังไม่ยืนยัน`), กู้คืนงาน OCR ที่ค้างหลังรีสตาร์ตเครื่อง และลด log ขยะ `pypdf` (`unittest` 5/5, `decisionIntake.test.ts` 3/3, `typecheck` 0 errors, `eslint` 0 errors, `next build` ผ่าน)
+
 ### สรุปสถานะระบบล่าสุด (2026-12-18)
 
 - **เพิ่มเมนูเว็บ `/decision-intake` บน Vercel พร้อมรหัสเข้าใช้งานก่อนเข้าหน้า (Passcode Gate), ๖ กล่อง PDF + PDF.js OCR รายหน้า, ตรวจคำผิด-ตัวเลขห้ามผิด และส่งออก Word ๑๘ pt (2026-12-18)**:

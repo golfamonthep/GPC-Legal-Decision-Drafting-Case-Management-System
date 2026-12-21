@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isIntakeRequestAuthorized } from "@/lib/decision-intake/accessGate";
-import { listIntakeCases, saveIntakeCase } from "@/lib/decision-intake/store";
+import { CloudDatabaseOfflineError, listIntakeCases, saveIntakeCase } from "@/lib/decision-intake/store";
 import {
   DEFAULT_COMMITTEE_MEMBERS,
   INTAKE_SLOT_CATALOG,
@@ -77,6 +77,12 @@ export async function POST(req: NextRequest) {
     const saved = await saveIntakeCase(newCase);
     return NextResponse.json({ case: saved }, { status: 201 });
   } catch (err) {
+    if (err instanceof CloudDatabaseOfflineError) {
+      return NextResponse.json(
+        { error: err.message, code: "CLOUD_DB_OFFLINE", storage: "browser_local" },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "สร้างงานไม่สำเร็จ" },
       { status: 500 },

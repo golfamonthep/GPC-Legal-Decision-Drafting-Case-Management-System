@@ -12,7 +12,12 @@ import {
   proofreadText,
   toArabicDigits,
 } from "@/lib/decision-intake/proofreader";
-import { deleteIntakeCase, getIntakeCase, saveIntakeCase } from "@/lib/decision-intake/store";
+import {
+  CloudDatabaseOfflineError,
+  deleteIntakeCase,
+  getIntakeCase,
+  saveIntakeCase,
+} from "@/lib/decision-intake/store";
 import {
   INTAKE_SLOT_CATALOG,
   type IntakeCase,
@@ -373,6 +378,12 @@ export async function PATCH(
     const saved = await saveIntakeCase(updated);
     return NextResponse.json({ ...buildCaseResponse(saved), ...extra });
   } catch (err) {
+    if (err instanceof CloudDatabaseOfflineError) {
+      return NextResponse.json(
+        { error: err.message, code: "CLOUD_DB_OFFLINE", storage: "browser_local" },
+        { status: 503 },
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "บันทึกข้อมูลไม่สำเร็จ" },
       { status: 500 },

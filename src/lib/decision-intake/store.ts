@@ -6,7 +6,20 @@ import type { IntakeCase, IntakeCaseSummary } from "./types";
 const TABLE_NAME = "gpc_decision_intake_cases";
 const FALLBACK_FILE = path.join(process.cwd(), ".state", "decision-intake-cases.json");
 
+export type StorageBackend = "postgresql" | "local_file" | "browser_local";
+
+export class CloudDatabaseOfflineError extends Error {
+  constructor() {
+    super("ฐานข้อมูล PostgreSQL บนเซิร์ฟเวอร์ยังไม่เชื่อมต่อ (ระบบจะสลับเก็บในเบราว์เซอร์ให้อัตโนมัติ)");
+    this.name = "CloudDatabaseOfflineError";
+  }
+}
+
 let tableEnsured = false;
+
+function isVercelReadOnlyEnv(): boolean {
+  return Boolean(process.env.VERCEL);
+}
 
 function hasUsableDatabaseUrl(): boolean {
   const url = (process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim();
@@ -32,6 +45,7 @@ async function ensurePostgresTable(): Promise<boolean> {
 }
 
 async function readFallbackFile(): Promise<Record<string, IntakeCase>> {
+  if (isVercelReadOnlyEnv()) return {};
   try {
     const raw = await fs.readFile(FALLBACK_FILE, "utf8");
     const parsed = JSON.parse(raw);
@@ -42,8 +56,29 @@ async function readFallbackFile(): Promise<Record<string, IntakeCase>> {
 }
 
 async function writeFallbackFile(data: Record<string, IntakeCase>): Promise<void> {
+  if (isVercelReadOnlyEnv()) {
+    throw new CloudDatabaseOfflineError();
+  }
   await fs.mkdir(path.dirname(FALLBACK_FILE), { recursive: true });
   await fs.writeFile(FALLBACK_FILE, JSON.stringify(data, null, 2), "utf8");
+}
+
+export function compactCaseForStorage(caseData: IntakeCase): IntakeCase {
+  // Strip verbose per-line OCR arrays from stored pages so 80+ page PDFs stay compact (<300 KB)
+  return {
+    ...caseData,
+    documents: (caseData.documents || []).map((d) => ({
+      ...d,
+      pages: (d.pages || []).map((p) => ({
+        pageNo: p.pageNo,
+        extractionMode: p.extractionMode,
+        avgConfidence: p.avgConfidence,
+        // Keep per-page text only when document is <= 20 pages; larger docs use doc.rawText/editedText
+        text: (d.pages?.length || 0) <= 20 ? p.text : "",
+        lines: [],
+      })),
+    })),
+  };
 }
 
 export function summarizeIntakeCase(c: IntakeCase): IntakeCaseSummary {
@@ -68,17 +103,13 @@ export function summarizeIntakeCase(c: IntakeCase): IntakeCaseSummary {
   };
 }
 
-export async function getStorageBackendName(): Promise<"postgresql" | "local_file"> {
-  return (await ensurePostgresTable()) ? "postgresql" : "local_file";
-}
-
 export async function listIntakeCases(query = ""): Promise<{
   cases: IntakeCaseSummary[];
-  storage: "postgresql" | "local_file";
+  storage: StorageBackend;
 }> {
   const q = query.trim().toLowerCase();
   let all: IntakeCase[] = [];
-  let storage: "postgresql" | "local_file" = "local_file";
+  let storage: StorageBackend = isVercelReadOnlyEnv() ? "browser_local" : "local_file";
 
   if (await ensurePostgresTable()) {
     try {
@@ -88,10 +119,12 @@ export async function listIntakeCases(query = ""): Promise<{
       all = rows.map((r) => (typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload));
       storage = "postgresql";
     } catch {
-      const map = await readFallbackFile();
-      all = Object.values(map);
+      if (!isVercelReadOnlyEnv()) {
+        const map = await readFallbackFile();
+        all = Object.values(map);
+      }
     }
-  } else {
+  } else if (!isVercelReadOnlyEnv()) {
     const map = await readFallbackFile();
     all = Object.values(map);
   }
@@ -123,7 +156,7 @@ export async function getIntakeCase(id: string): Promise<IntakeCase | null> {
       const p = rows[0].payload;
       return typeof p === "string" ? JSON.parse(p) : p;
     } catch {
-      // Fallback below
+      if (isVercelReadOnlyEnv()) return null;
     }
   }
   const map = await readFallbackFile();
@@ -131,7 +164,7 @@ export async function getIntakeCase(id: string): Promise<IntakeCase | null> {
 }
 
 export async function saveIntakeCase(caseData: IntakeCase): Promise<IntakeCase> {
-  const stamped: IntakeCase = { ...caseData, updatedAt: new Date().toISOString() };
+  const stamped = compactCaseForStorage({ ...caseData, updatedAt: new Date().toISOString() });
   if (await ensurePostgresTable()) {
     try {
       await prisma.$executeRawUnsafe(
@@ -143,8 +176,13 @@ export async function saveIntakeCase(caseData: IntakeCase): Promise<IntakeCase> 
       );
       return stamped;
     } catch {
-      // Fallback below
+      if (isVercelReadOnlyEnv()) {
+        throw new CloudDatabaseOfflineError();
+      }
     }
+  }
+  if (isVercelReadOnlyEnv()) {
+    throw new CloudDatabaseOfflineError();
   }
   const map = await readFallbackFile();
   map[stamped.id] = stamped;
@@ -161,8 +199,13 @@ export async function deleteIntakeCase(id: string): Promise<boolean> {
       );
       return Number(count) > 0;
     } catch {
-      // Fallback below
+      if (isVercelReadOnlyEnv()) {
+        throw new CloudDatabaseOfflineError();
+      }
     }
+  }
+  if (isVercelReadOnlyEnv()) {
+    throw new CloudDatabaseOfflineError();
   }
   const map = await readFallbackFile();
   if (!map[id]) return false;

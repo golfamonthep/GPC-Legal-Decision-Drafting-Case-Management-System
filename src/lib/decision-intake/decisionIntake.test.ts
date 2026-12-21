@@ -105,6 +105,29 @@ test("Proofreader & Numeric Integrity catch real ก.พ.ค.ตร. typos, abno
   assert.ok(auditsA.some((a) => a.severity === "critical" && a.rawValue.includes("๓๑ กุมภาพันธ์")));
   assert.ok(auditsA.some((a) => a.severity === "warning" && a.rawValue.includes("๕๙")));
 
+  // Historical statute year (พ.ศ. ๒๕๐๒) must NOT false-alarm as critical, while วาระประจำปี ๒๕๐๘ MUST
+  const statuteAudits = extractNumericAudits(
+    "doc_stat",
+    [
+      {
+        pageNo: 1,
+        extractionMode: "digital_pdf",
+        avgConfidence: 1,
+        text: "ตามพระราชบัญญัติวิธีพิจารณา พ.ศ. ๒๕๐๒ มาตรา ๑๐ แต่วาระประจำปี ๒๕๐๘",
+        lines: [],
+      },
+    ],
+    2569,
+  );
+  assert.equal(
+    statuteAudits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๒")),
+    false,
+  );
+  assert.equal(
+    statuteAudits.some((a) => a.severity === "critical" && a.rawValue.includes("๒๕๐๘")),
+    true,
+  );
+
   const auditsB = extractNumericAudits(
     "doc_b",
     [
