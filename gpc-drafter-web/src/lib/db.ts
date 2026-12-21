@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { get as blobGet, put as blobPut } from "@vercel/blob";
 import { Pool } from "pg";
 import { hashPassword, MAX_USERS_LIMIT, verifyPassword } from "./auth";
 import type {
@@ -12,7 +13,7 @@ import type {
   UserRole,
 } from "./types";
 
-export type StorageBackend = "postgresql" | "local_file" | "browser_local";
+export type StorageBackend = "postgresql" | "vercel_blob" | "local_file" | "browser_local";
 
 export class CloudDbOfflineError extends Error {
   constructor() {
@@ -42,12 +43,17 @@ interface LocalStoreFile {
 }
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), "data", "drafter-store.json");
+const BLOB_STORE_PATH = "gpc-drafter/store-v1.json";
 
 let pgPool: Pool | null = null;
 let pgSchemaReady = false;
 
+function hasBlobStore(): boolean {
+  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || "").trim());
+}
+
 function isVercelReadOnly(): boolean {
-  return Boolean(process.env.VERCEL);
+  return Boolean(process.env.VERCEL) && !hasBlobStore();
 }
 
 function getDatabaseUrl(): string {
@@ -133,35 +139,40 @@ async function bootstrapInitialAdminPg(pool: Pool): Promise<void> {
   );
 }
 
+async function readRawStoreText(): Promise<string | null> {
+  if (hasBlobStore()) {
+    try {
+      const res = await blobGet(BLOB_STORE_PATH, { access: "private", useCache: false });
+      if (!res || res.statusCode !== 200 || !res.stream) return null;
+      return await new Response(res.stream).text();
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return await fs.readFile(LOCAL_STORE_PATH, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 async function readLocalStore(): Promise<LocalStoreFile> {
   if (isVercelReadOnly()) return { users: [], cases: {}, audits: [] };
-  try {
-    const raw = await fs.readFile(LOCAL_STORE_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LocalStoreFile>;
-    const store: LocalStoreFile = {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      cases: parsed.cases && typeof parsed.cases === "object" ? parsed.cases : {},
-      audits: Array.isArray(parsed.audits) ? parsed.audits : [],
-    };
-    if (store.users.length === 0) {
-      const cfg = getBootstrapAdminConfig();
-      if (cfg) {
-        store.users.push({
-          id: `usr_${crypto.randomBytes(6).toString("hex")}`,
-          username: cfg.username,
-          displayName: cfg.displayName,
-          role: "ADMIN",
-          passwordHash: hashPassword(cfg.password),
-          isActive: true,
-          lastLoginAt: null,
-          createdAt: new Date().toISOString(),
-        });
-        await writeLocalStore(store);
-      }
+  const raw = await readRawStoreText();
+  let parsed: Partial<LocalStoreFile> = {};
+  if (raw) {
+    try {
+      parsed = JSON.parse(raw) as Partial<LocalStoreFile>;
+    } catch {
+      parsed = {};
     }
-    return store;
-  } catch {
-    const store: LocalStoreFile = { users: [], cases: {}, audits: [] };
+  }
+  const store: LocalStoreFile = {
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    cases: parsed.cases && typeof parsed.cases === "object" ? parsed.cases : {},
+    audits: Array.isArray(parsed.audits) ? parsed.audits : [],
+  };
+  if (store.users.length === 0) {
     const cfg = getBootstrapAdminConfig();
     if (cfg) {
       store.users.push({
@@ -176,14 +187,24 @@ async function readLocalStore(): Promise<LocalStoreFile> {
       });
       await writeLocalStore(store);
     }
-    return store;
   }
+  return store;
 }
 
 async function writeLocalStore(store: LocalStoreFile): Promise<void> {
   if (isVercelReadOnly()) throw new CloudDbOfflineError();
+  const body = JSON.stringify(store, null, hasBlobStore() ? 0 : 2);
+  if (hasBlobStore()) {
+    await blobPut(BLOB_STORE_PATH, body, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+    });
+    return;
+  }
   await fs.mkdir(path.dirname(LOCAL_STORE_PATH), { recursive: true });
-  await fs.writeFile(LOCAL_STORE_PATH, JSON.stringify(store, null, 2), "utf8");
+  await fs.writeFile(LOCAL_STORE_PATH, body, "utf8");
 }
 
 function toPublicUser(u: UserRecord): PublicUser {
@@ -201,6 +222,7 @@ function toPublicUser(u: UserRecord): PublicUser {
 export async function getStorageBackend(): Promise<StorageBackend> {
   const pool = await ensurePgReady();
   if (pool) return "postgresql";
+  if (hasBlobStore()) return "vercel_blob";
   return isVercelReadOnly() ? "browser_local" : "local_file";
 }
 
@@ -348,7 +370,7 @@ export async function listUsers(): Promise<{ users: PublicUser[]; maxUsers: numb
   return {
     users: store.users.map(toPublicUser),
     maxUsers: MAX_USERS_LIMIT,
-    storage: "local_file",
+    storage: hasBlobStore() ? "vercel_blob" : "local_file",
   };
 }
 
@@ -587,7 +609,11 @@ export async function listCases(query = ""): Promise<{
   const q = query.trim().toLowerCase();
   const pool = await ensurePgReady();
   let all: IntakeCase[] = [];
-  let storage: StorageBackend = isVercelReadOnly() ? "browser_local" : "local_file";
+  let storage: StorageBackend = hasBlobStore()
+    ? "vercel_blob"
+    : isVercelReadOnly()
+      ? "browser_local"
+      : "local_file";
 
   if (pool) {
     const res = await pool.query<{ payload: IntakeCase | string }>(

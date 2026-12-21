@@ -807,8 +807,8 @@ export default function DrafterWorkspace() {
   const firstUndraftedDoc = (bundle?.case.documents || []).find((d) => !d.isInDraft);
 
   const storageLabel =
-    storageBackend === "postgresql"
-      ? "เก็บงานส่วนกลาง (แชร์ทีม)"
+    storageBackend === "postgresql" || storageBackend === "vercel_blob"
+      ? "เก็บงานคลาวด์ส่วนกลาง (แชร์ทีม)"
       : storageBackend === "browser_local"
         ? "โหมดสำรองในเบราว์เซอร์"
         : "เก็บงานบนเครื่องเซิร์ฟเวอร์";
