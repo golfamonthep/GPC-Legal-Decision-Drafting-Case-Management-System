@@ -5,6 +5,7 @@ import {
   BlobNotFoundError,
   BlobPreconditionFailedError,
   get as blobGet,
+  head as blobHead,
   put as blobPut,
 } from "@vercel/blob";
 import { Pool } from "pg";
@@ -240,13 +241,32 @@ function isEnoent(err: unknown): boolean {
   return Boolean(err && typeof err === "object" && (err as { code?: string }).code === "ENOENT");
 }
 
-async function readStoreRaw(): Promise<{
+async function readStoreRaw(includeAuthoritativeEtag = false): Promise<{
   store: LocalStoreFile;
   exists: boolean;
   etag: string | null;
 }> {
   if (hasBlobStore()) {
     try {
+      // Authoritative ETag for conditional `ifMatch` writes MUST come from `head()`,
+      // because HTTP `get()` responses may carry a weak/compressed edge ETag (`W/"..."`).
+      let authoritativeEtag: string | null = null;
+      if (includeAuthoritativeEtag) {
+        try {
+          const meta = await blobHead(BLOB_STORE_PATH);
+          authoritativeEtag = meta.etag || null;
+        } catch (headErr) {
+          if (
+            headErr instanceof BlobNotFoundError ||
+            (headErr instanceof Error &&
+              (headErr.name === "BlobNotFoundError" || /not\s*found|404/i.test(headErr.message)))
+          ) {
+            return { store: { users: [], cases: {}, audits: [] }, exists: false, etag: null };
+          }
+          throw headErr;
+        }
+      }
+
       const res = await blobGet(BLOB_STORE_PATH, { access: "private", useCache: false });
       if (!res) {
         return { store: { users: [], cases: {}, audits: [] }, exists: false, etag: null };
@@ -258,7 +278,7 @@ async function readStoreRaw(): Promise<{
       return {
         store: parseValidatedStoreJson(rawText, "Vercel Blob"),
         exists: true,
-        etag: res.blob?.etag || null,
+        etag: authoritativeEtag || res.blob?.etag || null,
       };
     } catch (err) {
       if (err instanceof StoreCorruptError) throw err;
@@ -415,7 +435,7 @@ async function mutateLocalStore<T>(
   return enqueueStoreOp(queueKey, async () => {
     if (hasBlobStore()) {
       for (let attempt = 0; attempt < MAX_BLOB_RETRIES; attempt += 1) {
-        const { store, exists, etag } = await readStoreRaw();
+        const { store, exists, etag } = await readStoreRaw(true);
         const bootstrapped = !exists && ensureBootstrapAdminInMemory(store);
         const { result, dirty = true } = await mutator(store);
         if (!dirty && !bootstrapped) return result;
@@ -426,6 +446,7 @@ async function mutateLocalStore<T>(
             await blobPut(BLOB_STORE_PATH, body, {
               access: "private",
               addRandomSuffix: false,
+              allowOverwrite: true,
               ifMatch: etag,
               contentType: "application/json",
             });
@@ -443,9 +464,12 @@ async function mutateLocalStore<T>(
             err instanceof BlobPreconditionFailedError ||
             (err instanceof Error &&
               (err.name === "BlobPreconditionFailedError" || /precondition|already exists|412/i.test(err.message)));
-          if (isConflict && attempt < MAX_BLOB_RETRIES - 1) {
-            await sleep(40 * (attempt + 1) + Math.floor(Math.random() * 40));
-            continue;
+          if (isConflict) {
+            if (attempt < MAX_BLOB_RETRIES - 1) {
+              await sleep(40 * (attempt + 1) + Math.floor(Math.random() * 40));
+              continue;
+            }
+            throw new VersionConflictError("มีการบันทึกพร้อมกันจำนวนมากบนคลาวด์ กรุณาลองใหม่อีกครั้ง");
           }
           throw err;
         }
