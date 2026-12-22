@@ -29,11 +29,8 @@ import {
   Zap,
   ZoomIn,
   ZoomOut,
-  LogOut,
-  Users,
   RefreshCw,
 } from "lucide-react";
-import AdminUsersModal from "./AdminUsersModal";
 import CaseMetaModal from "./CaseMetaModal";
 import CondensePreviewModal from "./CondensePreviewModal";
 import DraftA4Preview from "./DraftA4Preview";
@@ -149,7 +146,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.7.0");
+  const [appVersion, setAppVersion] = useState("1.8.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -162,8 +159,6 @@ export default function DrafterWorkspace() {
   } | null>(null);
   const lastAutoSyncSuccessRef = useRef<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
-  const [maxUsers, setMaxUsers] = useState(10);
-  const [adminModalOpen, setAdminModalOpen] = useState(false);
 
   // Runtime & Storage State
   const [storageBackend, setStorageBackend] = useState<string>("loading");
@@ -276,11 +271,7 @@ export default function DrafterWorkspace() {
     const res = await fetch(`/api/cases${q ? `?q=${encodeURIComponent(q)}` : ""}`, {
       cache: "no-store",
     });
-    if (res.status === 401) {
-      window.location.assign("/login");
-      return;
-    }
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       const backend = String(data.storage || "local_file");
       setStorageBackend(backend);
@@ -345,11 +336,7 @@ export default function DrafterWorkspace() {
           signal: controller.signal,
         });
         if (seq !== caseLoadSeqRef.current) return null;
-        if (res.status === 401) {
-          window.location.assign("/login?expired=1");
-          return null;
-        }
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (seq !== caseLoadSeqRef.current) return null;
         if (!res.ok) {
           setBundle(null);
@@ -386,24 +373,26 @@ export default function DrafterWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [safetyGuard, modalOpen]);
 
-  // Load active legal officer session + runtime capabilities
+  // Load active legal officer profile + runtime capabilities (direct open access)
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
-      .then(async (r) => {
-        if (r.status === 401) {
-          window.location.assign("/login?expired=1");
-          return null;
-        }
-        return r.json();
-      })
+      .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!d?.user) return;
+        if (!d?.user) {
+          setMe({
+            id: "portal_user",
+            username: "gpc",
+            displayName: "ฝ่ายนิติกร ก.พ.ค.ตร.",
+            role: "OFFICER",
+          });
+          void refreshCases();
+          return;
+        }
         setMe(d.user as MeUser);
         const isLocal = Boolean(d.localOfficerMode);
         setLocalOfficerMode(isLocal);
         if (d.appVersion) setAppVersion(String(d.appVersion));
         if (d.officerConfig) setOfficerConfig(d.officerConfig as LocalOfficerConfigView);
-        if (d.maxUsers) setMaxUsers(Number(d.maxUsers));
         if (d.storage) setStorageBackend(String(d.storage));
         if (d.ocr) {
           setOcrCaps({
@@ -422,7 +411,15 @@ export default function DrafterWorkspace() {
             .catch(() => {});
         }
       })
-      .catch(() => window.location.assign("/login"));
+      .catch(() => {
+        setMe({
+          id: "portal_user",
+          username: "gpc",
+          displayName: "ฝ่ายนิติกร ก.พ.ค.ตร.",
+          role: "OFFICER",
+        });
+        void refreshCases();
+      });
   }, [refreshCases]);
 
   // Automatic silent background sync whenever internet is connected (Local Officer Mode)
@@ -569,11 +566,6 @@ export default function DrafterWorkspace() {
     } finally {
       if (seq === pdfInspectSeqRef.current) setUpInspectingPdf(false);
     }
-  }
-
-  async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.assign("/login");
   }
 
   // ---------- Case CRUD ----------
@@ -1694,9 +1686,9 @@ export default function DrafterWorkspace() {
             </div>
           </div>
 
-          {/* System Shortcuts */}
-          <div className="mt-3 border-t border-slate-200/80 pt-3">
-            {localOfficerMode ? (
+          {/* System Shortcuts (Local Officer PC) */}
+          {localOfficerMode && (
+            <div className="mt-3 border-t border-slate-200/80 pt-3">
               <button
                 type="button"
                 onClick={() => setOfficerSettingsOpen(true)}
@@ -1705,17 +1697,8 @@ export default function DrafterWorkspace() {
                 <Settings className="h-4 w-4 shrink-0 text-[#b91c1c]" />
                 <span className="truncate">ตั้งค่าและซิงค์เครื่องนิติกร</span>
               </button>
-            ) : me.role === "ADMIN" ? (
-              <button
-                type="button"
-                onClick={() => setAdminModalOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-              >
-                <Users className="h-4 w-4 shrink-0 text-[#b91c1c]" />
-                <span className="truncate">จัดการบัญชีผู้ใช้ ({toThaiDigits(String(maxUsers))})</span>
-              </button>
-            ) : null}
-          </div>
+            </div>
+          )}
         </nav>
 
         {/* Bottom Left: Theme Switcher + Compact High-Contrast Patron Card */}
@@ -1893,28 +1876,9 @@ export default function DrafterWorkspace() {
                     {customIappKey ? "เปลี่ยนคีย์สแกน" : "ใส่คีย์สแกน"}
                   </button>
                 )}
-                {me.role === "ADMIN" && (
-                  <button
-                    type="button"
-                    onClick={() => setAdminModalOpen(true)}
-                    className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold"
-                  >
-                    <Users className="h-3.5 w-3.5" />
-                    จัดการระบบ
-                  </button>
-                )}
                 <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 md:inline-block">
                   {me.displayName}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  title="ออกจากระบบ"
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  ออก
-                </button>
               </>
             )}
 
@@ -3831,15 +3795,6 @@ export default function DrafterWorkspace() {
           onClose={() => setModalOpen(false)}
           onSubmit={handleSaveCaseModal}
           onDelete={() => void handleDeleteCase()}
-        />
-      )}
-
-      {/* Admin 10-User Management Modal */}
-      {adminModalOpen && me.role === "ADMIN" && (
-        <AdminUsersModal
-          currentUserId={me.id}
-          onClose={() => setAdminModalOpen(false)}
-          onNotify={notify}
         />
       )}
 

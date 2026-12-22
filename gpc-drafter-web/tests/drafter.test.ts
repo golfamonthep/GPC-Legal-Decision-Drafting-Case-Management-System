@@ -1072,3 +1072,78 @@ test("True A4 Print-Ready Pagination (v1.4.2): multi-page Thai splitting, page n
   const allSigs = pages.flatMap((p) => p.items).filter((it) => it.kind === "signature");
   assert.equal(allSigs.length, 7, "All 7 commissioner signatures must be preserved intact");
 });
+
+test("Direct Open Access (v1.8.0): /login redirects to /, passwordless OFFICER session, sync token stays protected", async () => {
+  const { NextRequest } = await import("next/server");
+  const { default: proxy } = await import("../src/proxy");
+  const { getActiveSession } = await import("../src/lib/sessionServer");
+  const { GET: syncInfoGet } = await import("../src/app/api/sync/info/route");
+  const { GET: usersGet } = await import("../src/app/api/users/route");
+  const { POST: syncPushPost } = await import("../src/app/api/sync/push/route");
+
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+
+  try {
+    process.env.PORTAL_SYNC_TOKEN = "super-secret-v180-sync-token";
+
+    // 1. Web Portal Mode (VERCEL=1, LOCAL_OFFICER_MODE=0): no login gate, /login -> / (302)
+    process.env.VERCEL = "1";
+    process.env.LOCAL_OFFICER_MODE = "0";
+
+    const loginRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/login?expired=1"));
+    assert.equal(loginRes.status, 302);
+    assert.equal(new URL(loginRes.headers.get("location") || "").pathname, "/");
+
+    const homeRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/"));
+    assert.equal(homeRes.status, 200);
+
+    const apiCasesRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/api/cases"));
+    assert.equal(apiCasesRes.status, 200);
+
+    const webSession = await getActiveSession(new NextRequest("https://gpc-drafter-web.vercel.app/"));
+    assert.equal(webSession.role, "OFFICER", "Web portal open session must be non-ADMIN");
+    assert.equal(webSession.uid, "portal_user");
+
+    // Security: /api/sync/info NEVER leaks PORTAL_SYNC_TOKEN even on web portal
+    const webSyncInfo = await syncInfoGet(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/info"),
+    );
+    assert.equal(webSyncInfo.status, 403);
+    assert.equal(webSyncInfo.headers.get("cache-control"), "no-store");
+    const webSyncText = await webSyncInfo.text();
+    assert.equal(webSyncText.includes("super-secret-v180-sync-token"), false);
+
+    // Security: Admin-only /api/users remains blocked (403)
+    const usersRes = await usersGet(new NextRequest("https://gpc-drafter-web.vercel.app/api/users"));
+    assert.equal(usersRes.status, 403);
+
+    // Security: /api/sync/push still requires valid x-sync-token
+    const badPushRes = await syncPushPost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/push", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": "wrong-token" },
+        body: JSON.stringify({ case: { id: "c1" } }),
+      }),
+    );
+    assert.equal(badPushRes.status, 401);
+
+    // 2. Local Desktop Officer Mode (LOCAL_OFFICER_MODE=1, no VERCEL)
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    const localSession = await getActiveSession(new NextRequest("http://127.0.0.1:3010/"));
+    assert.equal(localSession.role, "OFFICER");
+    assert.equal(localSession.uid, "local_officer");
+
+    const localSyncInfo = await syncInfoGet(new NextRequest("http://127.0.0.1:3010/api/sync/info"));
+    assert.equal(localSyncInfo.status, 403);
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+  }
+});
