@@ -8,3 +8,8 @@ data/
 *.log
 __pycache__/
 *.pyc
+installer/dist/
+installer/staging/
+installer/cache/
+*.exe
+*.zip

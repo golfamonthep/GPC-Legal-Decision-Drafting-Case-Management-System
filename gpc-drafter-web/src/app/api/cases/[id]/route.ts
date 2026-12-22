@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleCaseAutoSync } from "@/lib/autoSync";
 import { applyCaseAction, buildCaseBundle, CaseActionError } from "@/lib/caseActions";
 import {
   CloudDbOfflineError,
@@ -120,6 +121,7 @@ export async function PATCH(
         detail: auditDetail,
       });
     }
+    scheduleCaseAutoSync(saved.id);
     return NextResponse.json({ ...buildCaseBundle(saved), ...extra });
   } catch (err) {
     return mapDbError(err, "บันทึกข้อมูลไม่สำเร็จ");

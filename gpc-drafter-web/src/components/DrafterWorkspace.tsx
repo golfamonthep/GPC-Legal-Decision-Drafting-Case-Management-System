@@ -133,10 +133,17 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.1.0");
+  const [appVersion, setAppVersion] = useState("1.3.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
+  const [autoSyncStatus, setAutoSyncStatus] = useState<{
+    enabled: boolean;
+    state: "idle" | "syncing" | "synced" | "offline" | "conflict" | "error";
+    pendingCount: number;
+    lastSuccessAt: string | null;
+  } | null>(null);
+  const lastAutoSyncSuccessRef = useRef<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [maxUsers, setMaxUsers] = useState(10);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -395,6 +402,81 @@ export default function DrafterWorkspace() {
       })
       .catch(() => window.location.assign("/login"));
   }, [refreshCases]);
+
+  // Automatic silent background sync whenever internet is connected (Local Officer Mode)
+  useEffect(() => {
+    if (!localOfficerMode) return;
+    let cancelled = false;
+
+    const applyStatus = (st: {
+      enabled?: boolean;
+      state?: "idle" | "syncing" | "synced" | "offline" | "conflict" | "error";
+      pendingCount?: number;
+      lastSuccessAt?: string | null;
+      lastSyncedCount?: number;
+    } | null) => {
+      if (cancelled || !st || typeof st !== "object") return;
+      setAutoSyncStatus({
+        enabled: Boolean(st.enabled),
+        state: st.state || "idle",
+        pendingCount: Number(st.pendingCount || 0),
+        lastSuccessAt: st.lastSuccessAt || null,
+      });
+      if (st.lastSuccessAt && st.lastSuccessAt !== lastAutoSyncSuccessRef.current) {
+        const hadPrev = lastAutoSyncSuccessRef.current !== null;
+        lastAutoSyncSuccessRef.current = st.lastSuccessAt;
+        if (hadPrev || Number(st.lastSyncedCount || 0) > 0) {
+          void refreshCases();
+        }
+      }
+    };
+
+    const triggerSilentSweep = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        fetch("/api/local/sync", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((st) => applyStatus(st ? { ...st, state: "offline" } : null))
+          .catch(() => {});
+        return;
+      }
+      fetch("/api/local/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syncAllPending: true }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(applyStatus)
+        .catch(() => {});
+    };
+
+    const pollStatus = () => {
+      fetch("/api/local/sync", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(applyStatus)
+        .catch(() => {});
+    };
+
+    triggerSilentSweep();
+    const onOnline = () => triggerSilentSweep();
+    const onOffline = () => {
+      setAutoSyncStatus((prev) => (prev ? { ...prev, state: "offline" } : prev));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") triggerSilentSweep();
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    document.addEventListener("visibilitychange", onVisibility);
+    const intervalId = window.setInterval(pollStatus, 30_000);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [localOfficerMode, refreshCases]);
 
   // Active document selector (syncs review form imperatively — zero effect cascading)
   const activeDoc: IntakeDocument | null = useMemo(() => {
@@ -1202,6 +1284,45 @@ export default function DrafterWorkspace() {
             </span>
             {localOfficerMode ? (
               <>
+                {autoSyncStatus?.enabled && (
+                  <span
+                    title={
+                      autoSyncStatus.state === "offline"
+                        ? "ทำงานออฟไลน์ได้ปกติ — เมื่อเชื่อมต่ออินเทอร์เน็ตจะอัปโหลดขึ้นเว็บท่านกรรมการให้อัตโนมัติ"
+                        : "ซิงค์งานขึ้นเว็บท่านกรรมการอัตโนมัติทันทีที่มีอินเทอร์เน็ต"
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                      autoSyncStatus.state === "syncing"
+                        ? "border-sky-200 bg-sky-50 text-sky-800"
+                        : autoSyncStatus.state === "offline"
+                          ? "border-amber-200 bg-amber-50 text-amber-900"
+                          : autoSyncStatus.pendingCount === 0
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-stone-200 bg-stone-50 text-stone-700"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        autoSyncStatus.state === "syncing"
+                          ? "animate-pulse bg-sky-500"
+                          : autoSyncStatus.state === "offline"
+                            ? "bg-amber-500"
+                            : autoSyncStatus.pendingCount === 0
+                              ? "bg-emerald-600"
+                              : "bg-stone-400"
+                      }`}
+                    />
+                    {autoSyncStatus.state === "syncing"
+                      ? "กำลังซิงค์อัตโนมัติ..."
+                      : autoSyncStatus.state === "offline"
+                        ? autoSyncStatus.pendingCount > 0
+                          ? `ออฟไลน์ · รอเน็ต (รอซิงค์ ${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                          : "โหมดออฟไลน์"
+                        : autoSyncStatus.pendingCount > 0
+                          ? `รอซิงค์อัตโนมัติ (${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                          : "ซิงค์อัตโนมัติพร้อม"}
+                  </span>
+                )}
                 {updateInfo?.updateAvailable && (
                   <button
                     type="button"

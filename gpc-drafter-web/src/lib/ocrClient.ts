@@ -27,7 +27,10 @@ function getLocalWorkerUrl(): string {
 function getLocalPythonCandidates(): string[] {
   const localAppData = process.env.LOCALAPPDATA || "";
   const list = [
+    process.env.GPC_BUNDLED_PYTHON || "",
     process.env.LOCAL_PYTHON_EXE || "",
+    path.resolve(process.cwd(), "..", "runtime", "python", "python.exe"),
+    path.resolve(process.cwd(), "runtime", "python", "python.exe"),
     localAppData ? path.join(localAppData, "Programs", "Python", "Python311", "python.exe") : "",
     localAppData ? path.join(localAppData, "Programs", "Python", "Python312", "python.exe") : "",
     localAppData ? path.join(localAppData, "Programs", "Python", "Python313", "python.exe") : "",

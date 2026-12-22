@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { ensureAutoSyncDaemonStarted, scheduleCaseAutoSync } from "@/lib/autoSync";
 import {
   CloudDbOfflineError,
   listCases,
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
   const q = req.nextUrl.searchParams.get("q") || "";
+  ensureAutoSyncDaemonStarted();
   try {
     const { cases, storage } = await listCases(q);
     return NextResponse.json({ cases, storage, slotCatalog: INTAKE_SLOT_CATALOG });
@@ -94,6 +96,7 @@ export async function POST(req: NextRequest) {
       targetId: saved.id,
       detail: `เปิดงานสำนวน: ${saved.petitionerName} (${saved.blackNumber || "ไม่ระบุเลขดำ"})`,
     });
+    scheduleCaseAutoSync(saved.id);
     return NextResponse.json({ case: saved }, { status: 201 });
   } catch (err) {
     if (err instanceof PrimaryDatabaseError) {

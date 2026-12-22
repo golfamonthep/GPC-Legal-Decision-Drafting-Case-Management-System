@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ตัวติดตั้งไฟล์เดียว `.exe` แบบ All-in-One (`GPC-Drafter-Setup-v1.3.0.exe`, 112.96 MB) + ระบบซิงค์อัตโนมัติเมื่อมีอินเทอร์เน็ต (`Auto-Sync`) ใน `gpc-drafter-web` `v1.3.0` (2026-12-22)**:
+  - เพิ่ม `src/lib/autoSync.ts` (ออฟไลน์ ๑๐๐% + ซิงค์ขึ้น `https://gpc-drafter-web.vercel.app` เบื้องหลังอัตโนมัติทันทีที่มีเน็ต), `GPC_STANDALONE_BUILD=1` ใน `next.config.ts`, `GPC_BUNDLED_PYTHON` ใน `ocrClient.ts`, และชุดสร้างตัวติดตั้ง Inno Setup 6 (`installer/`) รวม Node.js 22 LTS + Python 3.11 + 6 OCR wheels + OpenThai 2.2.1 + Standalone App + Desktop Shortcut ไอคอน ก.พ.ค.ตร. (ทดสอบติดตั้งจริง 13.6s แบบตัด `PATH` เครื่อง + OCR + Auto-Sync ขึ้นเว็บจริงผ่านครบ 9/9, `npm test` 10/10)
+
 - **แยกคอมโพเนนต์ `DraftA4Preview.tsx`, `CaseMetaModal.tsx`, `SafetyGuardModal.tsx` ปิด `GPC-27` สมบูรณ์ และรีเช็ก `gpc-drafter-web` `v1.2.0` ครบวงจร (2026-12-22)**:
   - ลดขนาด `DrafterWorkspace.tsx` (-315 บรรทัด), ใส่ `htmlFor`/`id` ครบทุกช่อง, อัปเดต `AUDIT_HANDOFF.md`, ยืนยัน `npm test` 10/10, `lint`/`typecheck` 0 errors, `next build` 21 routes, DOCX XML ครบ (A4/18pt/ตราครุฑ/`thaiNumbers`/7 ท่าน/กัน `pendingConfirmation`), Warm OCR `0.430s`, `stop-officer.bat` PID ownership และ Browser E2E Local+Vercel
 

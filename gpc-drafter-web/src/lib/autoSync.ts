@@ -1,0 +1,458 @@
+import { compactCaseForStorage, getCaseById, listCases, mutateCase, recordAudit } from "./db";
+import { isLocalOfficerMode, MAX_SYNC_PAYLOAD_BYTES, readLocalOfficerConfig } from "./localMode";
+
+export type AutoSyncState = "idle" | "syncing" | "synced" | "offline" | "conflict" | "error";
+
+export interface AutoSyncStatus {
+  enabled: boolean;
+  hasSyncToken: boolean;
+  portalUrl: string;
+  state: AutoSyncState;
+  pendingCount: number;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastSyncedCount: number;
+  lastError: string | null;
+}
+
+export interface SingleCasePushResult {
+  ok: boolean;
+  status: number;
+  code?: string;
+  error?: string;
+  offline?: boolean;
+  portalUrl?: string;
+  caseId?: string;
+  syncedAt?: string;
+  portalVersion?: number;
+  syncedLocalVersion?: number;
+  hasNewerLocalEdits?: boolean;
+  portalVersionConflict?: unknown;
+  portalUpdatedBy?: unknown;
+  portalUpdatedAt?: unknown;
+  byteLength?: number;
+  maxBytes?: number;
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== "string" || value.length < 18) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
+export async function parseStrictJsonResponse(
+  res: Response,
+): Promise<Record<string, unknown> | null> {
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  if (!ct.includes("application/json")) return null;
+  try {
+    const parsed = await res.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function isNetworkOfflineError(err: unknown): boolean {
+  if (!err) return false;
+  const e = err as { name?: string; code?: string; message?: string; cause?: { code?: string } };
+  if (e.name === "AbortError") return true;
+  const code = String(e.code || e.cause?.code || "").toUpperCase();
+  if (
+    [
+      "ENOTFOUND",
+      "EAI_AGAIN",
+      "ECONNREFUSED",
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EHOSTUNREACH",
+      "ENETUNREACH",
+      "UND_ERR_CONNECT_TIMEOUT",
+      "UND_ERR_SOCKET",
+    ].includes(code)
+  ) {
+    return true;
+  }
+  const msg = String(e.message || "").toLowerCase();
+  return (
+    msg.includes("fetch failed") ||
+    msg.includes("network") ||
+    msg.includes("enotfound") ||
+    msg.includes("econnrefused") ||
+    msg.includes("timed out")
+  );
+}
+
+/**
+ * Shared hardened sync sender used by both manual POST /api/local/sync
+ * and automatic background sync whenever internet is available.
+ */
+export async function pushSingleCaseToPortal(
+  caseId: string,
+  options: {
+    forceOverwrite?: boolean;
+    timeoutMs?: number;
+    silentAuditLabel?: string;
+  } = {},
+): Promise<SingleCasePushResult> {
+  const cfg = await readLocalOfficerConfig();
+  if (!cfg.syncToken) {
+    return {
+      ok: false,
+      status: 400,
+      code: "NO_SYNC_TOKEN",
+      error:
+        "ยังไม่ได้ใส่รหัสเชื่อมต่อเว็บท่านกรรมการ (Sync Token) กรุณากดปุ่ม 'ตั้งค่าเครื่อง' ด้านบนเพื่อวางรหัสก่อนส่งงาน",
+    };
+  }
+
+  const found = await getCaseById(caseId);
+  if (!found) {
+    return { ok: false, status: 404, code: "NOT_FOUND", error: "ไม่พบสำนวนนี้ในเครื่อง" };
+  }
+
+  const snapshotLocalVersion = found.version || 1;
+  const payloadCase = compactCaseForStorage(
+    {
+      ...found,
+      syncedByOfficer: cfg.officerName,
+      syncSource: "officer_desktop",
+    },
+    "sync",
+  );
+
+  const serializedBody = JSON.stringify({
+    officerName: cfg.officerName,
+    expectedPortalVersion: found.syncedPortalVersion,
+    forceOverwrite: Boolean(options.forceOverwrite),
+    case: payloadCase,
+  });
+
+  // GPC-24: Measure actual UTF-8 byte length BEFORE sending over HTTPS
+  const byteLength = Buffer.byteLength(serializedBody, "utf8");
+  if (byteLength > MAX_SYNC_PAYLOAD_BYTES) {
+    const mb = (byteLength / (1024 * 1024)).toFixed(2);
+    return {
+      ok: false,
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      error: `สำนวนนี้มีขนาดข้อมูล ${mb} MB เกินเพดานส่งขึ้นเว็บ 4.00 MB — ข้อมูลในเครื่องยังอยู่ครบ สามารถส่งออกไฟล์ Word (.docx) จากเครื่องนี้ได้ทันที`,
+      byteLength,
+      maxBytes: MAX_SYNC_PAYLOAD_BYTES,
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 20_000);
+  try {
+    const res = await fetch(`${cfg.portalUrl}/api/sync/push`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-sync-token": cfg.syncToken,
+      },
+      body: serializedBody,
+      signal: controller.signal,
+    });
+
+    const data = await parseStrictJsonResponse(res);
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof data?.code === "string" ? data.code : undefined,
+        error: String(data?.error || `ส่งงานขึ้นเว็บท่านกรรมการไม่สำเร็จ (HTTP ${res.status})`),
+        portalVersionConflict: data?.portalVersion,
+        portalUpdatedBy: data?.portalUpdatedBy,
+        portalUpdatedAt: data?.portalUpdatedAt,
+      };
+    }
+
+    // GPC-07: Never claim sync succeeded unless remote returns a valid verified receipt!
+    const validReceipt =
+      Boolean(data) &&
+      data?.ok === true &&
+      data?.caseId === found.id &&
+      typeof data?.version === "number" &&
+      Number.isInteger(data.version) &&
+      data.version >= 1 &&
+      isIsoTimestamp(data?.syncedAt);
+
+    if (!validReceipt || !data) {
+      return {
+        ok: false,
+        status: 502,
+        code: "UNVERIFIED_RECEIPT",
+        error:
+          "ส่งคำขอแล้วแต่ไม่ได้รับใบยืนยันการบันทึกที่สมบูรณ์จากเว็บปลายทาง (อาจติดหน้าคั่นเครือข่าย/พร็อกซี) จึงยังไม่เปลี่ยนสถานะเป็นส่งแล้ว",
+      };
+    }
+
+    const syncedAt = String(data.syncedAt);
+    const portalVersion = Number(data.version);
+
+    // GPC-06: Update ONLY sync receipt fields on LATEST local record without bumping version
+    const updatedLocal = await mutateCase(
+      caseId,
+      (latest) => ({
+        ...latest,
+        syncedByOfficer: cfg.officerName,
+        syncedAt,
+        syncedLocalVersion: snapshotLocalVersion,
+        syncedPortalVersion: portalVersion,
+        syncSource: "officer_desktop",
+      }),
+      { bumpVersion: false },
+    );
+
+    await recordAudit({
+      username: "local",
+      displayName: cfg.officerName,
+      action: options.silentAuditLabel || "LOCAL_SYNC_SENT",
+      targetId: found.id,
+      detail: `ส่งขึ้น ${cfg.portalUrl} สำเร็จ (รุ่นเครื่อง ${snapshotLocalVersion} -> รุ่นเว็บ ${portalVersion})`,
+    });
+
+    const hasNewerLocalEdits = Boolean(updatedLocal && updatedLocal.version > snapshotLocalVersion);
+    return {
+      ok: true,
+      status: 200,
+      portalUrl: cfg.portalUrl,
+      caseId: found.id,
+      syncedAt,
+      portalVersion,
+      syncedLocalVersion: snapshotLocalVersion,
+      hasNewerLocalEdits,
+    };
+  } catch (err) {
+    const offline = isNetworkOfflineError(err);
+    return {
+      ok: false,
+      status: offline ? 503 : 502,
+      code: offline ? "OFFLINE" : "NETWORK_ERROR",
+      offline,
+      error: offline
+        ? "ยังไม่ได้เชื่อมต่ออินเทอร์เน็ต — ระบบจะซิงค์ให้อัตโนมัติทันทีที่มีสัญญาณเน็ต"
+        : err instanceof Error
+          ? err.message
+          : "เชื่อมต่อเว็บท่านกรรมการไม่สำเร็จ",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+interface AutoSyncGlobalState {
+  timer?: ReturnType<typeof setInterval>;
+  bootTimer?: ReturnType<typeof setTimeout>;
+  debounceTimers: Map<string, ReturnType<typeof setTimeout>>;
+  inFlight: Promise<AutoSyncStatus> | null;
+  status: AutoSyncStatus;
+}
+
+const g = globalThis as unknown as { __gpcAutoSync?: AutoSyncGlobalState };
+
+function getState(): AutoSyncGlobalState {
+  if (!g.__gpcAutoSync) {
+    g.__gpcAutoSync = {
+      debounceTimers: new Map(),
+      inFlight: null,
+      status: {
+        enabled: false,
+        hasSyncToken: false,
+        portalUrl: "",
+        state: "idle",
+        pendingCount: 0,
+        lastAttemptAt: null,
+        lastSuccessAt: null,
+        lastSyncedCount: 0,
+        lastError: null,
+      },
+    };
+  }
+  return g.__gpcAutoSync;
+}
+
+function isBackgroundAutoSyncAllowed(): boolean {
+  if (!isLocalOfficerMode()) return false;
+  if (process.env.GPC_DRAFTER_DISABLE_CLOUD === "1") return false;
+  if (process.env.NODE_ENV === "test") return false;
+  return true;
+}
+
+async function countPendingCases(): Promise<string[]> {
+  try {
+    const { cases } = await listCases("");
+    return cases
+      .filter((c) => (c.version || 1) > (c.syncedLocalVersion || 0))
+      .map((c) => c.id);
+  } catch {
+    return [];
+  }
+}
+
+export async function getAutoSyncStatus(): Promise<AutoSyncStatus> {
+  const st = getState();
+  const cfg = await readLocalOfficerConfig();
+  const pendingIds = await countPendingCases();
+  const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
+  st.status = {
+    ...st.status,
+    enabled,
+    hasSyncToken: Boolean(cfg.syncToken),
+    portalUrl: cfg.portalUrl,
+    pendingCount: pendingIds.length,
+    state:
+      st.inFlight
+        ? "syncing"
+        : !enabled
+          ? "idle"
+          : pendingIds.length === 0 && st.status.state !== "offline"
+            ? "synced"
+            : st.status.state,
+  };
+  return { ...st.status };
+}
+
+/**
+ * Scans all locally modified cases (version > syncedLocalVersion) and pushes them silently.
+ * Safe to invoke repeatedly — deduplicated via in-memory mutex and stops early when offline.
+ */
+export async function syncAllPendingCases(options: { timeoutMs?: number } = {}): Promise<AutoSyncStatus> {
+  const st = getState();
+  if (st.inFlight) return st.inFlight;
+
+  const run = async (): Promise<AutoSyncStatus> => {
+    const cfg = await readLocalOfficerConfig();
+    const pendingIds = await countPendingCases();
+    const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
+
+    if (!enabled) {
+      st.status = {
+        ...st.status,
+        enabled: false,
+        hasSyncToken: Boolean(cfg.syncToken),
+        portalUrl: cfg.portalUrl,
+        pendingCount: pendingIds.length,
+        state: "idle",
+      };
+      return { ...st.status };
+    }
+
+    if (pendingIds.length === 0) {
+      st.status = {
+        ...st.status,
+        enabled: true,
+        hasSyncToken: true,
+        portalUrl: cfg.portalUrl,
+        pendingCount: 0,
+        state: "synced",
+        lastError: null,
+      };
+      return { ...st.status };
+    }
+
+    st.status = {
+      ...st.status,
+      enabled: true,
+      hasSyncToken: true,
+      portalUrl: cfg.portalUrl,
+      pendingCount: pendingIds.length,
+      state: "syncing",
+      lastAttemptAt: new Date().toISOString(),
+    };
+
+    let syncedNow = 0;
+    let offlineHit = false;
+    let conflictHit = false;
+    let lastError: string | null = null;
+
+    for (const id of pendingIds) {
+      const res = await pushSingleCaseToPortal(id, {
+        forceOverwrite: false,
+        timeoutMs: options.timeoutMs ?? 12_000,
+        silentAuditLabel: "LOCAL_AUTO_SYNC",
+      });
+      if (res.ok) {
+        syncedNow += 1;
+        continue;
+      }
+      if (res.offline) {
+        offlineHit = true;
+        lastError = res.error || "ออฟไลน์";
+        break; // Stop immediately on offline — wait for next online sweep
+      }
+      if (res.code === "PORTAL_CONFLICT") {
+        conflictHit = true;
+        lastError = res.error || "พบรุ่นใหม่กว่าบนเว็บ";
+        continue;
+      }
+      lastError = res.error || "ซิงค์ไม่สำเร็จ";
+    }
+
+    const remainingIds = await countPendingCases();
+    const now = new Date().toISOString();
+    st.status = {
+      enabled: true,
+      hasSyncToken: true,
+      portalUrl: cfg.portalUrl,
+      pendingCount: remainingIds.length,
+      lastAttemptAt: now,
+      lastSuccessAt: syncedNow > 0 ? now : st.status.lastSuccessAt,
+      lastSyncedCount: syncedNow,
+      lastError: remainingIds.length === 0 ? null : lastError,
+      state: offlineHit
+        ? "offline"
+        : conflictHit
+          ? "conflict"
+          : remainingIds.length === 0
+            ? "synced"
+            : lastError
+              ? "error"
+              : "idle",
+    };
+    return { ...st.status };
+  };
+
+  st.inFlight = run().finally(() => {
+    st.inFlight = null;
+  });
+  return st.inFlight;
+}
+
+/**
+ * Debounced trigger called automatically after local case saves/edits/imports.
+ */
+export function scheduleCaseAutoSync(caseId: string, delayMs = 2500): void {
+  if (!isBackgroundAutoSyncAllowed()) return;
+  ensureAutoSyncDaemonStarted();
+  const st = getState();
+  const existing = st.debounceTimers.get(caseId);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    st.debounceTimers.delete(caseId);
+    void syncAllPendingCases();
+  }, delayMs);
+  if (typeof timer.unref === "function") timer.unref();
+  st.debounceTimers.set(caseId, timer);
+}
+
+/**
+ * Starts a single lightweight 45-second background sweep on Local Officer PCs
+ * so offline work automatically uploads as soon as internet reconnects.
+ */
+export function ensureAutoSyncDaemonStarted(): void {
+  if (!isBackgroundAutoSyncAllowed()) return;
+  const st = getState();
+  if (st.timer) return;
+
+  st.bootTimer = setTimeout(() => {
+    void syncAllPendingCases();
+  }, 6_000);
+  if (typeof st.bootTimer.unref === "function") st.bootTimer.unref();
+
+  st.timer = setInterval(() => {
+    void syncAllPendingCases();
+  }, 45_000);
+  if (typeof st.timer.unref === "function") st.timer.unref();
+}

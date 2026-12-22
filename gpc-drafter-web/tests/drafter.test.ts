@@ -727,6 +727,52 @@ test("GPC-07, GPC-19, GPC-24: Reject unverified 200 text/plain sync, reject >4MB
       assert.equal(cloudRes.avg_confidence, null);
       assert.equal(cloudRes.confidence_unknown, true);
       assert.equal(cloudRes.lines[0].confidence, null);
+
+      // 4. Auto-Sync Offline Resilience & Automatic Catch-Up when internet returns
+      const { syncAllPendingCases } = await import("../src/lib/autoSync");
+      const autoCase = await saveCase(makeSampleCase("case_autosync_offline"));
+
+      // Simulate offline (network error) -> must NOT throw, must report state="offline" & keep pending
+      globalThis.fetch = (async () => {
+        const err = new TypeError("fetch failed") as TypeError & { cause?: { code: string } };
+        err.cause = { code: "ENOTFOUND" };
+        throw err;
+      }) as typeof fetch;
+
+      const offlineStatus = await syncAllPendingCases({ timeoutMs: 2000 });
+      assert.equal(offlineStatus.state, "offline");
+      assert.ok(offlineStatus.pendingCount >= 1);
+      const stillPending = await getCaseById(autoCase.id);
+      assert.equal(stillPending?.syncedLocalVersion, undefined);
+
+      // Simulate internet coming back online -> syncs all pending cases cleanly without bumping local version
+      const pushedIds: string[] = [];
+      globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+        const parsed = JSON.parse(String(init?.body || "{}"));
+        const cid = parsed?.case?.id || "unknown";
+        pushedIds.push(cid);
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            caseId: cid,
+            version: 1,
+            syncedAt: new Date().toISOString(),
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch;
+
+      // Remove hugeCase so pending sweep pushes only valid-sized pending cases cleanly
+      const { deleteCaseById } = await import("../src/lib/db");
+      await deleteCaseById(hugeCase.id);
+
+      const onlineStatus = await syncAllPendingCases({ timeoutMs: 2000 });
+      assert.equal(onlineStatus.state, "synced");
+      assert.equal(onlineStatus.pendingCount, 0);
+      assert.ok(pushedIds.includes(autoCase.id));
+      const afterAuto = await getCaseById(autoCase.id);
+      assert.equal(afterAuto?.version, autoCase.version); // bumpVersion: false preserved!
+      assert.equal(afterAuto?.syncedLocalVersion, autoCase.version);
     });
   } finally {
     globalThis.fetch = prevFetch;

@@ -105,7 +105,7 @@ export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
       }
     })(),
     syncToken: getEnvSyncToken(),
-    autoSyncOnDraft: false,
+    autoSyncOnDraft: true,
   };
 
   if (process.env.VERCEL || process.env.VERCEL_ENV) return fallback;
@@ -138,7 +138,8 @@ export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
       officerName: String(parsed.officerName || fallback.officerName).trim() || fallback.officerName,
       portalUrl,
       syncToken: String(parsed.syncToken || fallback.syncToken).trim(),
-      autoSyncOnDraft: Boolean(parsed.autoSyncOnDraft),
+      autoSyncOnDraft:
+        parsed.autoSyncOnDraft !== undefined ? Boolean(parsed.autoSyncOnDraft) : true,
     };
   } catch (err) {
     return {

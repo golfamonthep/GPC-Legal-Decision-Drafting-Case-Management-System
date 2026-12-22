@@ -1,7 +1,16 @@
+import path from "path";
 import type { NextConfig } from "next";
+
+const isStandaloneBuild = process.env.GPC_STANDALONE_BUILD === "1";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  ...(isStandaloneBuild
+    ? {
+        output: "standalone",
+        outputFileTracingRoot: path.join(__dirname),
+      }
+    : {}),
   async headers() {
     return [
       {
