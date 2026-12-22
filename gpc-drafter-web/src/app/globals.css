@@ -1,173 +1,126 @@
 @import "tailwindcss";
 
 :root {
-  --ivory: #f7f5f2;
-  --crimson: #7b1120;
-  --gold: #a6823b;
-  --rule: #ded8ce;
-  --title-font: "Leelawadee UI", "Sarabun", "Tahoma", sans-serif;
+  --exec-canvas: #f8fafc;
+  --exec-surface: #ffffff;
+  --exec-surface-muted: #f1f5f9;
+  --exec-border: #e2e8f0;
+  --exec-border-strong: #cbd5e1;
+  --exec-ink: #09090b;
+  --exec-ink-secondary: #334155;
+  --exec-ink-muted: #64748b;
+  --exec-red-top: #d62839;
+  --exec-red-bottom: #991b1b;
+  --exec-red-deep: #7f1d1d;
 }
 
 @layer base {
-  html, body {
-    font-family: "Sarabun", "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
-    background: var(--ivory);
-    color: #292421;
+  html,
+  body {
+    font-family: "Sarabun", "Leelawadee UI", "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
+    background-color: var(--exec-canvas);
+    color: var(--exec-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
-  ::selection { background: #f4d6da; color: #5e0c17; }
-  button:enabled { cursor: pointer; }
+
+  ::selection {
+    background-color: #fee2e2;
+    color: #7f1d1d;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
 }
 
 :where(a, button, input, select, textarea):focus-visible {
-  outline: 3px solid #91562d;
+  outline: 2px solid #b91c1c;
   outline-offset: 2px;
 }
+
 .font-thai-doc {
   font-family: "TH SarabunPSK", "TH Sarabun New", "TH SarabunIT๙", "Sarabun", serif;
 }
-.agency-masthead {
-  border-top: 5px solid var(--crimson);
-  border-bottom: 1px solid var(--gold);
+
+/* Executive Soft White Bento Card (matches pmspc-pol-gen-wichean light theme) */
+.exec-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1.5rem;
+  box-shadow:
+    0 4px 20px -2px rgba(15, 23, 42, 0.05),
+    0 2px 6px -1px rgba(15, 23, 42, 0.03);
 }
-.brand-name { border-left: 1px solid var(--rule); padding-left: .9rem; }
-.brand-name p { color: #665949; font-size: .75rem; }
-.brand-name h1, .portal-title, .register-heading h2, .registry-intro h2 {
-  font-family: var(--title-font);
-  font-weight: 700;
-  color: var(--crimson);
+
+/* Signature Police Red Gradient Pill (Focal Active / Primary CTA) */
+.exec-red-pill {
+  background-image: linear-gradient(180deg, #d62839 0%, #991b1b 100%);
+  color: #ffffff;
+  box-shadow: 0 5px 16px rgba(185, 28, 28, 0.34);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
 }
-.brand-name h1 { font-size: clamp(1rem, 1.65vw, 1.45rem); line-height: 1.45; }
-.case-register, .case-heading, .registry-welcome, .workflow-rail {
-  border: 1px solid var(--rule);
-  border-radius: .65rem;
-  box-shadow: 0 3px 12px #38250e08;
+
+.exec-red-pill:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 7px 20px rgba(185, 28, 28, 0.42);
 }
-.register-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: .75rem;
+
+.exec-red-pill:active:not(:disabled) {
+  transform: translateY(1px);
 }
-.register-heading h2 { font-size: 1.25rem; }
-.register-heading > span { font-size: .75rem; color: #61574c; }
-.case-heading { border-left: 4px solid var(--gold); }
-.case-heading h2 { font-size: clamp(1.3rem, 2vw, 1.8rem); overflow-wrap: anywhere; }
-.registry-welcome {
-  overflow: hidden;
-  background: #fffdfa;
-  border-top: 3px solid var(--gold);
+
+/* Floating Capsule Navigation Container */
+.exec-capsule {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+  padding: 0.35rem;
+  box-shadow:
+    0 8px 28px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(15, 23, 42, 0.04);
 }
-.registry-intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  min-height: clamp(18rem, 44vh, 28rem);
-  padding: clamp(1.5rem, 5vw, 5rem);
+
+/* 3D Fanned Executive Insight Cards (Hero Deck) */
+.exec-insight-front {
+  background:
+    radial-gradient(65% 55% at 50% 100%, rgba(185, 28, 28, 0.08) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    -8px 16px 34px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.04);
 }
-.registry-intro h2 {
-  font-size: clamp(2.5rem, 4.2vw, 4.75rem);
-  line-height: 1.18;
-  letter-spacing: -.025em;
+
+.exec-insight-back {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05);
 }
-.registry-intro p { margin-top: 1.5rem; max-width: 34ch; color: #625950; line-height: 1.8; }
-.registry-folio {
-  position: relative;
-  width: clamp(8rem, 14vw, 13rem);
-  aspect-ratio: .76;
-  flex: none;
-  transform: rotate(6deg);
-  border: 1px solid #63111c;
-  border-radius: 3px 8px 8px 3px;
-  background: #751826;
-  box-shadow: 9px 15px 20px #4d2c1619;
+
+/* Responsive Review 3-Pane Auditor (no cramping on 1280px laptops) */
+.review-panes > div {
+  min-width: 0;
 }
-.folio-sheet {
-  position: absolute;
-  inset: 4% 6% 5% 4%;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 7%;
-  background: #fffdf7;
-  border: 1px solid #d9ceb5;
-  outline: 1px solid #ccb98d;
-  outline-offset: -7px;
-  transform: rotate(-9deg);
-  box-shadow: 1px 3px 8px #3e291a21;
-}
-.folio-sheet img { width: 36%; }
-.folio-sheet i { width: 54%; height: 1px; background: #d3c6aa; }
-.folio-sheet i:last-child { width: 30%; }
-.welcome-steps, .workflow-rail {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.welcome-steps {
-  margin: 0;
-  padding: 1.2rem clamp(1rem, 3vw, 3rem);
-  border-top: 1px solid var(--rule);
-  background: #f7f3eb;
-  list-style: none;
-}
-.welcome-steps li, .workflow-rail button { display: flex; align-items: center; gap: .65rem; }
-.welcome-steps li { font-size: .88rem; font-weight: 600; }
-.welcome-steps li > span, .step-number {
-  display: grid;
-  flex: none;
-  width: 2.1rem;
-  height: 2.1rem;
-  place-items: center;
-  border: 1px solid #cbb794;
-  border-radius: 50%;
-  background: #fffdf8;
-  color: var(--crimson);
-  font-weight: 700;
-}
-.workflow-rail { background: white; }
-.workflow-rail button {
-  position: relative;
-  padding: 1rem clamp(.55rem, 1.4vw, 1.5rem);
-  text-align: left;
-  border-bottom: 3px solid transparent;
-}
-.workflow-rail button + button::before {
-  content: "";
-  position: absolute;
-  top: 50%; left: -.4rem;
-  width: .8rem;
-  height: 1px;
-  background: var(--gold);
-}
-.workflow-rail button:hover { background: #fbf7f1; }
-.workflow-rail [aria-current="step"] { background: #fbf2f1; border-color: var(--crimson); color: var(--crimson); }
-.workflow-rail [aria-current="step"] .step-number { background: var(--crimson); border-color: var(--crimson); color: white; }
-.step-copy strong, .step-copy small { display: block; }
-.step-copy strong { font-size: .93rem; }
-.step-copy small { margin-top: .2rem; font-size: .76rem; color: #665e57; }
-.slot-card { box-shadow: 0 2px 6px #3b230c06; }
-.slot-card:hover { box-shadow: 0 4px 12px #3b230c10; }
-.review-panes > div { min-width: 0; }
 @media (min-width: 80rem) and (max-width: 95.999rem) {
-  .review-panes > :last-child { grid-column: 1 / -1; height: auto; min-height: 14rem; max-height: 55vh; }
+  .review-panes > :last-child {
+    grid-column: 1 / -1;
+    height: auto;
+    min-height: 14rem;
+    max-height: 55vh;
+  }
 }
-.portal-entry {
-  background: repeating-linear-gradient(135deg, transparent 0 27px, #a6823b0d 27px 28px), var(--ivory);
+
+/* Login Executive Background */
+.exec-login-bg {
+  background:
+    radial-gradient(55% 45% at 50% 0%, rgba(185, 28, 28, 0.06) 0%, rgba(248, 250, 252, 0) 70%),
+    var(--exec-canvas);
 }
-.portal-card { border: 1px solid var(--rule); border-top: 5px solid var(--crimson); border-radius: .65rem; box-shadow: 0 16px 50px #44261815; }
-.portal-title { font-size: clamp(1.4rem, 3vw, 1.75rem); line-height: 1.4; }
-.portal-form { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--gold); }
-[role="dialog"] > div:first-child { border-top: 2px solid var(--gold); }
-@media (max-width: 47.999rem) {
-  .registry-intro { min-height: 14rem; }
-  .registry-folio { width: 20%; }
-  .registry-intro p { font-size: .875rem; }
-  .welcome-steps, .workflow-rail { grid-template-columns: 1fr; }
-  .welcome-steps { gap: .6rem; }
-  .workflow-rail button { padding: .55rem .9rem; border-bottom-width: 0; border-left: 3px solid transparent; }
-  .workflow-rail [aria-current="step"] { border-left-color: var(--crimson); }
-  .workflow-rail button + button::before { display: none; }
-  .step-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
-  .case-register > div.overflow-y-auto { max-height: 11rem; }
+
+/* Consistent Elevated Modal Polish */
+[role="dialog"] > div:first-child {
+  border-radius: 1.5rem;
+  border-color: #e2e8f0;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
 }

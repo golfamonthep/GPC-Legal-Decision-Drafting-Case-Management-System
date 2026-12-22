@@ -2,6 +2,9 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-22)
 
+- **ปรับโฉม `gpc-drafter-web` เป็นเทมเพลต Executive ทันสมัยเรียบหรูตามเว็บหลัก `pmspc-pol-gen-wichean.vercel.app` (`v1.6.0` · `GPC-Drafter-Setup-v1.6.0.exe`) (2026-12-22)**:
+  - อัปเกรด `globals.css`, `layout.tsx`, `login/page.tsx`, `DrafterWorkspace.tsx` (ออฟไลน์ ๑๐๐%): พื้น `#F8FAFC`, การ์ด `.exec-card` `rounded-3xl`, ปุ่มเม็ดแดงไล่เฉด `.exec-red-pill`, แถบซ้ายเต็มความสูงพร้อมรูป พล.ต.อ.วิเชียร + `+ เปิดงานใหม่` จุดเดียว + ทะเบียนสำนวน, แถบค้นหาบนไร้ขอบ, แถบแคปซูลลอย `.exec-capsule` ขั้นตอน ๑–๓, การ์ดซ้อน ๓ มิติ `Drafting Overview` + Bento ๓ คอลัมน์, คงพรีวิวแยกแผ่น A4 และฟังก์ชันหลังบ้านครบ ๑๐๐% (`npm test` 13/13)
+
 - **ยกระดับหน้าตาเว็บไซต์สไตล์ราชการไทย–ตำรวจไทยเรียบหรู ใช้งานง่าย (`gpc-drafter-web` `v1.5.0` · `GPC-Drafter-Setup-v1.5.0.exe`) (2026-12-22)**:
   - ผสานชุดปรับปรุง UI (`globals.css`, `layout.tsx`, `login/page.tsx`, `AdminUsersModal.tsx`, `DrafterWorkspace.tsx`): โทนขาวงาช้าง `#F7F5F2` + แดงเลือดหมูตำรวจ `#7B1120` + ทองหม่น `#A6823B` (ออฟไลน์ ๑๐๐%), หัวเว็บ `agency-masthead`, `ทะเบียนสำนวน` ปุ่มเปิดงานใหม่จุดเดียว, หน้าต้อนรับ `registry-welcome`, แถบขั้นตอน `workflow-rail` ๑→๒→๓, การ์ด ๖ กล่อง `ลงร่าง X/Y`, จอตรวจทาน `review-panes` 1280px ไม่อึดอัด, accessibility (`htmlFor`/`aria-label`/`focus-visible`) ครบ คงแถบ พล.ต.อ.วิเชียร `#660c18` ล่างสุดและแพทเทิร์น A4/Word (`npm test` 13/13)
 

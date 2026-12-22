@@ -9,8 +9,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ChevronsRight,
   CloudUpload,
   Download,
+  FileCheck2,
   FileText,
   Loader2,
   Plus,
@@ -19,6 +21,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Zap,
   ZoomIn,
   ZoomOut,
   LogOut,
@@ -140,7 +143,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.5.0");
+  const [appVersion, setAppVersion] = useState("1.6.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -1219,9 +1222,9 @@ export default function DrafterWorkspace() {
   // ---------- Render: Loading Session ----------
   if (!me) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--ivory)]">
-        <div className="flex items-center gap-3 text-stone-600">
-          <Loader2 className="h-5 w-5 animate-spin text-[#7b1120]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#f8fafc]">
+        <div className="flex items-center gap-3 text-slate-600">
+          <Loader2 className="h-5 w-5 animate-spin text-[#b91c1c]" />
           <span>กำลังโหลด...</span>
         </div>
       </div>
@@ -1281,26 +1284,180 @@ export default function DrafterWorkspace() {
         ? "OCR คลาวด์"
         : "พร้อมตรวจ Word";
 
+  const totalDocsAllCases = cases.reduce((acc, c) => acc + c.docCount, 0);
+  const totalDraftedAllCases = cases.reduce((acc, c) => acc + c.draftedDocCount, 0);
+
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--ivory)]">
-      {/* White & Royal Thai Police Crimson Executive Navbar */}
-      <header className="agency-masthead z-30 bg-white px-4 py-3 lg:sticky lg:top-0 lg:px-7">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#09090b] lg:flex-row">
+      {/* Left Executive Sidebar (matches pmspc-pol-gen-wichean template) */}
+      <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white px-5 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-[296px] lg:border-b-0 lg:border-r">
+        {/* Top Executive Identity Card */}
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-sm">
             <img
-              src="/kpkt-logo.png"
-              alt="ตรา ก.พ.ค.ตร."
-              className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
+              src="/wichian-portrait.png"
+              alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+              className="h-full w-full object-cover object-top"
             />
-            <div className="brand-name">
-              <p>คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ</p>
-              <h1>ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.</h1>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-bold leading-5 text-[#09090b]">
+              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+            </div>
+            <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
+              กรรมการ ก.พ.ค.ตร.
+            </div>
+          </div>
+        </div>
+
+        {/* Single Prominent Police Red Gradient CTA Pill */}
+        <button
+          type="button"
+          onClick={openNewCaseModal}
+          className="exec-red-pill mt-4 flex w-full shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold"
+        >
+          <Plus className="h-4 w-4" />
+          เปิดงานใหม่
+        </button>
+
+        {/* Registry Section Header */}
+        <div className="mt-5 flex shrink-0 items-center justify-between px-1">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            ทะเบียนสำนวน
+          </h2>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            {toThaiDigits(String(cases.length))} สำนวน
+          </span>
+        </div>
+
+        {/* Scrollable Case List */}
+        <div className="mt-2.5 flex max-h-[260px] flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-none">
+          {cases.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-slate-500">
+              {searchQuery.trim() ? "ไม่พบสำนวนที่ตรงกับคำค้น" : "ยังไม่มีสำนวนในทะเบียน"}
+            </div>
+          ) : (
+            cases.map((c) => {
+              const isActive = c.id === activeCaseId;
+              return (
+                <button
+                  key={c.id}
+                  aria-current={isActive ? "true" : undefined}
+                  type="button"
+                  onClick={() => {
+                    if (c.id === activeCaseId) return;
+                    if (dirtyBlockIds.length > 0 || isEditorDirty) {
+                      if (!confirm("มีข้อความที่ยังไม่ได้บันทึก ต้องการสลับไปสำนวนอื่นโดยทิ้งข้อความที่ยังไม่บันทึกหรือไม่?")) {
+                        return;
+                      }
+                    }
+                    dirtyBlockIdsRef.current = new Set();
+                    setDirtyBlockIds([]);
+                    setActiveCaseId(c.id);
+                    setBundle(null);
+                    setActiveDocId(null);
+                    setSelectedSlot(null);
+                    setActiveTab(!localOfficerMode && c.blockCount > 0 ? "draft" : "intake");
+                    void loadCaseBundle(c.id);
+                  }}
+                  className={`rounded-2xl border p-3 text-left transition-all ${
+                    isActive
+                      ? "border-red-200 bg-gradient-to-r from-red-50/90 to-white shadow-xs ring-1 ring-red-500/15"
+                      : "border-transparent bg-white hover:border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        isActive ? "bg-[#c81e2b]" : "bg-slate-300"
+                      }`}
+                    />
+                    <div className="truncate text-sm font-bold text-[#09090b]">
+                      {c.petitionerName}
+                    </div>
+                  </div>
+                  <div className="mt-1 truncate pl-4 text-xs text-slate-500">
+                    {c.blackNumber
+                      ? c.blackNumber.startsWith("รท.")
+                        ? c.blackNumber
+                        : `รท.${c.blackNumber}`
+                      : "ไม่ระบุเลขดำ"}
+                    {c.subject ? ` · ${c.subject}` : ""}
+                  </div>
+                  {c.syncedByOfficer && (
+                    <div className="mt-1 truncate pl-4 text-[11px] font-medium text-[#b91c1c]">
+                      {localOfficerMode
+                        ? `ส่งแล้ว · ${formatThaiShortDateTime(c.syncedAt)}`
+                        : `ส่งโดย: ${c.syncedByOfficer}${c.syncedAt ? ` · ${formatThaiShortDateTime(c.syncedAt)}` : ""}`}
+                    </div>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-1.5 pl-4">
+                    <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                      ไฟล์ {toThaiDigits(String(c.docCount))}
+                    </span>
+                    <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      ลงร่าง {toThaiDigits(String(c.draftedDocCount))}
+                    </span>
+                    {c.pendingAlerts > 0 && (
+                      <span className="whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
+                        ตรวจเลข {toThaiDigits(String(c.pendingAlerts))}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Bottom Left Sidebar Patron Attribution (Clean Executive Style) */}
+        <div className="mt-4 hidden shrink-0 border-t border-slate-100 pt-3.5 text-center lg:block">
+          <div className="text-xs font-bold text-[#09090b]">
+            พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500">กรรมการ ก.พ.ค.ตร.</div>
+          <div className="text-[11px] text-slate-500">
+            ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Executive Column: Top Search Bar + Main Canvas */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
+        {/* Sleek Top Sticky Header Bar */}
+        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <div className="hidden items-center gap-2.5 border-r border-slate-200 pr-4 xl:flex">
+              <img
+                src="/kpkt-logo.png"
+                alt="ตรา ก.พ.ค.ตร."
+                className="h-8 w-8 shrink-0 object-contain"
+              />
+              <span className="whitespace-nowrap text-xs font-bold text-[#09090b]">
+                จัดทำฉบับร่างคำวินิจฉัย <span className="font-normal text-slate-500">ก.พ.ค.ตร.</span>
+              </span>
+            </div>
+
+            {/* Borderless Global Search Input */}
+            <div className="relative flex min-w-[180px] flex-1 items-center">
+              <Search className="pointer-events-none h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                type="search"
+                aria-label="ค้นหาสำนวนตามชื่อหรือเลขดำ"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  void refreshCases(e.target.value);
+                }}
+                placeholder="ค้นหาเลขดำ, ชื่อผู้ร้องทุกข์, เรื่อง..."
+                className="w-full border-0 bg-transparent py-1.5 pl-2.5 pr-2 text-sm text-[#09090b] placeholder:text-slate-400 focus:outline-none"
+              />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-1 py-1 text-xs font-medium text-stone-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+            <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {storageLabel} · {ocrLabel}
             </span>
             {localOfficerMode ? (
@@ -1324,7 +1481,7 @@ export default function DrafterWorkspace() {
                         ? "ทำงานออฟไลน์ได้ปกติ — เมื่อเชื่อมต่ออินเทอร์เน็ตจะอัปโหลดขึ้นเว็บท่านกรรมการให้อัตโนมัติ"
                         : "ซิงค์งานขึ้นเว็บท่านกรรมการอัตโนมัติทันทีที่มีอินเทอร์เน็ต")
                     }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                       autoSyncStatus.state === "syncing"
                         ? "border-sky-200 bg-sky-50 text-sky-800"
                         : autoSyncStatus.state === "conflict"
@@ -1335,7 +1492,7 @@ export default function DrafterWorkspace() {
                               ? "border-amber-200 bg-amber-50 text-amber-900"
                               : autoSyncStatus.pendingCount === 0
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-stone-200 bg-stone-50 text-stone-700"
+                                : "border-slate-200 bg-slate-50 text-slate-700"
                     }`}
                   >
                     <span
@@ -1350,7 +1507,7 @@ export default function DrafterWorkspace() {
                                 ? "bg-amber-500"
                                 : autoSyncStatus.pendingCount === 0
                                   ? "bg-emerald-600"
-                                  : "bg-stone-400"
+                                  : "bg-slate-400"
                       }`}
                     />
                     {autoSyncStatus.state === "syncing"
@@ -1361,10 +1518,10 @@ export default function DrafterWorkspace() {
                           ? "ซิงค์ขัดข้อง · ตรวจตั้งค่า"
                           : autoSyncStatus.state === "offline"
                             ? autoSyncStatus.pendingCount > 0
-                              ? `ออฟไลน์ · รอเน็ต (รอซิงค์ ${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                              ? `ออฟไลน์ · รอซิงค์ ${toThaiDigits(String(autoSyncStatus.pendingCount))}`
                               : "โหมดออฟไลน์"
                             : autoSyncStatus.pendingCount > 0
-                              ? `รอซิงค์อัตโนมัติ (${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                              ? `รอซิงค์ (${toThaiDigits(String(autoSyncStatus.pendingCount))})`
                               : "ซิงค์อัตโนมัติพร้อม"}
                   </button>
                 )}
@@ -1372,7 +1529,7 @@ export default function DrafterWorkspace() {
                   <button
                     type="button"
                     onClick={() => setOfficerSettingsOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
                   >
                     <RefreshCw className="h-3 w-3" />
                     มีอัปเดตใหม่
@@ -1381,9 +1538,9 @@ export default function DrafterWorkspace() {
                 <button
                   type="button"
                   onClick={() => setOfficerSettingsOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-bold text-stone-800 hover:border-[#7b1120] hover:text-[#7b1120]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50"
                 >
-                  <Settings className="h-3.5 w-3.5 text-[#7b1120]" />
+                  <Settings className="h-3.5 w-3.5 text-[#b91c1c]" />
                   {officerConfig?.officerName || me.displayName}
                 </button>
               </>
@@ -1393,28 +1550,29 @@ export default function DrafterWorkspace() {
                   <button
                     type="button"
                     onClick={() => setShowKeyBox((v) => !v)}
-                    className="rounded-full border border-[#7b1120]/25 bg-[#fbf2f3] px-2.5 py-1 text-xs font-semibold text-[#7b1120] hover:bg-[#f6e3e6]"
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     {customIappKey ? "เปลี่ยนคีย์สแกน" : "ใส่คีย์สแกน"}
                   </button>
                 )}
-                <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-stone-800">
-                  {me.displayName}
-                </span>
                 {me.role === "ADMIN" && (
                   <button
                     type="button"
                     onClick={() => setAdminModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#7b1120] px-3 py-1 text-xs font-bold text-white hover:bg-[#5e0c17]"
+                    className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold"
                   >
                     <Users className="h-3.5 w-3.5" />
                     จัดการระบบ
                   </button>
                 )}
+                <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 md:inline-block">
+                  {me.displayName}
+                </span>
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-700 hover:border-[#7b1120] hover:text-[#7b1120]"
+                  title="ออกจากระบบ"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   ออก
@@ -1422,449 +1580,581 @@ export default function DrafterWorkspace() {
               </>
             )}
           </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 p-3 sm:p-5 lg:px-7 lg:py-6">
+        </header>
 
-      {/* Optional temporary iApp API Key drawer for Vercel when env not configured */}
-      {showKeyBox && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          <span className="font-semibold">iApp OpenThai 2.2 API Key (ชั่วคราวในเบราว์เซอร์สำหรับอ่าน PDF สแกนบน Vercel):</span>
-          <input
-            type="password" aria-label="คีย์สแกนชั่วคราว"
-            value={customIappKey}
-            onChange={(e) => setCustomIappKey(e.target.value)}
-            placeholder="วาง iApp API Key ที่นี่..."
-            className="min-w-[240px] flex-1 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm text-slate-900"
-          />
-          <button
-            type="button"
-            onClick={() => setShowKeyBox(false)}
-            className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            บันทึกชั่วคราว
-          </button>
-        </div>
-      )}
-
-      {/* Main Split: Left Case List + Right Active Workspace */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]">
-        {/* Left Sidebar: Persistent Cases */}
-        <aside className="case-register flex min-w-0 flex-col gap-3 self-start bg-white p-4">
-          <div className="register-heading">
-            <h2>ทะเบียนสำนวน</h2>
-            <span>{toThaiDigits(String(cases.length))} สำนวน</span>
-          </div>
-          <button
-            type="button"
-            onClick={openNewCaseModal}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#7b1120] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#5e0c17]"
-          >
-            <Plus className="h-4 w-4" />
-            เปิดงานใหม่
-          </button>
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input
-              type="search"
-              aria-label="ค้นหาสำนวนตามชื่อหรือเลขดำ"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                void refreshCases(e.target.value);
-              }}
-              placeholder="ค้นหาชื่อ / เลขดำ..."
-              className="w-full rounded-lg border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
-            />
-          </div>
-
-          <div className="flex max-h-[68vh] flex-1 flex-col gap-2 overflow-y-auto">
-            {cases.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">
-                {searchQuery.trim() ? "ไม่พบสำนวนที่ตรงกับคำค้น" : "ยังไม่มีสำนวนในทะเบียน"}
+        {/* Main Workspace Content */}
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1440px] space-y-6">
+            {/* Optional temporary iApp API Key drawer for Vercel when env not configured */}
+            {showKeyBox && (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <span className="font-semibold">
+                  iApp OpenThai 2.2 API Key (ชั่วคราวในเบราว์เซอร์สำหรับอ่าน PDF สแกนบน Vercel):
+                </span>
+                <input
+                  type="password"
+                  aria-label="คีย์สแกนชั่วคราว"
+                  value={customIappKey}
+                  onChange={(e) => setCustomIappKey(e.target.value)}
+                  placeholder="วาง iApp API Key ที่นี่..."
+                  className="min-w-[240px] flex-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKeyBox(false)}
+                  className="rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white"
+                >
+                  บันทึกชั่วคราว
+                </button>
               </div>
-            ) : (
-              cases.map((c) => {
-                const isActive = c.id === activeCaseId;
-                return (
-                  <button
-                    key={c.id}
-                    aria-current={isActive ? "true" : undefined}
-                    type="button"
-                    onClick={() => {
-                      if (c.id === activeCaseId) return;
-                      if (dirtyBlockIds.length > 0 || isEditorDirty) {
-                        if (!confirm("มีข้อความที่ยังไม่ได้บันทึก ต้องการสลับไปสำนวนอื่นโดยทิ้งข้อความที่ยังไม่บันทึกหรือไม่?")) {
-                          return;
-                        }
-                      }
-                      dirtyBlockIdsRef.current = new Set();
-                      setDirtyBlockIds([]);
-                      setActiveCaseId(c.id);
-                      setBundle(null);
-                      setActiveDocId(null);
-                      setSelectedSlot(null);
-                      setActiveTab(!localOfficerMode && c.blockCount > 0 ? "draft" : "intake");
-                      void loadCaseBundle(c.id);
-                    }}
-                    className={`rounded-xl border p-3 text-left transition ${
-                      isActive
-                        ? "border-[#dac6c7] bg-[#fbf5f4] shadow-[inset_3px_0_0_#7b1120]"
-                        : "border-stone-200 bg-white hover:border-[#7b1120]/50"
-                    }`}
-                  >
-                    <div className="font-bold text-stone-900">{c.petitionerName}</div>
-                    <div className="mt-0.5 truncate text-xs text-stone-500">
-                      {c.blackNumber
-                        ? c.blackNumber.startsWith("รท.")
-                          ? c.blackNumber
-                          : `รท.${c.blackNumber}`
-                        : "ไม่ระบุเลขดำ"}
-                      {c.subject ? ` · ${c.subject}` : ""}
-                    </div>
-                    {c.syncedByOfficer && (
-                      <div className="mt-1 truncate text-[11px] font-semibold text-[#7b1120]">
-                        {localOfficerMode
-                          ? `ส่งแล้ว · ${formatThaiShortDateTime(c.syncedAt)}`
-                          : `ส่งโดย: ${c.syncedByOfficer}${c.syncedAt ? ` · ${formatThaiShortDateTime(c.syncedAt)}` : ""}`}
-                      </div>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <span className="whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold text-stone-700">
-                        ไฟล์ {toThaiDigits(String(c.docCount))}
-                      </span>
-                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        ลงร่าง {toThaiDigits(String(c.draftedDocCount))}
-                      </span>
-                      {c.pendingAlerts > 0 && (
-                        <span className="whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
-                          ตรวจเลข {toThaiDigits(String(c.pendingAlerts))}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })
             )}
-          </div>
-        </aside>
 
-        {/* Right Main Panel */}
-        <section className="min-w-0 space-y-4">
-          {!bundle ? (
-            loadingCase ? (
-              <div className="flex min-h-[62vh] items-center justify-center rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
-                <div className="flex items-center gap-3 text-sm font-semibold text-stone-600">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#7b1120]" />
-                  <span>กำลังโหลดสำนวน...</span>
-                </div>
-              </div>
-            ) : (
-            <section className="registry-welcome" aria-labelledby="welcome-title">
-              <div className="registry-intro">
-                <div>
-                  <h2 id="welcome-title">จัดทำฉบับร่าง<br />คำวินิจฉัย</h2>
-                  <p>เลือกสำนวนจากทะเบียน หรือกด <strong className="whitespace-nowrap">เปิดงานใหม่</strong> เพื่อเริ่มจัดทำฉบับร่าง</p>
-                </div>
-                <div className="registry-folio" aria-hidden="true">
-                  <div className="folio-sheet"><img src="/kpkt-logo.png" alt="" /><i /><i /><i /></div>
-                </div>
-              </div>
-              <ol className="welcome-steps" aria-label="ขั้นตอนจัดทำฉบับร่าง">
-                {WORKFLOW_STEPS.map((step) => (
-                  <li key={step.id}><span>{step.number}</span>{step.title}</li>
-                ))}
-              </ol>
-            </section>
-            )
-          ) : (
-            <>
-              {/* Case Header Banner */}
-              <div className="case-heading flex flex-wrap items-start justify-between gap-4 bg-white p-5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="whitespace-nowrap rounded-full bg-[#fbf2f3] px-2.5 py-0.5 text-xs font-bold text-[#7b1120]">
-                      {bundle.case.blackNumber
-                        ? `เรื่องดำที่ ${bundle.case.blackNumber.startsWith("รท.") ? bundle.case.blackNumber : "รท." + bundle.case.blackNumber}`
-                        : "ไม่ระบุเลขดำ"}
-                    </span>
-                    <span className="whitespace-nowrap rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-700">
-                      เอกสาร {toThaiDigits(String(bundle.case.documents.length))} · ร่าง{" "}
-                      {toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน
-                    </span>
-                    <span
-                      className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        totalAlerts > 0
-                          ? "bg-red-100 text-red-800"
-                          : "bg-emerald-100 text-emerald-800"
-                      }`}
-                    >
-                      {totalAlerts > 0
-                        ? `ตรวจเลข ${toThaiDigits(String(totalAlerts))} จุด`
-                        : "ไม่มีคำเตือนตัวเลข"}
-                    </span>
-                    {bundle.case.syncedAt && (
-                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                        {localOfficerMode
-                          ? `ส่งขึ้นเว็บแล้ว · ${formatThaiShortDateTime(bundle.case.syncedAt)}`
-                          : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
-                      </span>
-                    )}
-                    {localOfficerMode &&
-                      bundle.case.syncedLocalVersion !== undefined &&
-                      bundle.case.version > bundle.case.syncedLocalVersion && (
-                        <span className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                          มีการแก้ไขใหม่ยังไม่ส่ง
-                        </span>
-                      )}
+            <section className="min-w-0 space-y-6">
+              {!bundle ? (
+                loadingCase ? (
+                  <div className="exec-card flex min-h-[60vh] items-center justify-center p-8 text-center">
+                    <div className="flex items-center gap-3 text-sm font-semibold text-slate-600">
+                      <Loader2 className="h-5 w-5 animate-spin text-[#b91c1c]" />
+                      <span>กำลังโหลดสำนวน...</span>
+                    </div>
                   </div>
-                  <h2 className="mt-1.5 text-xl font-bold text-[#7b1120]">
-                    {bundle.case.petitionerName}
-                  </h2>
-                  {bundle.case.subject && (
-                    <p className="mt-0.5 text-sm text-stone-600">{bundle.case.subject}</p>
-                  )}
-                </div>
-                <div className="flex max-w-full flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => activeCaseId && void loadCaseBundle(activeCaseId)}
-                    title="รีเฟรช"
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-50"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openEditCaseModal}
-                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50"
-                  >
-                    แก้ไขหัวเรื่อง
-                  </button>
-                  {localOfficerMode && (
-                    <button
-                      type="button"
-                      disabled={syncingCase}
-                      onClick={() => void handlePushToPortal()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
-                    >
-                      {syncingCase ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CloudUpload className="h-3.5 w-3.5" />
-                      )}
-                      {syncingCase ? "กำลังส่ง..." : "ส่งขึ้นเว็บท่านกรรมการ"}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleExportDocx}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    ส่งออก Word
-                  </button>
-                </div>
-              </div>
-
-              {/* Cross-Document Discrepancy Warning */}
-              {bundle.discrepancies.length > 0 && (
-                <div className="rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-900">
-                  <div className="flex items-center gap-2 font-bold">
-                    <AlertTriangle className="h-4 w-4 text-red-600" />
-                    พบตัวเลขต่างกัน ๑ หลักข้ามเอกสาร ({toThaiDigits(String(bundle.discrepancies.length))} คู่)
-                  </div>
-                  <ul className="mt-1.5 list-disc pl-5 text-xs">
-                    {bundle.discrepancies.map((d, i) => (
-                      <li key={i}>{d.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Concise Guided Next-Step Bar */}
-              {(() => {
-                if (bundle.case.documents.length === 0) {
-                  return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7b1120]/20 bg-[#fbf2f3] px-4 py-2.5">
-                      <div className="text-sm text-[#7b1120]">
-                        <strong>ถัดไป:</strong> อัปโหลดไฟล์ PDF &ldquo;๑. คำร้องทุกข์&rdquo;
+                ) : (
+                  <div className="space-y-8">
+                    {/* Executive Sub-Header Row: Brand Crest Left + Floating Capsule Steps Right */}
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src="/kpkt-logo.png"
+                          alt="ตราสัญลักษณ์ ก.พ.ค.ตร."
+                          className="h-11 w-11 shrink-0 object-contain"
+                        />
+                        <div>
+                          <div className="text-base font-bold leading-tight text-[#09090b]">
+                            ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
+                          </div>
+                          <div className="mt-0.5 text-xs font-medium text-slate-500">
+                            คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ
+                          </div>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("intake");
-                          openSlotUpload("complaint");
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        อัปโหลดคำร้องทุกข์
-                      </button>
-                    </div>
-                  );
-                }
-                if (firstAlertDoc) {
-                  const slotShort = INTAKE_SLOT_CATALOG[firstAlertDoc.slotType]?.short || "เอกสาร";
-                  return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5">
-                      <div className="text-sm text-amber-950">
-                        <strong>ถัดไป:</strong> ตรวจตัวเลข {toThaiDigits(String(totalAlerts))} จุด ({slotShort})
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          selectDocForReview(firstAlertDoc);
-                          setAuditSubTab("numbers");
-                          setNumFilter("alerts");
-                          setActiveTab("review");
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800"
-                      >
-                        ตรวจตัวเลข
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  );
-                }
-                if (firstUndraftedDoc) {
-                  const slotShort = INTAKE_SLOT_CATALOG[firstUndraftedDoc.slotType]?.short || "เอกสาร";
-                  return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5">
-                      <div className="text-sm text-emerald-950">
-                        <strong>ถัดไป:</strong> นำ &ldquo;{slotShort}&rdquo; ต่อท้ายฉบับร่าง
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleAppendToDraft(firstUndraftedDoc.id, false)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
-                      >
-                        นำลงร่าง
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  );
-                }
-                if (activeTab === "draft") return null;
-                return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5">
-                    <div className="text-sm text-emerald-950">
-                      <strong>พร้อมใช้งาน:</strong> ฉบับร่างครบตามเอกสารที่มีแล้ว
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("draft")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                    >
-                      ดูร่าง &amp; โหลด Word
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })()}
 
-              {/* Workflow stepper */}
-              <nav className="workflow-rail" aria-label="ขั้นตอนจัดทำฉบับร่าง">
-                {WORKFLOW_STEPS.map((step) => (
-                  <button
-                    key={step.id}
-                    type="button"
-                    aria-current={activeTab === step.id ? "step" : undefined}
-                    onClick={() => {
-                      setActiveTab(step.id);
-                      if (step.id === "review" && !activeDocId && bundle.case.documents.length) {
-                        selectDocForReview(bundle.case.documents[0]);
-                      }
-                    }}
-                  >
-                    <span className="step-number">{step.number}</span>
-                    <span className="step-copy">
-                      <strong>{step.title}</strong>
-                      <small>
-                        {step.id === "intake"
-                          ? `นำเข้าแล้ว ${toThaiDigits(String(bundle.case.documents.length))} ไฟล์`
-                          : step.id === "review"
-                            ? totalAlerts > 0
-                              ? `รอตรวจตัวเลข ${toThaiDigits(String(totalAlerts))} จุด`
-                              : "ไม่มีคำเตือนตัวเลข"
-                            : `เนื้อหาร่าง ${toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน`}
-                      </small>
-                    </span>
-                  </button>
-                ))}
-              </nav>
+                      <div
+                        aria-label="ขั้นตอนจัดทำฉบับร่าง"
+                        className="exec-capsule flex flex-wrap items-center gap-1"
+                      >
+                        {WORKFLOW_STEPS.map((step, idx) => (
+                          <span
+                            key={step.id}
+                            className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
+                              idx === 0
+                                ? "exec-red-pill"
+                                : "text-slate-600"
+                            }`}
+                          >
+                            {step.number}. {step.title}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
 
-              {/* TAB 1: 6-Slot Upload & Chronological List */}
-              {activeTab === "intake" && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {sortedSlotEntries.map((slot) => {
-                      const documents = bundle.case.documents.filter((d) => d.slotType === slot.key);
-                      const count = documents.length;
-                      const drafted = documents.filter((d) => d.isInDraft).length;
-                      const isSel = selectedSlot === slot.key;
-                      const isDraggingHere = draggingSlot === slot.key;
-                      return (
-                        <button
-                          type="button"
-                          aria-expanded={isSel}
-                          key={slot.key}
-                          onClick={() => openSlotUpload(slot.key)}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            if (draggingSlot !== slot.key) setDraggingSlot(slot.key);
-                          }}
-                          onDragLeave={() => {
-                            if (draggingSlot === slot.key) setDraggingSlot(null);
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            setDraggingSlot(null);
-                            openSlotUpload(slot.key);
-                            if (e.dataTransfer.files?.[0]) {
-                              void handleSelectUploadFile(e.dataTransfer.files[0]);
-                            }
-                          }}
-                          className={`slot-card flex cursor-pointer flex-col justify-between gap-4 rounded-lg border p-4 text-left transition ${
-                            isDraggingHere
-                              ? "border-[#7b1120] bg-[#fbf2f3] ring-2 ring-[#7b1120]/30"
-                              : isSel
-                                ? "border-[#7b1120] bg-[#fbf2f3]"
-                                : "border-stone-300 bg-white hover:border-[#7b1120] hover:bg-[#faf8f8]"
-                          }`}
-                        >
-                          <span>
-                            <span className="flex items-start justify-between gap-2">
-                              <span className="text-sm font-bold text-[#7b1120]">
-                                {slot.label}
+                    {/* Hero Overview Row: Left Clean Typography + Right 3D Fanned Insight Cards Deck */}
+                    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-12 lg:items-center">
+                      <div className="space-y-2.5 lg:col-span-5">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          GPC DECISION DRAFTER · ทะเบียนสำนวน ก.พ.ค.ตร.
+                        </p>
+                        <h1 className="text-3xl font-bold tracking-tight text-[#09090b] sm:text-4xl">
+                          จัดทำฉบับร่างคำวินิจฉัย
+                        </h1>
+                        <p className="pt-1 text-sm font-medium text-slate-600">
+                          <strong className="font-semibold text-[#09090b] whitespace-nowrap">
+                            พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+                          </strong>{" "}
+                          <span className="text-slate-400">·</span>{" "}
+                          <span>กรรมการ ก.พ.ค.ตร.</span>
+                        </p>
+                        <p className="pt-1 text-sm leading-relaxed text-slate-500">
+                          เลือกสำนวนจากแถบทะเบียนด้านซ้าย หรือกด{" "}
+                          <strong className="font-semibold text-[#09090b] whitespace-nowrap">
+                            เปิดงานใหม่
+                          </strong>{" "}
+                          เพื่อนำเข้าไฟล์ PDF และจัดทำฉบับร่างตามแบบทางการ
+                        </p>
+                      </div>
+
+                      {/* 3D Fanned Insight Deck (Faithful to pmspc-pol-gen-wichean Template) */}
+                      <div className="relative flex items-center justify-start py-4 lg:col-span-7 lg:pl-6 lg:pr-6">
+                        <div className="relative w-full max-w-[540px]">
+                          <div
+                            aria-hidden="true"
+                            className="exec-insight-back pointer-events-none absolute inset-y-5 right-0 hidden w-[64%] translate-x-5 rotate-[11deg] rounded-[1.5rem] p-5 opacity-60 sm:block"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="exec-insight-back pointer-events-none absolute inset-y-3 right-5 hidden w-[68%] translate-x-3 rotate-[7deg] rounded-[1.5rem] p-5 opacity-85 sm:block"
+                          >
+                            <div className="flex justify-end text-slate-400">
+                              <ChevronsRight className="h-4 w-4" />
+                            </div>
+                            <p className="mt-9 text-right text-sm font-medium text-slate-400">
+                              ...ตรวจเลขห้ามผิด
+                            </p>
+                            <p className="mt-1 text-right text-sm font-medium text-slate-400">
+                              ...ส่งออก Word
+                            </p>
+                          </div>
+                          <div
+                            aria-hidden="true"
+                            className="exec-insight-back pointer-events-none absolute inset-y-1.5 right-12 hidden w-[72%] translate-x-1 rotate-[4deg] rounded-[1.5rem] p-5 sm:block"
+                          >
+                            <div className="flex justify-end text-[#dc2626]/70">
+                              <ChevronsRight className="h-4 w-4" />
+                            </div>
+                            <p className="mt-8 text-right text-base font-medium text-slate-400">
+                              ...สรุปความออฟไลน์
+                            </p>
+                            <p className="mt-1 text-right text-base font-medium text-slate-400">
+                              ...พร้อมพิมพ์ A4
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (cases.length > 0) {
+                                const first = cases[0];
+                                setActiveCaseId(first.id);
+                                setActiveTab(!localOfficerMode && first.blockCount > 0 ? "draft" : "intake");
+                                void loadCaseBundle(first.id);
+                              } else {
+                                openNewCaseModal();
+                              }
+                            }}
+                            className="exec-insight-front group/card relative z-10 block w-full rounded-[1.5rem] p-6 text-left transition-transform duration-300 sm:w-[76%] sm:-rotate-[2deg] sm:hover:rotate-0"
+                          >
+                            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Zap className="h-3.5 w-3.5 text-[#dc2626]" aria-hidden="true" />
+                                <span>Drafting Overview</span>
                               </span>
+                              <ChevronsRight
+                                className="h-4 w-4 text-[#dc2626] transition-transform duration-200 group-hover/card:translate-x-1"
+                                aria-hidden="true"
+                              />
+                            </div>
+
+                            <p className="mt-4 text-base font-normal leading-relaxed text-slate-700 sm:text-[19px] sm:leading-[1.45]">
+                              สำนวนในทะเบียนพร้อมดำเนินการ{" "}
+                              <strong className="font-bold text-[#09090b]">
+                                {toThaiDigits(String(cases.length))} สำนวน
+                              </strong>{" "}
+                              <span className="inline-block rounded-md bg-[#991b1b] px-2 py-0.5 text-xs font-bold text-white shadow-xs">
+                                {ocrLabel}
+                              </span>
+                            </p>
+
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-[11px] text-slate-500">
+                              <span>
+                                เอกสารนำเข้า{" "}
+                                <strong className="font-semibold text-[#09090b]">
+                                  {toThaiDigits(String(totalDocsAllCases))} ไฟล์
+                                </strong>{" "}
+                                · ลงร่าง{" "}
+                                <strong className="font-semibold text-[#09090b]">
+                                  {toThaiDigits(String(totalDraftedAllCases))} ส่วน
+                                </strong>
+                              </span>
+                              <span>
+                                {cases.length > 0 ? "คลิกเปิดสำนวนล่าสุด" : "คลิกเริ่มเปิดงานใหม่"}
+                              </span>
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom 3-Column Bento Workflow Cards (matching Case Intelligence row) */}
+                    <div className="space-y-3 pt-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-bold text-[#09090b]">
+                          ขั้นตอนจัดทำฉบับร่างคำวินิจฉัย · ๓ ขั้นตอนสู่ไฟล์ Word พร้อมพิมพ์
+                        </h2>
+                        <span className="hidden text-xs text-slate-400 sm:inline">
+                          รองรับแบบฟอร์มทางการ ก.พ.ค.ตร. ๑๘ pt
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                        {[
+                          {
+                            no: "๑",
+                            title: "นำเข้าเอกสาร PDF",
+                            badge: "๖ กล่อง",
+                            desc: "เลือกเฉพาะหน้า PDF ได้ อ่านด้วย OpenThai 2.2 OCR และตัดหัว-ท้ายเอกสารอัตโนมัติ",
+                          },
+                          {
+                            no: "๒",
+                            title: "ตรวจคำผิดและตัวเลข",
+                            badge: "ออฟไลน์ ๑๐๐%",
+                            desc: "เทียบภาพ PDF ต้นฉบับข้างข้อความ ตรวจตัวเลขห้ามผิดข้ามเอกสาร และสรุปความอัตโนมัติ",
+                          },
+                          {
+                            no: "๓",
+                            title: "ฉบับร่างและ Word",
+                            badge: "A4 พร้อมพิมพ์",
+                            desc: "พรีวิวแยกแผ่น A4 จริงพร้อมเลขหน้าไทย ๒, ๓... และส่งออกไฟล์ Word ๑๘ pt พร้อมตราครุฑ",
+                          },
+                        ].map((card) => (
+                          <div key={card.no} className="exec-card p-6">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-sm font-bold text-[#991b1b]">
+                                  {card.no}
+                                </span>
+                                <h3 className="text-base font-bold text-[#09090b]">{card.title}</h3>
+                              </div>
+                              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                                {card.badge}
+                              </span>
+                            </div>
+                            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                              {card.desc}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <>
+                  {/* Active Case Executive Header + Floating Capsule Workflow Stepper */}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <img
+                        src="/kpkt-logo.png"
+                        alt="ตรา ก.พ.ค.ตร."
+                        className="h-11 w-11 shrink-0 object-contain"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                            {bundle.case.blackNumber
+                              ? `เรื่องดำที่ ${bundle.case.blackNumber.startsWith("รท.") ? bundle.case.blackNumber : "รท." + bundle.case.blackNumber}`
+                              : "ไม่ระบุเลขดำ"}
+                          </span>
+                          <span className="text-xs font-medium text-slate-500">
+                            เอกสาร {toThaiDigits(String(bundle.case.documents.length))} · ร่าง{" "}
+                            {toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน
+                          </span>
+                        </div>
+                        <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight text-[#09090b] sm:text-2xl">
+                          {bundle.case.petitionerName}
+                        </h1>
+                        {bundle.case.subject && (
+                          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                            {bundle.case.subject}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Floating Capsule Workflow Stepper (matching pmspc-pol-gen-wichean Capsule Nav) */}
+                    <nav
+                      className="exec-capsule flex flex-wrap items-center gap-1"
+                      aria-label="ขั้นตอนจัดทำฉบับร่าง"
+                    >
+                      {WORKFLOW_STEPS.map((step) => {
+                        const isActive = activeTab === step.id;
+                        return (
+                          <button
+                            key={step.id}
+                            type="button"
+                            aria-current={isActive ? "step" : undefined}
+                            onClick={() => {
+                              setActiveTab(step.id);
+                              if (step.id === "review" && !activeDocId && bundle.case.documents.length) {
+                                selectDocForReview(bundle.case.documents[0]);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+                              isActive
+                                ? "exec-red-pill"
+                                : "text-slate-600 hover:bg-slate-100 hover:text-[#09090b]"
+                            }`}
+                          >
+                            <span>
+                              {step.number}. {step.title}
+                            </span>
+                            {step.id === "review" && totalAlerts > 0 && (
                               <span
-                                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                                  count === 0
-                                    ? "bg-stone-100 text-stone-600"
-                                    : drafted === count
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-amber-50 text-amber-900"
+                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                  isActive
+                                    ? "bg-white/20 text-white"
+                                    : "bg-red-100 text-red-700"
                                 }`}
                               >
-                                {count > 0 ? `ลงร่าง ${toThaiDigits(String(drafted))}/${toThaiDigits(String(count))}` : "ยังไม่นำเข้า"}
+                                {toThaiDigits(String(totalAlerts))}
                               </span>
-                            </span>
-                            <span className="mt-1 block text-xs text-stone-500">
-                              {isDraggingHere ? "ปล่อยไฟล์เพื่ออัปโหลด" : slot.description}
-                            </span>
-                          </span>
-                          <span className="flex items-center justify-between text-xs font-semibold text-[#7b1120]">
-                            <span className="inline-flex items-center gap-1">
-                              <Upload className="h-3.5 w-3.5" /> อัปโหลด PDF
-                            </span>
-                            <span className="text-stone-500">{slot.actor}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
+                            )}
+                            {step.id === "draft" && bundle.case.draftBlocks.length > 0 && (
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                  isActive
+                                    ? "bg-white/20 text-white"
+                                    : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {toThaiDigits(String(bundle.case.draftBlocks.length))}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </nav>
                   </div>
+
+                  {/* Sleek Action & Status Pill Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                          totalAlerts > 0
+                            ? "bg-red-50 text-red-800"
+                            : "bg-emerald-50 text-emerald-800"
+                        }`}
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5" />
+                        {totalAlerts > 0
+                          ? `ตรวจเลข ${toThaiDigits(String(totalAlerts))} จุด`
+                          : "ไม่มีคำเตือนตัวเลข"}
+                      </span>
+                      {bundle.case.syncedAt && (
+                        <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                          {localOfficerMode
+                            ? `ส่งขึ้นเว็บแล้ว · ${formatThaiShortDateTime(bundle.case.syncedAt)}`
+                            : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
+                        </span>
+                      )}
+                      {localOfficerMode &&
+                        bundle.case.syncedLocalVersion !== undefined &&
+                        bundle.case.version > bundle.case.syncedLocalVersion && (
+                          <span className="whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                            มีการแก้ไขใหม่ยังไม่ส่ง
+                          </span>
+                        )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => activeCaseId && void loadCaseBundle(activeCaseId)}
+                        title="รีเฟรช"
+                        aria-label="รีเฟรชสำนวน"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-[#09090b]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openEditCaseModal}
+                        className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
+                      >
+                        แก้ไขหัวเรื่อง
+                      </button>
+                      {localOfficerMode && (
+                        <button
+                          type="button"
+                          disabled={syncingCase}
+                          onClick={() => void handlePushToPortal()}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          {syncingCase ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CloudUpload className="h-3.5 w-3.5 text-[#b91c1c]" />
+                          )}
+                          {syncingCase ? "กำลังส่ง..." : "ส่งขึ้นเว็บท่านกรรมการ"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleExportDocx}
+                        className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        ส่งออก Word
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Cross-Document Discrepancy Warning */}
+                  {bundle.discrepancies.length > 0 && (
+                    <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                      <div className="flex items-center gap-2 font-bold">
+                        <AlertTriangle className="h-4 w-4 text-red-600" />
+                        พบตัวเลขต่างกัน ๑ หลักข้ามเอกสาร ({toThaiDigits(String(bundle.discrepancies.length))} คู่)
+                      </div>
+                      <ul className="mt-1.5 list-disc pl-5 text-xs">
+                        {bundle.discrepancies.map((d, i) => (
+                          <li key={i}>{d.message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Concise Guided Next-Step Bar */}
+                  {(() => {
+                    if (bundle.case.documents.length === 0) {
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-200/80 bg-red-50/70 px-4 py-3">
+                          <div className="text-sm text-[#7f1d1d]">
+                            <strong>ถัดไป:</strong> อัปโหลดไฟล์ PDF &ldquo;๑. คำร้องทุกข์&rdquo;
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("intake");
+                              openSlotUpload("complaint");
+                            }}
+                            className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            อัปโหลดคำร้องทุกข์
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (firstAlertDoc) {
+                      const slotShort = INTAKE_SLOT_CATALOG[firstAlertDoc.slotType]?.short || "เอกสาร";
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+                          <div className="text-sm text-amber-950">
+                            <strong>ถัดไป:</strong> ตรวจตัวเลข {toThaiDigits(String(totalAlerts))} จุด ({slotShort})
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectDocForReview(firstAlertDoc);
+                              setAuditSubTab("numbers");
+                              setNumFilter("alerts");
+                              setActiveTab("review");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-amber-700 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-amber-800"
+                          >
+                            ตรวจตัวเลข
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (firstUndraftedDoc) {
+                      const slotShort = INTAKE_SLOT_CATALOG[firstUndraftedDoc.slotType]?.short || "เอกสาร";
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
+                          <div className="text-sm text-emerald-950">
+                            <strong>ถัดไป:</strong> นำ &ldquo;{slotShort}&rdquo; ต่อท้ายฉบับร่าง
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleAppendToDraft(firstUndraftedDoc.id, false)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-800"
+                          >
+                            นำลงร่าง
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (activeTab === "draft") return null;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
+                        <div className="text-sm text-emerald-950">
+                          <strong>พร้อมใช้งาน:</strong> ฉบับร่างครบตามเอกสารที่มีแล้ว
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("draft")}
+                          className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold"
+                        >
+                          ดูร่าง &amp; โหลด Word
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  {/* TAB 1: 6-Slot Upload & Chronological List */}
+                  {activeTab === "intake" && (
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {sortedSlotEntries.map((slot) => {
+                          const documents = bundle.case.documents.filter((d) => d.slotType === slot.key);
+                          const count = documents.length;
+                          const drafted = documents.filter((d) => d.isInDraft).length;
+                          const isSel = selectedSlot === slot.key;
+                          const isDraggingHere = draggingSlot === slot.key;
+                          return (
+                            <button
+                              type="button"
+                              aria-expanded={isSel}
+                              key={slot.key}
+                              onClick={() => openSlotUpload(slot.key)}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                if (draggingSlot !== slot.key) setDraggingSlot(slot.key);
+                              }}
+                              onDragLeave={() => {
+                                if (draggingSlot === slot.key) setDraggingSlot(null);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                setDraggingSlot(null);
+                                openSlotUpload(slot.key);
+                                if (e.dataTransfer.files?.[0]) {
+                                  void handleSelectUploadFile(e.dataTransfer.files[0]);
+                                }
+                              }}
+                              className={`exec-card flex cursor-pointer flex-col justify-between gap-4 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                                isDraggingHere
+                                  ? "!border-[#b91c1c] !bg-red-50/70 ring-2 ring-[#b91c1c]/25"
+                                  : isSel
+                                    ? "!border-[#b91c1c] !bg-red-50/40 ring-1 ring-[#b91c1c]/20"
+                                    : "hover:border-red-300"
+                              }`}
+                            >
+                              <span>
+                                <span className="flex items-start justify-between gap-2">
+                                  <span className="text-sm font-bold text-[#09090b]">
+                                    {slot.label}
+                                  </span>
+                                  <span
+                                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                      count === 0
+                                        ? "bg-slate-100 text-slate-600"
+                                        : drafted === count
+                                          ? "bg-emerald-50 text-emerald-700"
+                                          : "bg-amber-50 text-amber-800"
+                                    }`}
+                                  >
+                                    {count > 0
+                                      ? `ลงร่าง ${toThaiDigits(String(drafted))}/${toThaiDigits(String(count))}`
+                                      : "ยังไม่นำเข้า"}
+                                  </span>
+                                </span>
+                                <span className="mt-1.5 block text-xs leading-relaxed text-slate-500">
+                                  {isDraggingHere ? "ปล่อยไฟล์เพื่ออัปโหลด" : slot.description}
+                                </span>
+                              </span>
+                              <span className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-semibold text-[#991b1b]">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Upload className="h-3.5 w-3.5" /> อัปโหลด PDF
+                                </span>
+                                <span className="font-medium text-slate-400">{slot.actor}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
 
                   {/* Upload Form Panel */}
                   {selectedSlot && (
@@ -2779,29 +3069,29 @@ export default function DrafterWorkspace() {
               {/* TAB 3: Draft Blocks & Official A4 Preview + DOCX Export */}
               {activeTab === "draft" && (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
-                    <h3 className="text-sm font-bold text-[#7b1120]">
+                  <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <h3 className="text-sm font-bold text-[#09090b]">
                       ฉบับร่างคำวินิจฉัย
                     </h3>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setDraftWideEditor((v) => !v)}
-                        className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:border-[#7b1120] hover:text-[#7b1120]"
+                        className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
                       >
                         {draftWideEditor ? "แสดงพรีวิว A4 คู่กัน" : "ขยายกล่องแก้ไขเต็มจอ"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowProcPanel((v) => !v)}
-                        className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50"
+                        className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
                       >
                         + ข้อความกระบวนพิจารณา
                       </button>
                       <button
                         type="button"
                         onClick={handleExportDocx}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
+                        className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
                       >
                         <FileText className="h-4 w-4" />
                         ดาวน์โหลด Word (.docx)
@@ -3078,9 +3368,18 @@ export default function DrafterWorkspace() {
               )}
             </>
           )}
-        </section>
+            </section>
+          </div>
+        </main>
+
+        {/* Mobile Bottom Patron Strip (Desktop shows inside Left Sidebar footer) */}
+        <footer className="border-t border-slate-200 bg-white px-5 py-3 text-center lg:hidden">
+          <div className="text-xs font-bold text-[#09090b]">พล.ต.อ.วิเชียร พจน์โพธิ์ศรี</div>
+          <div className="text-[11px] text-slate-500">
+            กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+          </div>
+        </footer>
       </div>
-      </main>
 
       {/* Create / Edit Case Modal */}
       {modalOpen && (
@@ -3192,34 +3491,15 @@ export default function DrafterWorkspace() {
         />
       )}
 
-      {/* Deep Police Crimson Bottom Patron Block (Single Spot Only) */}
-      <footer className="mt-auto bg-[#660c18] px-5 pt-2.5 text-white">
-        <div className="mx-auto flex max-w-[1600px] items-end justify-center gap-3.5">
-          <img
-            src="/wichian-portrait.png"
-            alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-            className="h-16 w-auto shrink-0 object-contain object-bottom"
-          />
-          <div className="pb-2.5 text-left leading-snug">
-            <div className="text-xs font-bold text-white sm:text-sm">
-              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-            </div>
-            <div className="text-[11px] text-white/90 sm:text-xs">
-              กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
-            </div>
-          </div>
-        </div>
-      </footer>
-
       {/* Toast */}
       {toastMsg && (
         <div
-          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${
+          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-xl ${
             toastMsg.kind === "success"
               ? "bg-emerald-700"
               : toastMsg.kind === "error"
                 ? "bg-red-700"
-                : "bg-[#7b1120]"
+                : "bg-[#991b1b]"
           }`}
         >
           {toastMsg.text}
