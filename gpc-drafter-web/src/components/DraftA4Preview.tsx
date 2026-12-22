@@ -9,7 +9,7 @@ interface DraftA4PreviewProps {
 
 export default function DraftA4Preview({ preview }: DraftA4PreviewProps) {
   return (
-    <div className="block max-h-[78vh] overflow-y-auto rounded-2xl bg-slate-600 p-5">
+    <div className="block min-h-[78vh] max-h-[88vh] overflow-y-auto rounded-2xl bg-slate-600 p-5">
       <div
         style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
         className="mx-auto h-auto w-full max-w-[740px] bg-white px-12 py-11 text-[20px] leading-[1.45] text-slate-900 shadow-2xl"

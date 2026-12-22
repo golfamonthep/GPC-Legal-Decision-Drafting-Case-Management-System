@@ -133,7 +133,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.3.1");
+  const [appVersion, setAppVersion] = useState("1.3.2");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -205,6 +205,7 @@ export default function DrafterWorkspace() {
   const [blockDrafts, setBlockDrafts] = useState<Record<string, string>>({});
   const [dirtyBlockIds, setDirtyBlockIds] = useState<string[]>([]);
   const [loadingCase, setLoadingCase] = useState(false);
+  const [draftWideEditor, setDraftWideEditor] = useState(false);
   const [showProcPanel, setShowProcPanel] = useState(false);
   const [procInputText, setProcInputText] = useState(OFFICIAL_PROCEDURAL_TEMPLATES[0]);
 
@@ -1725,6 +1726,7 @@ export default function DrafterWorkspace() {
                     </div>
                   );
                 }
+                if (activeTab === "draft") return null;
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5">
                     <div className="text-sm text-emerald-950">
@@ -2753,6 +2755,13 @@ export default function DrafterWorkspace() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        onClick={() => setDraftWideEditor((v) => !v)}
+                        className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:border-[#7b1120] hover:text-[#7b1120]"
+                      >
+                        {draftWideEditor ? "แสดงพรีวิว A4 คู่กัน" : "ขยายกล่องแก้ไขเต็มจอ"}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setShowProcPanel((v) => !v)}
                         className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50"
                       >
@@ -2823,14 +2832,18 @@ export default function DrafterWorkspace() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.9fr_1.15fr]">
+                  <div
+                    className={`grid grid-cols-1 gap-4 ${
+                      draftWideEditor ? "" : "xl:grid-cols-[1.35fr_1fr]"
+                    }`}
+                  >
                     {/* Left: Ordered Editable Blocks */}
-                    <div className="flex max-h-[78vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex min-h-[78vh] max-h-[88vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                       <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
                         <strong className="text-xs text-slate-800">ลำดับบล็อกเนื้อหาในฉบับร่าง</strong>
                         <span className="text-[11px] text-slate-500">แก้ไขแล้วล็อกอัตโนมัติ</span>
                       </div>
-                      <div className="flex-1 space-y-3 overflow-y-auto p-3">
+                      <div className="flex-1 space-y-4 overflow-y-auto p-4">
                         {bundle.case.draftBlocks.length === 0 ? (
                           <div className="py-10 text-center text-xs text-slate-500">
                             ยังไม่มีเนื้อหาในฉบับร่าง — อัปโหลด PDF ในแท็บ ๑ แล้วกด &ldquo;นำเข้าต่อท้ายร่าง&rdquo;
@@ -2887,7 +2900,11 @@ export default function DrafterWorkspace() {
                                   setDirtyBlockIds(Array.from(dirtyBlockIdsRef.current));
                                 }}
                                 style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
-                                className="min-h-[90px] w-full rounded-lg border border-slate-300 bg-white p-2.5 text-[19px] leading-snug text-slate-900"
+                                className={`w-full resize-y rounded-lg border border-slate-300 bg-white p-4 text-[21px] leading-[1.6] text-slate-900 focus:border-[#7b1120] focus:outline-none focus:ring-2 focus:ring-[#7b1120]/15 ${
+                                  draftWideEditor || bundle.case.draftBlocks.length === 1
+                                    ? "min-h-[540px] h-[62vh]"
+                                    : "min-h-[380px] h-[44vh]"
+                                }`}
                               />
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap gap-1">
@@ -3004,7 +3021,7 @@ export default function DrafterWorkspace() {
                     </div>
 
                     {/* Right: Realistic A4 Official Paper Preview */}
-                    <DraftA4Preview preview={bundle.preview} />
+                    {!draftWideEditor && <DraftA4Preview preview={bundle.preview} />}
                   </div>
                 </div>
               )}

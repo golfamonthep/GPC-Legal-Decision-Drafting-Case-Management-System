@@ -41,8 +41,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
-- **ตัวติดตั้งไฟล์เดียว `.exe` แบบ All-in-One (`GPC-Drafter-Setup-v1.3.1.exe`) + Auto-Sync + ตั้งค่าตัดหัวบันทึก/OpenThai 2.2 OCR/Dewarp เป็นมาตรฐานอัตโนมัติ (`gpc-drafter-web` `v1.3.1`) (2026-12-22)**:
-  - นำช่องติ๊กทั้ง ๓ ออกจาก `DrafterWorkspace.tsx` ให้ทำงานเป็นมาตรฐานอัตโนมัติทั้งหมด พร้อมอุ่น Warm OCR (`ocr_worker.py`) โหมด `dewarp=True` ตั้งแต่เปิดโปรแกรม
+- **ตัวติดตั้งไฟล์เดียว `.exe` แบบ All-in-One (`GPC-Drafter-Setup-v1.3.2.exe`) + Auto-Sync + ค่ามาตรฐานอัตโนมัติ + กล่องแก้ไขฉบับร่างขนาดใหญ่และเต็มจอ (`gpc-drafter-web` `v1.3.2`) (2026-12-22)**:
+  - ขยายกล่องแก้ไขแท็บ ๓ (`1.35:1`, `540px/62vh`, `21px`, ปุ่ม `ขยายกล่องแก้ไขเต็มจอ`), นำช่องติ๊กทั้ง ๓ ออกให้ทำงานเป็นมาตรฐานอัตโนมัติ พร้อมอุ่น Warm OCR (`ocr_worker.py`) โหมด `dewarp=True`
   - เพิ่ม `src/lib/autoSync.ts` (ออฟไลน์ ๑๐๐% + ซิงค์ขึ้น `https://gpc-drafter-web.vercel.app` เบื้องหลังอัตโนมัติทันทีที่มีเน็ต), `GPC_STANDALONE_BUILD=1` ใน `next.config.ts`, `GPC_BUNDLED_PYTHON` ใน `ocrClient.ts`, และชุดสร้างตัวติดตั้ง Inno Setup 6 (`installer/`) รวม Node.js 22 LTS + Python 3.11 + 6 OCR wheels + OpenThai 2.2.1 + Standalone App + Desktop Shortcut ไอคอน ก.พ.ค.ตร. (ทดสอบติดตั้งจริง 13.6s แบบตัด `PATH` เครื่อง + OCR + Auto-Sync ขึ้นเว็บจริงผ่านครบ 9/9, `npm test` 10/10)
 
 - **แยกคอมโพเนนต์ `DraftA4Preview.tsx`, `CaseMetaModal.tsx`, `SafetyGuardModal.tsx` ปิด `GPC-27` สมบูรณ์ และรีเช็ก `gpc-drafter-web` `v1.2.0` ครบวงจร (2026-12-22)**:
