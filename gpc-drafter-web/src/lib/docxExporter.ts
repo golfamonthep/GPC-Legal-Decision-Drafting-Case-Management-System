@@ -76,12 +76,12 @@ function makeBodyParagraph(
   });
 }
 
-async function loadGarudaBuffer(overridePath?: string): Promise<Buffer | null> {
+async function loadPublicAsset(filename: string, overridePath?: string): Promise<Buffer | null> {
   const candidates = overridePath
     ? [overridePath]
     : [
-        path.join(process.cwd(), "public", "garuda.png"),
-        path.join(process.cwd(), "public", "documents", "garuda.png"),
+        path.join(process.cwd(), "public", filename),
+        path.join(process.cwd(), "public", "documents", filename),
       ];
   for (const p of candidates) {
     try {
@@ -114,7 +114,12 @@ export async function buildOfficialDecisionDocxBuffer(
   const warnings: string[] = [];
 
   // GPC-23: Verify required official Garuda emblem asset before exporting
-  const garudaBuf = await loadGarudaBuffer(options.garudaPath);
+  const [garudaBuf, circleBuf, braceBuf] = await Promise.all([
+    loadPublicAsset("garuda.png", options.garudaPath),
+    loadPublicAsset("circle-mark.png"),
+    loadPublicAsset("brace-left.png"),
+  ]);
+
   if (!garudaBuf) {
     if (options.requireGaruda !== false) {
       throw new Error("ไม่พบไฟล์ตราครุฑ (public/garuda.png) กรุณาตรวจสอบไฟล์ระบบก่อนส่งออก Word");
@@ -132,13 +137,28 @@ export async function buildOfficialDecisionDocxBuffer(
     warnings.push(msg);
   }
 
-  // Top 3-column borderless table: [spacer] | [Garuda + คำวินิจฉัย] | [เรื่องดำ / เรื่องแดง]
+  // Official Header (Page 1):
+  // Left top: ◯ คำวินิจฉัย | Center: Garuda ONLY | Right lower: Bold เรื่องดำ / เรื่องแดง
+  const topLeftRuns: Array<ImageRun | TextRun> = [];
+  if (circleBuf) {
+    topLeftRuns.push(
+      new ImageRun({
+        type: "png",
+        data: circleBuf,
+        transformation: { width: 15, height: 15 },
+      }),
+      makeRun(`  ${hdr.heading}`, { sizePt: 18 }),
+    );
+  } else {
+    topLeftRuns.push(makeRun(`○  ${hdr.heading}`, { sizePt: 18 }));
+  }
+
   const centerChildren: Paragraph[] = [];
   if (garudaBuf) {
     centerChildren.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 0, after: 40 },
+        spacing: { before: 0, after: 0 },
         children: [
           new ImageRun({
             type: "png",
@@ -148,14 +168,9 @@ export async function buildOfficialDecisionDocxBuffer(
         ],
       }),
     );
+  } else {
+    centerChildren.push(new Paragraph({ children: [] }));
   }
-  centerChildren.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 40, after: 0 },
-      children: [makeRun(hdr.heading, { sizePt: 22, bold: true })],
-    }),
-  );
 
   const topTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -166,7 +181,13 @@ export async function buildOfficialDecisionDocxBuffer(
           new TableCell({
             width: { size: 28, type: WidthType.PERCENTAGE },
             verticalAlign: VerticalAlign.TOP,
-            children: [new Paragraph({ children: [] })],
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 40, after: 0 },
+                children: topLeftRuns,
+              }),
+            ],
           }),
           new TableCell({
             width: { size: 34, type: WidthType.PERCENTAGE },
@@ -179,13 +200,13 @@ export async function buildOfficialDecisionDocxBuffer(
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
-                spacing: { before: 560, after: 40 },
-                children: [makeRun(hdr.blackDisplay, { sizePt: 18 })],
+                spacing: { before: 960, after: 40 },
+                children: [makeRun(hdr.blackDisplay, { sizePt: 18, bold: true })],
               }),
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
                 spacing: { before: 0, after: 0 },
-                children: [makeRun(hdr.redDisplay, { sizePt: 18 })],
+                children: [makeRun(hdr.redDisplay, { sizePt: 18, bold: true })],
               }),
             ],
           }),
@@ -194,41 +215,145 @@ export async function buildOfficialDecisionDocxBuffer(
     ],
   });
 
-  // Party block borderless 2-column table
-  const makePartyRow = (leftText: string, rightText: string, indentCm = 1.6, boldLeft = false) =>
+  // Official 5-column borderless party block with "ระหว่าง" + tall left curly brace "{"
+  // Col 1 (13%): ระหว่าง (rowSpan all) | Col 2 (5%): tall brace { (rowSpan all)
+  // Col 3 (44%): Party name | Col 4 (10%): ที่ ๑ / ที่ ๒ | Col 5 (28%): ผู้ร้องทุกข์ / คู่กรณีในการร้องทุกข์
+  const totalPartyRows = 2 + hdr.respondents.length; // petitioner + spacer + respondents
+  const braceHeightPx = Math.max(96, totalPartyRows * 26);
+
+  const partyRows: TableRow[] = [];
+
+  // Row 1: Petitioner (includes rowSpan cells for "ระหว่าง" and tall brace)
+  partyRows.push(
     new TableRow({
       children: [
         new TableCell({
-          width: { size: 68, type: WidthType.PERCENTAGE },
+          width: { size: 13, type: WidthType.PERCENTAGE },
+          rowSpan: totalPartyRows,
+          verticalAlign: VerticalAlign.CENTER,
           children: [
             new Paragraph({
-              indent: { left: Math.round(indentCm * CM) },
-              spacing: { before: 40, after: 40, line: 264 },
-              children: [makeRun(leftText, { sizePt: 18, bold: boldLeft })],
+              alignment: AlignmentType.LEFT,
+              spacing: { before: 0, after: 0 },
+              children: [makeRun("ระหว่าง", { sizePt: 18, bold: true })],
             }),
           ],
         }),
         new TableCell({
-          width: { size: 32, type: WidthType.PERCENTAGE },
+          width: { size: 5, type: WidthType.PERCENTAGE },
+          rowSpan: totalPartyRows,
+          verticalAlign: VerticalAlign.CENTER,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 0 },
+              children: braceBuf
+                ? [
+                    new ImageRun({
+                      type: "png",
+                      data: braceBuf,
+                      transformation: { width: 15, height: braceHeightPx },
+                    }),
+                  ]
+                : [makeRun("{", { sizePt: 48 })],
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: 44, type: WidthType.PERCENTAGE },
+          verticalAlign: VerticalAlign.TOP,
+          children: [
+            new Paragraph({
+              spacing: { before: 20, after: 20, line: 264 },
+              children: [makeRun(hdr.petitionerName, { sizePt: 18 })],
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: 10, type: WidthType.PERCENTAGE },
+          children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [] })],
+        }),
+        new TableCell({
+          width: { size: 28, type: WidthType.PERCENTAGE },
+          verticalAlign: VerticalAlign.TOP,
           children: [
             new Paragraph({
               alignment: AlignmentType.RIGHT,
-              spacing: { before: 40, after: 40, line: 264 },
-              children: [makeRun(rightText, { sizePt: 18 })],
+              spacing: { before: 20, after: 20, line: 264 },
+              children: [makeRun(hdr.petitionerRole, { sizePt: 18 })],
             }),
           ],
         }),
       ],
-    });
+    }),
+  );
+
+  // Row 2: Blank middle spacer so the center point of "{" aligns directly with "ระหว่าง"
+  partyRows.push(
+    new TableRow({
+      children: [
+        new TableCell({
+          width: { size: 44, type: WidthType.PERCENTAGE },
+          children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
+        }),
+        new TableCell({
+          width: { size: 10, type: WidthType.PERCENTAGE },
+          children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
+        }),
+        new TableCell({
+          width: { size: 28, type: WidthType.PERCENTAGE },
+          children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
+        }),
+      ],
+    }),
+  );
+
+  // Rows 3..N: Respondents with aligned ที่ ๑ / ที่ ๒ and คู่กรณีในการร้องทุกข์ on last row
+  for (const r of hdr.respondents) {
+    partyRows.push(
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 44, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            children: [
+              new Paragraph({
+                spacing: { before: 20, after: 20, line: 264 },
+                children: [makeRun(r.name, { sizePt: 18 })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 10, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 20, after: 20, line: 264 },
+                children: r.orderLabel ? [makeRun(r.orderLabel, { sizePt: 18 })] : [],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 28, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                spacing: { before: 20, after: 20, line: 264 },
+                children: r.role ? [makeRun(r.role, { sizePt: 18 })] : [],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+  }
 
   const partyTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: NO_BORDERS,
-    rows: [
-      makePartyRow(hdr.petitionerName, hdr.petitionerRole, 1.6, false),
-      makePartyRow("ระหว่าง", "", 0, true),
-      ...hdr.respondents.map((r) => makePartyRow(r.name, r.role, 1.6, false)),
-    ],
+    rows: partyRows,
   });
 
   // GPC-13: Exclude unconfirmed procedural suggestion blocks from exported Word!
@@ -262,38 +387,35 @@ export async function buildOfficialDecisionDocxBuffer(
     }
   }
 
-  // 7-Commissioner Signature Table
+  // Official 7-Commissioner Signature Table:
+  // LEFT-ALIGNED printed name & role on the left, clean open space on the right for handwritten signatures
   const sigTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: NO_BORDERS,
     rows: members.map(
       (mem) =>
         new TableRow({
+          cantSplit: true,
           children: [
             new TableCell({
-              width: { size: 66, type: WidthType.PERCENTAGE },
+              width: { size: 58, type: WidthType.PERCENTAGE },
               children: [
                 new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { before: 560, after: 0, line: 252 },
+                  alignment: AlignmentType.LEFT,
+                  keepNext: true,
+                  spacing: { before: 520, after: 20, line: 252 },
                   children: [makeRun(mem.name || "", { sizePt: 18 })],
                 }),
                 new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { before: 0, after: 80, line: 252 },
+                  alignment: AlignmentType.LEFT,
+                  spacing: { before: 0, after: 140, line: 252 },
                   children: [makeRun(mem.role || "", { sizePt: 18 })],
                 }),
               ],
             }),
             new TableCell({
-              width: { size: 34, type: WidthType.PERCENTAGE },
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.LEFT,
-                  spacing: { before: 560, after: 0 },
-                  children: mem.extra ? [makeRun(mem.extra, { sizePt: 18 })] : [],
-                }),
-              ],
+              width: { size: 42, type: WidthType.PERCENTAGE },
+              children: [new Paragraph({ spacing: { before: 520, after: 0 }, children: [] })],
             }),
           ],
         }),
@@ -364,18 +486,20 @@ export async function buildOfficialDecisionDocxBuffer(
           topTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
+            spacing: { before: 120, after: 80 },
             children: [makeRun(hdr.committeeTitle, { sizePt: 18, bold: true })],
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 0, after: 240 },
+            indent: { left: Math.round(1.8 * CM) },
+            spacing: { before: 0, after: 220 },
             children: [makeRun(hdr.dateLine, { sizePt: 18 })],
           }),
           partyTable,
           new Paragraph({
             alignment: AlignmentType.THAI_DISTRIBUTE,
-            spacing: { before: 240, after: 200, line: 276 },
+            indent: { left: Math.round(1.35 * CM), hanging: Math.round(1.35 * CM) },
+            spacing: { before: 220, after: 200, line: 276 },
             children: [
               makeRun("เรื่อง  ", { sizePt: 18, bold: true }),
               makeRun(hdr.subject, { sizePt: 18 }),

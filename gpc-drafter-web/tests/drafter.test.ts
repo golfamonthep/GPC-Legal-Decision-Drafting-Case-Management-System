@@ -504,9 +504,17 @@ test("GPC-13 & GPC-23: Unconfirmed transition excluded from Word, Thai page numb
   // Before confirmation: transition text MUST NOT appear in exported Word!
   const beforeDocx = await buildOfficialDecisionDocxBuffer(c);
   assert.equal(beforeDocx.skippedPendingBlocks, 1);
-  const xmlBefore = new PizZip(beforeDocx.buffer).file("word/document.xml")?.asText() || "";
+  const beforeZip = new PizZip(beforeDocx.buffer);
+  const xmlBefore = beforeZip.file("word/document.xml")?.asText() || "";
   assert.equal(xmlBefore.includes("กรรมการเจ้าของสำนวนได้ส่งสำเนาคำแก้คำร้องทุกข์"), false);
   assert.ok(xmlBefore.includes('w:fmt="thaiNumbers"')); // GPC-23 Thai page number format!
+  // Official ก.พ.ค.ตร. Header & Footer Pattern Checks (v1.3.3):
+  const mediaFiles = Object.keys(beforeZip.files).filter((k) => k.startsWith("word/media/"));
+  assert.ok(mediaFiles.length >= 3, `Expected Garuda + circle + brace media, got ${mediaFiles.length}`);
+  assert.ok(xmlBefore.includes("w:vMerge"), "Party block must merge 'ระหว่าง' and tall curly brace across rows");
+  assert.ok(xmlBefore.includes("ภายในเก้าสิบวันนับแต่วันที่ได้รับแจ้งผลการพิจารณาของ ก.พ.ค.ตร."));
+  assert.ok(xmlBefore.includes("w:cantSplit"), "Signature rows must not split across pages");
+  assert.equal(xmlBefore.includes("กรรมการเจ้าของสำนวน"), false, "Signature block must not print extra text beside Pol.Gen. Wichian");
 
   // Missing Garuda asset MUST fail loudly when required
   await assert.rejects(

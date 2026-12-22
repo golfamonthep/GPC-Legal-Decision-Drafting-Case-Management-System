@@ -16,9 +16,9 @@ function newBlockId(): string {
 }
 
 export const COURT_RIGHT_STANDARD_TEXT =
-  "ทั้งนี้ หากผู้ร้องทุกข์ไม่พอใจในผลการพิจารณาของ ก.พ.ค.ตร. มีสิทธิอุทธรณ์ต่อศาลปกครองสูงสุด " +
+  "ทั้งนี้ หากผู้ร้องทุกข์ไม่พอใจในผลการพิจารณาของ ก.พ.ค.ตร. ให้มีสิทธิอุทธรณ์ต่อศาลปกครองสูงสุด " +
   "โดยวิธีการยื่นฟ้องต่อพนักงานเจ้าหน้าที่ของศาลหรือยื่นฟ้องโดยส่งทางไปรษณีย์ลงทะเบียน" +
-  "ภายในระยะเวลาเก้าสิบวันนับแต่วันที่ได้รับแจ้งผลการพิจารณา";
+  "ภายในเก้าสิบวันนับแต่วันที่ได้รับแจ้งผลการพิจารณาของ ก.พ.ค.ตร.";
 
 function splitParagraphs(text: string): string[] {
   const clean = normalizeThaiText(text);
@@ -340,7 +340,7 @@ export interface OfficialPreviewModel {
     dateLine: string;
     petitionerName: string;
     petitionerRole: string;
-    respondents: Array<{ name: string; role: string }>;
+    respondents: Array<{ name: string; orderLabel: string; role: string }>;
     subject: string;
   };
   narrativeBlocks: Array<{
@@ -371,15 +371,15 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
   const rawBlack = toThaiDigits((caseData.blackNumber || "").trim());
   const blackDisplay = rawBlack
     ? rawBlack.startsWith("รท.")
-      ? `เรื่องดำที่ ${rawBlack}`
-      : `เรื่องดำที่ รท.${rawBlack}`
+      ? `เรื่องดำที่ ${rawBlack.replace(/^รท\.\s*/, "รท. ")}`
+      : `เรื่องดำที่ รท. ${rawBlack}`
     : "เรื่องดำที่ รท. ......../........";
 
   const rawRed = toThaiDigits((caseData.redNumber || "").trim());
   const redDisplay = rawRed
     ? rawRed.startsWith("รท.")
-      ? `เรื่องแดงที่ ${rawRed}`
-      : `เรื่องแดงที่ รท.${rawRed}`
+      ? `เรื่องแดงที่ ${rawRed.replace(/^รท\.\s*/, "รท. ")}`
+      : `เรื่องแดงที่ รท. ${rawRed}`
     : `เรื่องแดงที่ รท. ......./${yearDisplay}`;
 
   const monthTxt = (caseData.decisionMonthText || "....................").trim();
@@ -389,12 +389,13 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
   const respondentLines =
     respondents.length > 1
       ? respondents.map((r, i) => ({
-          name: `${toThaiDigits(r.name.trim())}  ที่ ${toThaiDigits(String(i + 1))}`,
+          name: toThaiDigits(r.name.trim()),
+          orderLabel: `ที่ ${toThaiDigits(String(i + 1))}`,
           role: i === respondents.length - 1 ? "คู่กรณีในการร้องทุกข์" : "",
         }))
       : respondents.length === 1
-        ? [{ name: toThaiDigits(respondents[0].name.trim()), role: "คู่กรณีในการร้องทุกข์" }]
-        : [{ name: "[ระบุคู่กรณีในการร้องทุกข์]", role: "คู่กรณีในการร้องทุกข์" }];
+        ? [{ name: toThaiDigits(respondents[0].name.trim()), orderLabel: "", role: "คู่กรณีในการร้องทุกข์" }]
+        : [{ name: "[ระบุคู่กรณีในการร้องทุกข์]", orderLabel: "", role: "คู่กรณีในการร้องทุกข์" }];
 
   // GPC-13: Do not fabricate settled meeting prose when neither meetingNo nor meetingDateText is supplied
   const hasMeetingInfo = Boolean((caseData.meetingNo || "").trim() || (caseData.meetingDateText || "").trim());

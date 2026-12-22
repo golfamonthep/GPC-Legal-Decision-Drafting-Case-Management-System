@@ -118,7 +118,7 @@ export interface CommitteeMemberEntry {
 }
 
 export const DEFAULT_COMMITTEE_MEMBERS: CommitteeMemberEntry[] = [
-  { name: "พลตำรวจเอก วิเชียร  พจน์โพธิ์ศรี", role: "กรรมการ ก.พ.ค.ตร.", extra: "กรรมการเจ้าของสำนวน" },
+  { name: "พลตำรวจเอก วิเชียร  พจน์โพธิ์ศรี", role: "กรรมการ ก.พ.ค.ตร.", extra: "" },
   { name: "นายสมรรถชัย  วิศาลาภรณ์", role: "ประธานกรรมการ ก.พ.ค.ตร.", extra: "" },
   { name: "นายธวัชชัย  ไทยเขียว", role: "กรรมการ ก.พ.ค.ตร.", extra: "" },
   { name: "นายวันชาติ  สันติกุญชร", role: "กรรมการ ก.พ.ค.ตร.", extra: "" },

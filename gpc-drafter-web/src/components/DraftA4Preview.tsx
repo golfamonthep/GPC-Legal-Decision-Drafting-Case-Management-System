@@ -8,56 +8,86 @@ interface DraftA4PreviewProps {
 }
 
 export default function DraftA4Preview({ preview }: DraftA4PreviewProps) {
+  const totalPartyRows = 2 + preview.header.respondents.length;
+
   return (
     <div className="block min-h-[78vh] max-h-[88vh] overflow-y-auto rounded-2xl bg-slate-600 p-5">
       <div
         style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
         className="mx-auto h-auto w-full max-w-[740px] bg-white px-12 py-11 text-[20px] leading-[1.45] text-slate-900 shadow-2xl"
       >
-        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_1.2fr_1.3fr]">
-          <div className="hidden sm:block" />
+        {/* Official Top Header: Top-left ◯ คำวินิจฉัย | Center Garuda | Bottom-right Bold เลขดำ/แดง */}
+        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_1.1fr_1.35fr]">
+          <div className="flex items-center gap-2 pt-1 text-[19px]">
+            <span
+              aria-hidden="true"
+              className="inline-block h-4 w-4 shrink-0 rounded-full border-[1.5px] border-slate-900"
+            />
+            <span>{preview.header.heading}</span>
+          </div>
           <div className="text-center">
             <img
               src="/garuda.png"
               alt="ตราครุฑ"
-              className="mx-auto mb-1 w-[72px] object-contain"
+              className="mx-auto w-[78px] object-contain"
             />
-            <div className="text-[26px] font-bold">{preview.header.heading}</div>
           </div>
-          <div className="pt-2 text-right text-[19px] leading-snug sm:pt-8">
+          <div className="pt-2 text-right text-[19px] font-bold leading-snug sm:pt-16">
             <div>{preview.header.blackDisplay}</div>
             <div>{preview.header.redDisplay}</div>
           </div>
         </div>
 
-        <div className="mt-1 text-center text-[21px] font-bold">
+        <div className="mt-2 text-center text-[21px] font-bold">
           {preview.header.committeeTitle}
         </div>
-        <div className="mb-3 text-center">{preview.header.dateLine}</div>
+        <div className="mb-4 text-center sm:pl-14">{preview.header.dateLine}</div>
 
-        <table className="mb-3 w-full border-collapse">
+        {/* Official Party Block: ระหว่าง + tall left curly brace { + aligned ที่ ๑ / ที่ ๒ */}
+        <table className="mb-4 w-full border-collapse">
           <tbody>
             <tr>
-              <td className="pl-10 align-top">{preview.header.petitionerName}</td>
-              <td className="whitespace-nowrap text-right align-top">
+              <td
+                rowSpan={totalPartyRows}
+                className="w-[14%] whitespace-nowrap align-middle font-bold"
+              >
+                ระหว่าง
+              </td>
+              <td
+                rowSpan={totalPartyRows}
+                className="w-[4%] pr-2 align-middle"
+              >
+                <img
+                  src="/brace-left.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="mx-auto w-[14px] object-fill"
+                  style={{ height: `${Math.max(88, totalPartyRows * 28)}px` }}
+                />
+              </td>
+              <td className="w-[46%] align-top">{preview.header.petitionerName}</td>
+              <td className="w-[10%] align-top" />
+              <td className="w-[26%] whitespace-nowrap text-right align-top">
                 {preview.header.petitionerRole}
               </td>
             </tr>
             <tr>
-              <td className="font-bold">ระหว่าง</td>
-              <td />
+              <td colSpan={3} className="h-6" />
             </tr>
             {preview.header.respondents.map((r, i) => (
               <tr key={i}>
-                <td className="pl-10 align-top">{r.name}</td>
+                <td className="align-top">{r.name}</td>
+                <td className="whitespace-nowrap text-center align-top">{r.orderLabel}</td>
                 <td className="whitespace-nowrap text-right align-top">{r.role}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <div className="mb-3 mt-2">
-          <strong>เรื่อง</strong>&nbsp;&nbsp;{preview.header.subject}
+        {/* Subject with hanging indent matching official layout */}
+        <div className="mb-3 mt-2 grid grid-cols-[auto_1fr] gap-x-3">
+          <strong className="whitespace-nowrap">เรื่อง</strong>
+          <div className="text-justify">{preview.header.subject}</div>
         </div>
 
         {preview.narrativeBlocks.length === 0 ? (
@@ -103,18 +133,19 @@ export default function DraftA4Preview({ preview }: DraftA4PreviewProps) {
           </div>
         </div>
 
-        <p className="mb-4 text-justify indent-10">
+        <p className="mb-6 text-justify indent-10">
           {preview.closingSkeleton.courtRight}
         </p>
 
-        <div className="mt-6 space-y-5">
+        {/* Official Left-Aligned 7-Commissioner Signature Block (open right space for handwritten signatures) */}
+        <div className="mt-8 space-y-8">
           {preview.closingSkeleton.committeeMembers.map((m, i) => (
-            <div key={i} className="grid grid-cols-[1.7fr_1fr] items-start">
-              <div className="text-center">
+            <div key={i} className="grid grid-cols-[1.35fr_1fr] items-start">
+              <div className="text-left leading-snug">
                 <div>{m.name}</div>
                 <div>{m.role}</div>
               </div>
-              <div>{m.extra || ""}</div>
+              <div />
             </div>
           ))}
         </div>
