@@ -65,7 +65,7 @@ class OcrHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/health":
-            engine_std = _ENGINES.get(False)
+            engine_std = _ENGINES.get(True) or _ENGINES.get(False)
             self._send_json(
                 200,
                 {
@@ -130,7 +130,7 @@ def main() -> None:
     print(f"[OpenThai 2.2.1 Warm OCR] Loading model into RAM ({THREADS} threads)...", flush=True)
     t0 = time.perf_counter()
     with _LOCK:
-        _get_engine(dewarp=False)
+        _get_engine(dewarp=True)
     print(
         f"[OpenThai 2.2.1 Warm OCR] Ready on http://{HOST}:{PORT} (loaded in {time.perf_counter() - t0:.2f}s)",
         flush=True,

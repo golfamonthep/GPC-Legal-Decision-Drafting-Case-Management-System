@@ -2,7 +2,8 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-22)
 
-- **สร้างตัวติดตั้งไฟล์เดียว `.exe` แบบ All-in-One (`C:\APP\gpc-drafter-web\installer\dist\GPC-Drafter-Setup-v1.3.0.exe`, 112.96 MB) พร้อมระบบซิงค์อัตโนมัติเมื่อมีอินเทอร์เน็ต (`Auto-Sync`) ใน `gpc-drafter-web` `v1.3.0` (2026-12-22)**:
+- **สร้างตัวติดตั้งไฟล์เดียว `.exe` แบบ All-in-One (`C:\APP\gpc-drafter-web\installer\dist\GPC-Drafter-Setup-v1.3.1.exe`) พร้อม Auto-Sync และตั้งค่าตัดหัวบันทึก/OpenThai 2.2 OCR/Dewarp เป็นมาตรฐานอัตโนมัติใน `gpc-drafter-web` `v1.3.1` (2026-12-22)**:
+  - ปรับ `DrafterWorkspace.tsx` ตัดช่องติ๊กทั้ง ๓ ออกและเปิดเป็นค่ามาตรฐานอัตโนมัติทั้งหมด (`trimBoilerplate: true`, `forceOcr: ocrAvailable`, `dewarp: true`) พร้อมปรับ `ocr_worker.py` ให้อุ่นเครื่อง `dewarp=True` และรายงาน `/health` ถูกต้อง
   - เพิ่ม `src/lib/autoSync.ts` (ซิงค์อัตโนมัติหลังบันทึก 2.5 วิ + กวาดทุก 45 วิ + จับ `online`/`visibilitychange` เงียบๆ ไม่รบกวนตอนออฟไลน์), เปิด `autoSyncOnDraft: true` เป็นค่าเริ่มต้น, เพิ่ม `GPC_STANDALONE_BUILD=1` ใน `next.config.ts` และ `GPC_BUNDLED_PYTHON` ใน `ocrClient.ts`
   - เพิ่มชุดสร้างตัวติดตั้ง Inno Setup 6 (`installer/build-installer.ps1`, `gpc-drafter.iss`, `runtime-files/{start-gpc.ps1,stop-gpc.ps1,gpc-launcher.vbs}`) แพ็ก Node.js 22.24.0 LTS + Python 3.11.9 Embeddable + 6 OCR wheels + VC++ DLLs + OpenThai 2.2.1 + Standalone App + `kpkt-icon.ico` ลงไฟล์ `.exe` เดียว ไม่ต้องมีสิทธิ์ Admin ไม่ทับข้อมูลเดิม (ทดสอบติดตั้งจริง 13.6s + รันแบบตัด `PATH` เครื่อง + OCR + ซิงค์ขึ้นเว็บจริงอัตโนมัติ 0 คลิก ผ่านครบ 9/9, `npm test` 10/10)
 

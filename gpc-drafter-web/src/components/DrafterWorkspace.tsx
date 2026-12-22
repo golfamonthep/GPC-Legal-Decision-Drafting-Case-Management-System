@@ -133,7 +133,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.3.0");
+  const [appVersion, setAppVersion] = useState("1.3.1");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -182,9 +182,6 @@ export default function DrafterWorkspace() {
   const [upDocDate, setUpDocDate] = useState("");
   const [upDocNo, setUpDocNo] = useState("");
   const [upVerbStyle, setUpVerbStyle] = useState<"โต้แย้ง" | "คัดค้าน">("โต้แย้ง");
-  const [upTrimBoilerplate, setUpTrimBoilerplate] = useState(true);
-  const [upForceOcr, setUpForceOcr] = useState(false);
-  const [upDewarp, setUpDewarp] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number; text: string } | null>(null);
 
@@ -756,11 +753,18 @@ export default function DrafterWorkspace() {
           ? parsedPageChoice.pages
           : undefined;
 
+      const ocrAvailable = Boolean(
+        ocrCaps.localWarmWorkerAvailable ||
+          ocrCaps.localPythonAvailable ||
+          ocrCaps.iappApiConfigured ||
+          customIappKey,
+      );
+
       const processed = await processUploadedFileInBrowser(
         upFile,
         {
-          forceOcr: upForceOcr,
-          dewarp: upDewarp,
+          forceOcr: ocrAvailable,
+          dewarp: true,
           iappApiKey: customIappKey,
           selectedPages,
         },
@@ -789,7 +793,7 @@ export default function DrafterWorkspace() {
         ocrEngine: processed.ocrEngine,
         avgConfidence: processed.avgConfidence,
         confidenceUnknown: processed.confidenceUnknown,
-        trimBoilerplate: upTrimBoilerplate,
+        trimBoilerplate: true,
         rawText: processed.rawText,
         pages: processed.pages,
       };
@@ -2099,32 +2103,6 @@ export default function DrafterWorkspace() {
                                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
                                 />
                               </div>
-                            </div>
-                            <div className="flex flex-wrap gap-4 text-xs text-slate-700">
-                              <label className="inline-flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={upTrimBoilerplate}
-                                  onChange={(e) => setUpTrimBoilerplate(e.target.checked)}
-                                />
-                                ตัดหัวบันทึกข้อความ/เลขหน้า/ลงชื่อท้ายอัตโนมัติ
-                              </label>
-                              <label className="inline-flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={upForceOcr}
-                                  onChange={(e) => setUpForceOcr(e.target.checked)}
-                                />
-                                บังคับอ่านด้วย OpenThai 2.2 OCR ทุกหน้า
-                              </label>
-                              <label className="inline-flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={upDewarp}
-                                  onChange={(e) => setUpDewarp(e.target.checked)}
-                                />
-                                แก้ภาพถ่ายมือถือเอียง/โค้ง (Dewarp)
-                              </label>
                             </div>
                           </div>
                         )}
