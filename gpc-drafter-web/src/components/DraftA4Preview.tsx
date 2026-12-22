@@ -477,6 +477,7 @@ export default function DraftA4Preview({ preview }: DraftA4PreviewProps) {
               style={{ width: `${scaledWidth}px`, height: `${scaledHeight}px` }}
             >
               <div
+                data-a4-paper-sheet="true"
                 style={{
                   width: `${A4_WIDTH_PX}px`,
                   height: `${A4_HEIGHT_PX}px`,
