@@ -41,8 +41,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
-- **ปรับโฉม `gpc-drafter-web` เป็นเทมเพลต Executive ทันสมัยเรียบหรูตามเว็บหลัก `pmspc-pol-gen-wichean.vercel.app` (`v1.6.0` · `GPC-Drafter-Setup-v1.6.0.exe`) (2026-12-22)**:
-  - พื้น `#F8FAFC` + `.exec-card` `rounded-3xl` + `.exec-red-pill` + `.exec-capsule` + แถบซ้ายเต็มความสูง + ช่องค้นหาบนไร้ขอบ + การ์ดซ้อน ๓ มิติ `Drafting Overview` + Bento ๓ คอลัมน์ + `/login` เรียบหรู (ออฟไลน์ ๑๐๐%, คงพรีวิวแยกแผ่น A4 และฟีเจอร์ทั้งหมด, `npm test` 13/13)
+- **ปรับโฉม `gpc-drafter-web` เป็นเทมเพลต Executive ทันสมัยเรียบหรูตามเว็บหลัก `pmspc-pol-gen-wichean.vercel.app` (`v1.6.1` · `GPC-Drafter-Setup-v1.6.1.exe`) (2026-12-22)**:
+  - พื้น `#F8FAFC` + `.exec-card` `rounded-3xl` + `.exec-red-pill` + `.exec-capsule` + แถบซ้ายวางตรา ก.พ.ค.ตร. บนสุดและย้ายการ์ด `พล.ต.อ.วิเชียร` ลงล่างซ้ายกะทัดรัดตัวเข้มชัด ตัดหัวระบบซ้ำด้านขวาออก + ช่องค้นหาบนไร้ขอบ + การ์ดซ้อน ๓ มิติ `Drafting Overview` + Bento ๓ คอลัมน์ + `/login` เรียบหรู (ออฟไลน์ ๑๐๐%, คงพรีวิวแยกแผ่น A4 และฟีเจอร์ทั้งหมด, `npm test` 13/13)
 
 - **ยกระดับ UI สไตล์ราชการไทย–ตำรวจไทยเรียบหรู ไม่งง ใช้งานง่าย (`gpc-drafter-web` `v1.5.0` · `GPC-Drafter-Setup-v1.5.0.exe`) (2026-12-22)**:
   - โทนขาวงาช้าง `#F7F5F2` + แดงเลือดหมู `#7B1120` + ทองหม่น `#A6823B` (ออฟไลน์ ๑๐๐%), `agency-masthead` + `ทะเบียนสำนวน` + `registry-welcome` + `workflow-rail` ๑→๒→๓ + การ์ด ๖ กล่อง `ลงร่าง X/Y` + `review-panes` 1280px + `/login` เรียบหรู + a11y ครบ (`npm test` 13/13)

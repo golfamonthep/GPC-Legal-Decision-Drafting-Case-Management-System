@@ -143,7 +143,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.6.0");
+  const [appVersion, setAppVersion] = useState("1.6.1");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -1291,21 +1291,19 @@ export default function DrafterWorkspace() {
     <div className="flex min-h-screen flex-col bg-[#f8fafc] text-[#09090b] lg:flex-row">
       {/* Left Executive Sidebar (matches pmspc-pol-gen-wichean template) */}
       <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white px-5 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-[296px] lg:border-b-0 lg:border-r">
-        {/* Top Executive Identity Card */}
+        {/* Top Agency Brand Card (KPKT Crest + System Title) */}
         <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-sm">
-            <img
-              src="/wichian-portrait.png"
-              alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
-              className="h-full w-full object-cover object-top"
-            />
-          </div>
+          <img
+            src="/kpkt-logo.png"
+            alt="ตราสัญลักษณ์ ก.พ.ค.ตร."
+            className="h-11 w-11 shrink-0 object-contain"
+          />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-bold leading-5 text-[#09090b]">
-              พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+            <div className="text-[13.5px] font-bold leading-snug text-[#09090b]">
+              ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
             </div>
-            <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-              กรรมการ ก.พ.ค.ตร.
+            <div className="mt-0.5 text-[11px] font-medium leading-tight text-slate-600">
+              คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ
             </div>
           </div>
         </div>
@@ -1410,14 +1408,27 @@ export default function DrafterWorkspace() {
           )}
         </div>
 
-        {/* Bottom Left Sidebar Patron Attribution (Clean Executive Style) */}
-        <div className="mt-4 hidden shrink-0 border-t border-slate-100 pt-3.5 text-center lg:block">
-          <div className="text-xs font-bold text-[#09090b]">
-            พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500">กรรมการ ก.พ.ค.ตร.</div>
-          <div className="text-[11px] text-slate-500">
-            ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+        {/* Compact Bottom Patron Card (Small, Tasteful, High-Contrast Crisp Text) */}
+        <div className="mt-4 hidden shrink-0 border-t border-slate-200/80 pt-3.5 lg:block">
+          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-xs">
+              <img
+                src="/wichian-portrait.png"
+                alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+                className="h-full w-full object-cover object-top"
+              />
+            </div>
+            <div className="min-w-0 flex-1 leading-snug">
+              <div className="truncate text-[13px] font-bold text-[#09090b]">
+                พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
+              </div>
+              <div className="truncate text-[11px] font-semibold text-slate-800">
+                กรรมการ ก.พ.ค.ตร.
+              </div>
+              <div className="text-[10.5px] font-medium leading-tight text-slate-700">
+                ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+              </div>
+            </div>
           </div>
         </div>
       </aside>
@@ -1426,18 +1437,7 @@ export default function DrafterWorkspace() {
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Sleek Top Sticky Header Bar */}
         <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-4">
-            <div className="hidden items-center gap-2.5 border-r border-slate-200 pr-4 xl:flex">
-              <img
-                src="/kpkt-logo.png"
-                alt="ตรา ก.พ.ค.ตร."
-                className="h-8 w-8 shrink-0 object-contain"
-              />
-              <span className="whitespace-nowrap text-xs font-bold text-[#09090b]">
-                จัดทำฉบับร่างคำวินิจฉัย <span className="font-normal text-slate-500">ก.พ.ค.ตร.</span>
-              </span>
-            </div>
-
+          <div className="flex min-w-0 flex-1 items-center">
             {/* Borderless Global Search Input */}
             <div className="relative flex min-w-[180px] flex-1 items-center">
               <Search className="pointer-events-none h-4 w-4 shrink-0 text-slate-400" />
@@ -1620,23 +1620,11 @@ export default function DrafterWorkspace() {
                   </div>
                 ) : (
                   <div className="space-y-8">
-                    {/* Executive Sub-Header Row: Brand Crest Left + Floating Capsule Steps Right */}
+                    {/* Executive Top Action Strip: Clean Context Tag Left + Floating Capsule Steps Right */}
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src="/kpkt-logo.png"
-                          alt="ตราสัญลักษณ์ ก.พ.ค.ตร."
-                          className="h-11 w-11 shrink-0 object-contain"
-                        />
-                        <div>
-                          <div className="text-base font-bold leading-tight text-[#09090b]">
-                            ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
-                          </div>
-                          <div className="mt-0.5 text-xs font-medium text-slate-500">
-                            คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ
-                          </div>
-                        </div>
-                      </div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        GPC DECISION DRAFTER · ทะเบียนสำนวน ก.พ.ค.ตร.
+                      </p>
 
                       <div
                         aria-label="ขั้นตอนจัดทำฉบับร่าง"
@@ -1658,27 +1646,20 @@ export default function DrafterWorkspace() {
                     </div>
 
                     {/* Hero Overview Row: Left Clean Typography + Right 3D Fanned Insight Cards Deck */}
-                    <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-12 lg:items-center">
-                      <div className="space-y-2.5 lg:col-span-5">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          GPC DECISION DRAFTER · ทะเบียนสำนวน ก.พ.ค.ตร.
-                        </p>
+                    <div className="grid grid-cols-1 gap-8 pt-1 lg:grid-cols-12 lg:items-center">
+                      <div className="space-y-3 lg:col-span-5">
                         <h1 className="text-3xl font-bold tracking-tight text-[#09090b] sm:text-4xl">
                           จัดทำฉบับร่างคำวินิจฉัย
                         </h1>
-                        <p className="pt-1 text-sm font-medium text-slate-600">
-                          <strong className="font-semibold text-[#09090b] whitespace-nowrap">
-                            พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
-                          </strong>{" "}
-                          <span className="text-slate-400">·</span>{" "}
-                          <span>กรรมการ ก.พ.ค.ตร.</span>
+                        <p className="text-sm font-medium text-slate-600">
+                          ระบบสนับสนุนฝ่ายนิติกร · นำเข้าเอกสารตามลำดับเวลา ๖ กล่อง · ส่งออก Word ๑๘ pt
                         </p>
-                        <p className="pt-1 text-sm leading-relaxed text-slate-500">
+                        <p className="text-sm leading-relaxed text-slate-500">
                           เลือกสำนวนจากแถบทะเบียนด้านซ้าย หรือกด{" "}
                           <strong className="font-semibold text-[#09090b] whitespace-nowrap">
                             เปิดงานใหม่
                           </strong>{" "}
-                          เพื่อนำเข้าไฟล์ PDF และจัดทำฉบับร่างตามแบบทางการ
+                          เพื่อเริ่มนำเข้าไฟล์ PDF
                         </p>
                       </div>
 
@@ -1829,33 +1810,26 @@ export default function DrafterWorkspace() {
                 <>
                   {/* Active Case Executive Header + Floating Capsule Workflow Stepper */}
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <img
-                        src="/kpkt-logo.png"
-                        alt="ตรา ก.พ.ค.ตร."
-                        className="h-11 w-11 shrink-0 object-contain"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#991b1b]">
-                            {bundle.case.blackNumber
-                              ? `เรื่องดำที่ ${bundle.case.blackNumber.startsWith("รท.") ? bundle.case.blackNumber : "รท." + bundle.case.blackNumber}`
-                              : "ไม่ระบุเลขดำ"}
-                          </span>
-                          <span className="text-xs font-medium text-slate-500">
-                            เอกสาร {toThaiDigits(String(bundle.case.documents.length))} · ร่าง{" "}
-                            {toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน
-                          </span>
-                        </div>
-                        <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight text-[#09090b] sm:text-2xl">
-                          {bundle.case.petitionerName}
-                        </h1>
-                        {bundle.case.subject && (
-                          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                            {bundle.case.subject}
-                          </p>
-                        )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                          {bundle.case.blackNumber
+                            ? `เรื่องดำที่ ${bundle.case.blackNumber.startsWith("รท.") ? bundle.case.blackNumber : "รท." + bundle.case.blackNumber}`
+                            : "ไม่ระบุเลขดำ"}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500">
+                          เอกสาร {toThaiDigits(String(bundle.case.documents.length))} · ร่าง{" "}
+                          {toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน
+                        </span>
                       </div>
+                      <h1 className="mt-1 truncate text-xl font-bold tracking-tight text-[#09090b] sm:text-2xl">
+                        {bundle.case.petitionerName}
+                      </h1>
+                      {bundle.case.subject && (
+                        <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                          {bundle.case.subject}
+                        </p>
+                      )}
                     </div>
 
                     {/* Floating Capsule Workflow Stepper (matching pmspc-pol-gen-wichean Capsule Nav) */}
@@ -3372,11 +3346,22 @@ export default function DrafterWorkspace() {
           </div>
         </main>
 
-        {/* Mobile Bottom Patron Strip (Desktop shows inside Left Sidebar footer) */}
-        <footer className="border-t border-slate-200 bg-white px-5 py-3 text-center lg:hidden">
-          <div className="text-xs font-bold text-[#09090b]">พล.ต.อ.วิเชียร พจน์โพธิ์ศรี</div>
-          <div className="text-[11px] text-slate-500">
-            กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+        {/* Mobile Bottom Patron Strip (Desktop shows compact card inside Left Sidebar footer) */}
+        <footer className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <div className="mx-auto flex max-w-md items-center justify-center gap-2.5">
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-xs">
+              <img
+                src="/wichian-portrait.png"
+                alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
+                className="h-full w-full object-cover object-top"
+              />
+            </div>
+            <div className="text-left leading-snug">
+              <div className="text-xs font-bold text-[#09090b]">พล.ต.อ.วิเชียร พจน์โพธิ์ศรี</div>
+              <div className="text-[11px] font-semibold text-slate-700">
+                กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+              </div>
+            </div>
           </div>
         </footer>
       </div>
