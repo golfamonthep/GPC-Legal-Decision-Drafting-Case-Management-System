@@ -228,7 +228,7 @@ export async function buildOfficialDecisionDocxBuffer(
     new TableRow({
       children: [
         new TableCell({
-          width: { size: 13, type: WidthType.PERCENTAGE },
+          width: { size: 12, type: WidthType.PERCENTAGE },
           rowSpan: totalPartyRows,
           verticalAlign: VerticalAlign.CENTER,
           children: [
@@ -260,7 +260,7 @@ export async function buildOfficialDecisionDocxBuffer(
           ],
         }),
         new TableCell({
-          width: { size: 44, type: WidthType.PERCENTAGE },
+          width: { size: 46, type: WidthType.PERCENTAGE },
           verticalAlign: VerticalAlign.TOP,
           children: [
             new Paragraph({
@@ -274,7 +274,7 @@ export async function buildOfficialDecisionDocxBuffer(
           children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [] })],
         }),
         new TableCell({
-          width: { size: 28, type: WidthType.PERCENTAGE },
+          width: { size: 27, type: WidthType.PERCENTAGE },
           verticalAlign: VerticalAlign.TOP,
           children: [
             new Paragraph({
@@ -293,7 +293,7 @@ export async function buildOfficialDecisionDocxBuffer(
     new TableRow({
       children: [
         new TableCell({
-          width: { size: 44, type: WidthType.PERCENTAGE },
+          width: { size: 46, type: WidthType.PERCENTAGE },
           children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
         }),
         new TableCell({
@@ -301,7 +301,7 @@ export async function buildOfficialDecisionDocxBuffer(
           children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
         }),
         new TableCell({
-          width: { size: 28, type: WidthType.PERCENTAGE },
+          width: { size: 27, type: WidthType.PERCENTAGE },
           children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [] })],
         }),
       ],
@@ -314,7 +314,7 @@ export async function buildOfficialDecisionDocxBuffer(
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 44, type: WidthType.PERCENTAGE },
+            width: { size: 46, type: WidthType.PERCENTAGE },
             verticalAlign: VerticalAlign.TOP,
             children: [
               new Paragraph({
@@ -335,7 +335,7 @@ export async function buildOfficialDecisionDocxBuffer(
             ],
           }),
           new TableCell({
-            width: { size: 28, type: WidthType.PERCENTAGE },
+            width: { size: 27, type: WidthType.PERCENTAGE },
             verticalAlign: VerticalAlign.TOP,
             children: [
               new Paragraph({

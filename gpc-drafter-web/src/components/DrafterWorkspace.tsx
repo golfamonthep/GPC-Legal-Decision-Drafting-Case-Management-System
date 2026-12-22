@@ -133,7 +133,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.3.3");
+  const [appVersion, setAppVersion] = useState("1.3.4");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
