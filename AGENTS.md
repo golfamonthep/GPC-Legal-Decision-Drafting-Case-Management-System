@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **แยกคอมโพเนนต์ `DraftA4Preview.tsx`, `CaseMetaModal.tsx`, `SafetyGuardModal.tsx` ปิด `GPC-27` สมบูรณ์ และรีเช็ก `gpc-drafter-web` `v1.2.0` ครบวงจร (2026-12-22)**:
+  - ลดขนาด `DrafterWorkspace.tsx` (-315 บรรทัด), ใส่ `htmlFor`/`id` ครบทุกช่อง, อัปเดต `AUDIT_HANDOFF.md`, ยืนยัน `npm test` 10/10, `lint`/`typecheck` 0 errors, `next build` 21 routes, DOCX XML ครบ (A4/18pt/ตราครุฑ/`thaiNumbers`/7 ท่าน/กัน `pendingConfirmation`), Warm OCR `0.430s`, `stop-officer.bat` PID ownership และ Browser E2E Local+Vercel
+
 - **ปิดข้อบกพร่องจากรายงานตรวจ `GPC-Audit-2026-12-21.md` ครบทั้ง ๒๗ ข้อ (`GPC-01`–`GPC-27`, `gpc-drafter-web` `v1.2.0`) (2026-12-21)**:
   - P0: แยก temp dir ในเทสต์, ล็อก/atomic rename/Blob `ifMatch` retry/`StoreCorruptError` ใน `db.ts`, บังคับกันทับบล็อกล็อก + `unlock_block` ใน `draftComposer.ts`/`caseActions.ts`; P1/P2: `save_and_append_document`, `mutateCase` ซิงค์/Word ไม่ย้อนค่า + ตรวจใบตอบรับ JSON จริง + วัด UTF-8 ≤ 4 MB, คงข้อความค้างแก้ข้ามบล็อก + กัน race สลับสำนวน, `reconcileAuditsAfterEdit`, แก้ `proofreader.ts` (ปฏิทินอธิกสุรทิน/เลขคำสั่ง/`เปอร์เซ็นต์`/`๑๒ ๑๒`/`A123B`/`๒ - ๓`/cross-doc), ข้อเสนอส่งสำเนา `pendingConfirmation=true` ไม่ออก Word จนกดยืนยัน, `thaiNumbers` + ตรวจตราครุฑ, คลาวด์ OCR คืน `null` + Local-only, Postgres fail-closed + `MAX_USERS_LIMIT <= 10`, และ `desktop-kit/*.bat` (`--hostname 127.0.0.1`, `pyclipper`, PID ownership, UTF-8 no-BOM) (`npm test` 10/10, `lint`/`typecheck` 0 errors, `next build` 21 routes)
 

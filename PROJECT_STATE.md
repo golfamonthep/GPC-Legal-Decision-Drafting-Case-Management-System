@@ -1,5 +1,10 @@
 > **กฎเหล็กการใช้สกิล**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills`) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพสูงสุด และต้องบันทึกการเปลี่ยนแปลงลง skill ทุกครั้ง
 
+## สรุปสถานะระบบล่าสุด (2026-12-22)
+
+- **แยกคอมโพเนนต์ย่อย `DraftA4Preview.tsx`, `CaseMetaModal.tsx` (`htmlFor`/`id` ครบทุกช่อง), `SafetyGuardModal.tsx` ออกจาก `DrafterWorkspace.tsx` ปิด `GPC-27` สมบูรณ์ และรีเช็กระบบ `gpc-drafter-web` `v1.2.0` ครบวงจร (2026-12-22)**:
+  - ยืนยัน `npm test` **10/10**, `lint`/`typecheck` **0 errors**, `next build` **21 routes**, `py_compile` ผ่าน, React hooks อยู่ก่อน `if (!me)` ครบ, ตรวจ XML ไฟล์ Word `.docx` จริงผ่านครบ (A4, `TH SarabunPSK` 18 pt, ตราครุฑ, `thaiNumbers`, กรรมการ ๗ ท่าน, ไม่หลุด `pendingConfirmation`), ทดสอบ Warm OpenThai 2.2.1 OCR (`0.430s`, `97.5%`), PID ownership ของ `stop-officer.bat` ไม่ฆ่าโปรเซสอื่นบนพอร์ต `3010`, UTF-8 no-BOM และอัปเดต `AUDIT_HANDOFF.md` ใน git
+
 ## สรุปสถานะระบบล่าสุด (2026-12-21)
 
 - **ปิดข้อบกพร่องจากการตรวจสอบเชิงลึก (`GPC-Audit-2026-12-21.md`) ครบทั้ง ๒๗ ข้อ (`GPC-01`–`GPC-27`) ใน `gpc-drafter-web` รุ่น `v1.2.0` (2026-12-21)**:

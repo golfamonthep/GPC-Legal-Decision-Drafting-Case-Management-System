@@ -13,6 +13,12 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
+### สรุปสถานะระบบล่าสุด (2026-12-22)
+
+- **รีแฟกเตอร์แยกคอมโพเนนต์ย่อย (`DraftA4Preview.tsx`, `CaseMetaModal.tsx`, `SafetyGuardModal.tsx`) ปิดงาน `GPC-27` สมบูรณ์ และรีเช็กการทำงานครบวงจรทั้ง Windows Desktop Kit, Word XML, และ Browser E2E บน Local + Vercel (`gpc-drafter-web` `v1.2.0`) (2026-12-22)**:
+  - แยก `DraftA4Preview.tsx`, `CaseMetaModal.tsx` (`htmlFor`/`id` ครบทุกช่อง, `role="dialog"`), และ `SafetyGuardModal.tsx` ออกจาก `DrafterWorkspace.tsx` (-315 บรรทัด, ตรวจ React hooks ทั้งหมดอยู่ก่อน `if (!me)` 100%) พร้อมอัปเดต `AUDIT_HANDOFF.md` รุ่น `v1.2.0`
+  - ผลรีเช็กอัตโนมัติและรันไทม์จริง: `npm test` **10/10**, `lint`/`typecheck` **0 errors**, `next build` **21 routes**, ตรวจ XML ไฟล์ `.docx` จริงผ่านครบ (A4, `TH SarabunPSK` 18 pt, ตราครุฑ, `w:fmt="thaiNumbers"`, กรรมการ ๗ ท่าน, ไม่หลุด `pendingConfirmation`), ทดสอบ Warm OpenThai 2.2.1 OCR จริง (`0.430s`, `97.5%`), ทดสอบ `stop-officer.bat` PID ownership ไม่ปิดโปรเซสอื่นบนพอร์ต 3010, และทดสอบ UTF-8 no-BOM ผ่านครบ
+
 ### สรุปสถานะระบบล่าสุด (2026-12-21)
 
 - **แก้ไขข้อบกพร่องจากการตรวจสอบเชิงลึก (`GPC-Audit-2026-12-21.md`) ครบทั้ง ๒๗ ข้อ (P0 ๔ ข้อ · P1 ๑๖ ข้อ · P2 ๗ ข้อ) ใน `gpc-drafter-web` รุ่น `v1.2.0` (2026-12-21)**:

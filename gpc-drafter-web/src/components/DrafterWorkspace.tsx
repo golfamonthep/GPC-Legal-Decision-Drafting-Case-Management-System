@@ -16,7 +16,6 @@ import {
   Plus,
   Search,
   Settings,
-  ShieldAlert,
   Sparkles,
   Trash2,
   Upload,
@@ -27,10 +26,13 @@ import {
   RefreshCw,
 } from "lucide-react";
 import AdminUsersModal from "./AdminUsersModal";
+import CaseMetaModal from "./CaseMetaModal";
+import DraftA4Preview from "./DraftA4Preview";
 import OfficerSettingsModal, {
   type LocalOfficerConfigView,
   type UpdateCheckResult,
 } from "./OfficerSettingsModal";
+import SafetyGuardModal, { type SafetyGuardState } from "./SafetyGuardModal";
 import type { UserRole } from "@/lib/types";
 import {
   INTAKE_SLOT_CATALOG,
@@ -211,14 +213,7 @@ export default function DrafterWorkspace() {
   const dirtyBlockIdsRef = useRef<Set<string>>(new Set());
 
   // Mistake-Proofing Guard Modal
-  const [safetyGuard, setSafetyGuard] = useState<{
-    kind: "export" | "append";
-    docId?: string;
-    replaceExisting?: boolean;
-    alertCount: number;
-    discrepancyCount: number;
-    targetDocId?: string;
-  } | null>(null);
+  const [safetyGuard, setSafetyGuard] = useState<SafetyGuardState | null>(null);
 
   // Case Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -2910,117 +2905,7 @@ export default function DrafterWorkspace() {
                     </div>
 
                     {/* Right: Realistic A4 Official Paper Preview */}
-                    <div className="block max-h-[78vh] overflow-y-auto rounded-2xl bg-slate-600 p-5">
-                      <div
-                        style={{ fontFamily: '"TH SarabunPSK", "TH Sarabun New", "Sarabun", serif' }}
-                        className="mx-auto h-auto w-full max-w-[740px] bg-white px-12 py-11 text-[20px] leading-[1.45] text-slate-900 shadow-2xl"
-                      >
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.2fr_1.3fr] items-start">
-                          <div className="hidden sm:block" />
-                          <div className="text-center">
-                            <img
-                              src="/garuda.png"
-                              alt="ตราครุฑ"
-                              className="mx-auto mb-1 w-[72px] object-contain"
-                            />
-                            <div className="text-[26px] font-bold">{bundle.preview.header.heading}</div>
-                          </div>
-                          <div className="pt-2 text-right text-[19px] leading-snug sm:pt-8">
-                            <div>{bundle.preview.header.blackDisplay}</div>
-                            <div>{bundle.preview.header.redDisplay}</div>
-                          </div>
-                        </div>
-
-                        <div className="mt-1 text-center text-[21px] font-bold">
-                          {bundle.preview.header.committeeTitle}
-                        </div>
-                        <div className="mb-3 text-center">{bundle.preview.header.dateLine}</div>
-
-                        <table className="mb-3 w-full border-collapse">
-                          <tbody>
-                            <tr>
-                              <td className="pl-10 align-top">{bundle.preview.header.petitionerName}</td>
-                              <td className="whitespace-nowrap text-right align-top">
-                                {bundle.preview.header.petitionerRole}
-                              </td>
-                            </tr>
-                            <tr>
-                              <td className="font-bold">ระหว่าง</td>
-                              <td />
-                            </tr>
-                            {bundle.preview.header.respondents.map((r, i) => (
-                              <tr key={i}>
-                                <td className="pl-10 align-top">{r.name}</td>
-                                <td className="whitespace-nowrap text-right align-top">{r.role}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-
-                        <div className="mb-3 mt-2">
-                          <strong>เรื่อง</strong>&nbsp;&nbsp;{bundle.preview.header.subject}
-                        </div>
-
-                        {bundle.preview.narrativeBlocks.length === 0 ? (
-                          <div className="my-3 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-3 italic text-slate-500">
-                            [ยังไม่มีเนื้อหาจากเอกสาร — อัปโหลด PDF และกดนำเข้าต่อท้ายฉบับร่างเพื่อดูตัวอย่างเต็ม]
-                          </div>
-                        ) : (
-                          bundle.preview.narrativeBlocks.map((blk) =>
-                            blk.pendingConfirmation ? (
-                              <div
-                                key={blk.id}
-                                className="my-2 rounded-lg border border-dashed border-amber-400 bg-amber-50/70 px-3 py-2 text-[17px] text-amber-950"
-                              >
-                                <div className="text-[13px] font-bold text-amber-800">
-                                  [ข้อเสนอรอยืนยัน — จะยังไม่รวมในไฟล์ Word จนกว่าจะกดยืนยันด้านซ้าย]
-                                </div>
-                                {blk.paragraphs.map((p, i) => (
-                                  <p key={`${blk.id}_${i}`} className="indent-8 italic">
-                                    {p}
-                                  </p>
-                                ))}
-                              </div>
-                            ) : (
-                              blk.paragraphs.map((p, i) => (
-                                <p key={`${blk.id}_${i}`} className="mb-2 text-justify indent-10">
-                                  {p}
-                                </p>
-                              ))
-                            ),
-                          )
-                        )}
-
-                        <p className="mb-2 mt-4 text-justify indent-10">
-                          {bundle.preview.closingSkeleton.meetingLine}
-                        </p>
-
-                        <div className="my-3 rounded-lg border border-dashed border-slate-400 bg-slate-50 p-3 italic text-slate-600">
-                          <div>{bundle.preview.closingSkeleton.issuesPlaceholder}</div>
-                          <div className="mt-1.5">{bundle.preview.closingSkeleton.lawPlaceholder}</div>
-                          <div className="mt-1">{bundle.preview.closingSkeleton.factPlaceholder}</div>
-                          <div className="mt-1.5 font-bold not-italic text-slate-800">
-                            {bundle.preview.closingSkeleton.verdictPlaceholder}
-                          </div>
-                        </div>
-
-                        <p className="mb-4 text-justify indent-10">
-                          {bundle.preview.closingSkeleton.courtRight}
-                        </p>
-
-                        <div className="mt-6 space-y-5">
-                          {bundle.preview.closingSkeleton.committeeMembers.map((m, i) => (
-                            <div key={i} className="grid grid-cols-[1.7fr_1fr] items-start">
-                              <div className="text-center">
-                                <div>{m.name}</div>
-                                <div>{m.role}</div>
-                              </div>
-                              <div>{m.extra || ""}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    <DraftA4Preview preview={bundle.preview} />
                   </div>
                 </div>
               )}
@@ -3031,179 +2916,34 @@ export default function DrafterWorkspace() {
 
       {/* Create / Edit Case Modal */}
       {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="case-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
-        >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
-              <h3 id="case-modal-title" className="text-base font-bold text-[#7b1120]">
-                {editingExisting ? "แก้ไขหัวเรื่อง / คู่กรณี" : "เปิดงานใหม่"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100"
-              >
-                ✕
-              </button>
-            </div>
-            <form onSubmit={handleSaveCaseModal} className="space-y-3 p-5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-stone-800">
-                    ชื่อ–นามสกุลผู้ร้องทุกข์ *
-                  </label>
-                  <input
-                    required
-                    value={cfPetitionerName}
-                    onChange={(e) => setCfPetitionerName(e.target.value)}
-                    placeholder="เช่น พันตำรวจเอก สมชาย ใจดี"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-800">
-                    เรื่องดำที่ รท.
-                  </label>
-                  <input
-                    value={cfBlackNo}
-                    onChange={(e) => setCfBlackNo(e.target.value)}
-                    placeholder="เช่น ๗๑/๒๕๖๙"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-stone-800">ปี พ.ศ.</label>
-                  <input
-                    value={cfYear}
-                    onChange={(e) => setCfYear(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-stone-800">
-                    คู่กรณี (บรรทัดละ ๑ ตำแหน่ง)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={cfRespondents}
-                    onChange={(e) => setCfRespondents(e.target.value)}
-                    placeholder={"คณะกรรมการข้าราชการตำรวจ\nผู้บัญชาการตำรวจแห่งชาติ"}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-[#7b1120] focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowMoreCaseFields((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7b1120] hover:underline"
-                  >
-                    {showMoreCaseFields ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    )}
-                    {showMoreCaseFields ? "ซ่อนข้อมูลเพิ่มเติม" : "ข้อมูลเพิ่มเติม"}
-                  </button>
-                </div>
-
-                {showMoreCaseFields && (
-                  <>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-bold text-slate-800">
-                        ตำแหน่งของผู้ร้องทุกข์ (เว้นว่างให้ OCR ดึงจากคำร้องทุกข์ได้)
-                      </label>
-                      <input
-                        value={cfPetitionerPos}
-                        onChange={(e) => setCfPetitionerPos(e.target.value)}
-                        placeholder="เช่น รองผู้บังคับการ ตำรวจภูธรจังหวัด..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-800">เรื่องแดงที่ รท.</label>
-                      <input
-                        value={cfRedNo}
-                        onChange={(e) => setCfRedNo(e.target.value)}
-                        placeholder="เว้นว่างไว้เติมหลังมีมติ"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-800">เดือน (หัวคำวินิจฉัย)</label>
-                      <input
-                        value={cfMonth}
-                        onChange={(e) => setCfMonth(e.target.value)}
-                        placeholder="เช่น ธันวาคม"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-bold text-slate-800">เรื่อง (หัวคำวินิจฉัย)</label>
-                      <input
-                        value={cfSubject}
-                        onChange={(e) => setCfSubject(e.target.value)}
-                        placeholder="เช่น ร้องทุกข์กรณีไม่ได้รับความเป็นธรรมในการแต่งตั้งข้าราชการตำรวจ วาระประจำปี ๒๕๖๙"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-800">ประชุมครั้งที่</label>
-                      <input
-                        value={cfMeetingNo}
-                        onChange={(e) => setCfMeetingNo(e.target.value)}
-                        placeholder="เว้นว่างได้"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-800">วันที่ประชุม</label>
-                      <input
-                        value={cfMeetingDate}
-                        onChange={(e) => setCfMeetingDate(e.target.value)}
-                        placeholder="เว้นว่างได้"
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-200 pt-4">
-                <div>
-                  {editingExisting && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteCase()}
-                      className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50"
-                    >
-                      ลบงานนี้
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setModalOpen(false)}
-                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700"
-                  >
-                    ยกเลิก
-                  </button>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                  >
-                    บันทึก
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CaseMetaModal
+          editingExisting={editingExisting}
+          showMoreCaseFields={showMoreCaseFields}
+          onToggleMoreFields={() => setShowMoreCaseFields((v) => !v)}
+          petitionerName={cfPetitionerName}
+          onPetitionerNameChange={setCfPetitionerName}
+          petitionerPos={cfPetitionerPos}
+          onPetitionerPosChange={setCfPetitionerPos}
+          blackNo={cfBlackNo}
+          onBlackNoChange={setCfBlackNo}
+          redNo={cfRedNo}
+          onRedNoChange={setCfRedNo}
+          month={cfMonth}
+          onMonthChange={setCfMonth}
+          year={cfYear}
+          onYearChange={setCfYear}
+          subject={cfSubject}
+          onSubjectChange={setCfSubject}
+          respondents={cfRespondents}
+          onRespondentsChange={setCfRespondents}
+          meetingNo={cfMeetingNo}
+          onMeetingNoChange={setCfMeetingNo}
+          meetingDate={cfMeetingDate}
+          onMeetingDateChange={setCfMeetingDate}
+          onClose={() => setModalOpen(false)}
+          onSubmit={handleSaveCaseModal}
+          onDelete={() => void handleDeleteCase()}
+        />
       )}
 
       {/* Admin 10-User Management Modal */}
@@ -3233,84 +2973,29 @@ export default function DrafterWorkspace() {
 
       {/* Mistake-Proofing Safety Guard Modal (Unverified Numbers / Cross-Doc Discrepancies) */}
       {safetyGuard && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  ยังมีจุดตัวเลขเสี่ยงผิดเพี้ยนที่ยังไม่ยืนยัน
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {safetyGuard.alertCount > 0 && (
-                    <>
-                      พบตัวเลขแจ้งเตือนที่ยังไม่ติ๊กยืนยัน{" "}
-                      <strong className="text-red-700">
-                        {toThaiDigits(String(safetyGuard.alertCount))} จุด
-                      </strong>{" "}
-                    </>
-                  )}
-                  {safetyGuard.discrepancyCount > 0 && (
-                    <>
-                      และเลขคำสั่ง/เลขคดีต่างกัน ๑ หลักข้ามเอกสาร{" "}
-                      <strong className="text-red-700">
-                        {toThaiDigits(String(safetyGuard.discrepancyCount))} คู่
-                      </strong>
-                    </>
-                  )}
-                  <br />
-                  แนะนำให้ตรวจเทียบภาพต้นฉบับก่อน เพื่อป้องกันตัวเลขผิดพลาดในฉบับร่างคำวินิจฉัย
-                </p>
-              </div>
-            </div>
-            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3.5">
-              <button
-                type="button"
-                onClick={() => setSafetyGuard(null)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const guard = safetyGuard;
-                  setSafetyGuard(null);
-                  if (guard.kind === "export") {
-                    void executeExportDocx(guard.alertCount);
-                  } else if (guard.docId) {
-                    void executeAppendToDraft(guard.docId, Boolean(guard.replaceExisting), true);
-                  }
-                }}
-                className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
-              >
-                {safetyGuard.kind === "export" ? "ดาวน์โหลด Word เลย" : "นำเข้าต่อท้ายร่างเลย"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const target = bundle?.case.documents.find((d) => d.id === safetyGuard.targetDocId);
-                  setSafetyGuard(null);
-                  if (target) {
-                    selectDocForReview(target);
-                    setAuditSubTab("numbers");
-                    setNumFilter("alerts");
-                    setActiveTab("review");
-                  }
-                }}
-                className="rounded-lg bg-[#7b1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#5e0c17]"
-              >
-                ตรวจตัวเลขก่อน (แนะนำ)
-              </button>
-            </div>
-          </div>
-        </div>
+        <SafetyGuardModal
+          guard={safetyGuard}
+          onClose={() => setSafetyGuard(null)}
+          onProceedAnyway={() => {
+            const guard = safetyGuard;
+            setSafetyGuard(null);
+            if (guard.kind === "export") {
+              void executeExportDocx(guard.alertCount);
+            } else if (guard.docId) {
+              void executeAppendToDraft(guard.docId, Boolean(guard.replaceExisting), true);
+            }
+          }}
+          onReviewNumbers={() => {
+            const target = bundle?.case.documents.find((d) => d.id === safetyGuard.targetDocId);
+            setSafetyGuard(null);
+            if (target) {
+              selectDocForReview(target);
+              setAuditSubTab("numbers");
+              setNumFilter("alerts");
+              setActiveTab("review");
+            }
+          }}
+        />
       )}
       </div>
 
