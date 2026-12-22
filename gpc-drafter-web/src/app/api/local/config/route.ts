@@ -13,13 +13,16 @@ export async function GET() {
     return NextResponse.json({ error: "ใช้ได้เฉพาะในโหมดโปรแกรมนิติกรบนเครื่อง" }, { status: 403 });
   }
   const cfg = await readLocalOfficerConfig();
-  return NextResponse.json({
-    officerName: cfg.officerName,
-    portalUrl: cfg.portalUrl,
-    syncConfigured: Boolean(cfg.syncToken),
-    tokenHint: maskTokenHint(cfg.syncToken),
-    autoSyncOnDraft: cfg.autoSyncOnDraft,
-  });
+  return NextResponse.json(
+    {
+      officerName: cfg.officerName,
+      portalUrl: cfg.portalUrl,
+      syncConfigured: Boolean(cfg.syncToken),
+      tokenHint: maskTokenHint(cfg.syncToken),
+      autoSyncOnDraft: cfg.autoSyncOnDraft,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function PATCH(req: NextRequest) {

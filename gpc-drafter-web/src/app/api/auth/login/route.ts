@@ -28,16 +28,21 @@ export async function POST(req: NextRequest) {
     const username = String(body?.username || "").trim();
     const password = String(body?.password || "");
     const ip =
+      req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip")?.trim() ||
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
       "local";
-    const rateKey = `${ip}:${username.toLowerCase()}`;
+    const normUser = username.toLowerCase();
+    const rateKey = `${ip}:${normUser}`;
+    const accountRateKey = `acct:${normUser}`;
 
-    const rate = checkLoginRateLimit(rateKey);
-    if (!rate.allowed) {
+    const rateIp = checkLoginRateLimit(rateKey, 8);
+    const rateAcct = checkLoginRateLimit(accountRateKey, 20);
+    if (!rateIp.allowed || !rateAcct.allowed) {
+      const waitSec = Math.max(rateIp.retryAfterSec, rateAcct.retryAfterSec);
       return NextResponse.json(
         {
-          error: `ลองเข้าสู่ระบบผิดหลายครั้ง กรุณารออีก ${Math.ceil(rate.retryAfterSec / 60)} นาทีแล้วลองใหม่`,
+          error: `ลองเข้าสู่ระบบผิดหลายครั้ง กรุณารออีก ${Math.ceil(waitSec / 60)} นาทีแล้วลองใหม่`,
         },
         { status: 429 },
       );
@@ -46,6 +51,7 @@ export async function POST(req: NextRequest) {
     const user = await authenticateUser(username, password);
     if (!user) {
       recordLoginFailure(rateKey);
+      recordLoginFailure(accountRateKey);
       return NextResponse.json(
         { error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับการใช้งาน" },
         { status: 401 },
@@ -53,6 +59,7 @@ export async function POST(req: NextRequest) {
     }
 
     clearLoginFailures(rateKey);
+    clearLoginFailures(accountRateKey);
     const token = createSessionToken(user);
     await recordAudit({
       username: user.username,

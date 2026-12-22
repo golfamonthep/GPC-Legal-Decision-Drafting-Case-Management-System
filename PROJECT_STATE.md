@@ -2,6 +2,9 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-22)
 
+- **รีเช็กและอุดช่องโหว่/บั๊กเชิงลึกครบ ๙ จุด (`gpc-drafter-web` `v1.4.1` · `GPC-Drafter-Setup-v1.4.1.exe`) (2026-12-22)**:
+  - อุด P0 `/api/ocr` Dewarp graceful fallback ไม่พัง `400 DEWARP_UNAVAILABLE`, แก้ `escapeRegExp` + ตัดประโยคซ้ำในย่อหน้ายาวใน `legalCondenser.ts`, บล็อก `GET /api/sync/info` `403` บนโหมดเครื่อง, กัน prototype pollution ใน `sync/push`+`db.ts`, กันปลอม `X-Forwarded-For` ข้าม login rate limit, เพิ่ม `/brace-left.png`+`/circle-mark.png` ใน `proxy.ts`, Auto-Sync หยุดยิงซ้ำบน 409/413 + ป้ายเตือนคลิกได้, บังคับ `TableLayoutType.FIXED` DXA ใน `docxExporter.ts` และแก้ `start-gpc.ps1`+`ocr_worker.py` (`npm test` 12/12)
+
 - **เพิ่มปุ่ม "สรุปความอัตโนมัติ (ออฟไลน์ ๑๐๐%)" สำหรับทุกกล่องเอกสารทั้ง ๖ ประเภท (`gpc-drafter-web` `v1.4.0` · `GPC-Drafter-Setup-v1.4.0.exe`) (2026-12-22)**:
   - เพิ่ม `src/lib/legalCondenser.ts` + `src/components/CondensePreviewModal.tsx` เชื่อมเข้าทั้งแท็บ `๒. ตรวจคำผิด-ตัวเลข` และบนแต่ละบล็อกในแท็บ `๓. ฉบับร่าง & Word`: ตัดหัว-ท้าย/เอกสารแนบ, ลบข้อความซ้ำด้วย Thai 3-gram (คงฉบับที่ครบกว่า), ย่อบทคัดลอกกฎหมายยาวคงเลขมาตรา, ปรับสำนวนตามประเภทกล่องทั้ง ๖, ไม่จำกัด ๑–๒ หน้า และตรวจตัวเลขตกหล่น (`npm test` 11/11)
 

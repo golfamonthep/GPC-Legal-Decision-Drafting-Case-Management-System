@@ -214,6 +214,7 @@ export async function pushSingleCaseToPortal(
     });
 
     const hasNewerLocalEdits = Boolean(updatedLocal && updatedLocal.version > snapshotLocalVersion);
+    getState().blockedVersions.delete(caseId);
     return {
       ok: true,
       status: 200,
@@ -246,6 +247,7 @@ interface AutoSyncGlobalState {
   timer?: ReturnType<typeof setInterval>;
   bootTimer?: ReturnType<typeof setTimeout>;
   debounceTimers: Map<string, ReturnType<typeof setTimeout>>;
+  blockedVersions: Map<string, { version: number; code: string; error: string }>;
   inFlight: Promise<AutoSyncStatus> | null;
   status: AutoSyncStatus;
 }
@@ -256,6 +258,7 @@ function getState(): AutoSyncGlobalState {
   if (!g.__gpcAutoSync) {
     g.__gpcAutoSync = {
       debounceTimers: new Map(),
+      blockedVersions: new Map(),
       inFlight: null,
       status: {
         enabled: false,
@@ -270,6 +273,9 @@ function getState(): AutoSyncGlobalState {
       },
     };
   }
+  if (!g.__gpcAutoSync.blockedVersions) {
+    g.__gpcAutoSync.blockedVersions = new Map();
+  }
   return g.__gpcAutoSync;
 }
 
@@ -280,12 +286,12 @@ function isBackgroundAutoSyncAllowed(): boolean {
   return true;
 }
 
-async function countPendingCases(): Promise<string[]> {
+async function listPendingCases(): Promise<Array<{ id: string; version: number }>> {
   try {
     const { cases } = await listCases("");
     return cases
       .filter((c) => (c.version || 1) > (c.syncedLocalVersion || 0))
-      .map((c) => c.id);
+      .map((c) => ({ id: c.id, version: c.version || 1 }));
   } catch {
     return [];
   }
@@ -294,20 +300,20 @@ async function countPendingCases(): Promise<string[]> {
 export async function getAutoSyncStatus(): Promise<AutoSyncStatus> {
   const st = getState();
   const cfg = await readLocalOfficerConfig();
-  const pendingIds = await countPendingCases();
+  const pending = await listPendingCases();
   const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
   st.status = {
     ...st.status,
     enabled,
     hasSyncToken: Boolean(cfg.syncToken),
     portalUrl: cfg.portalUrl,
-    pendingCount: pendingIds.length,
+    pendingCount: pending.length,
     state:
       st.inFlight
         ? "syncing"
         : !enabled
           ? "idle"
-          : pendingIds.length === 0 && st.status.state !== "offline"
+          : pending.length === 0 && st.status.state !== "offline"
             ? "synced"
             : st.status.state,
   };
@@ -316,7 +322,8 @@ export async function getAutoSyncStatus(): Promise<AutoSyncStatus> {
 
 /**
  * Scans all locally modified cases (version > syncedLocalVersion) and pushes them silently.
- * Safe to invoke repeatedly — deduplicated via in-memory mutex and stops early when offline.
+ * Safe to invoke repeatedly — deduplicated via in-memory mutex, skips permanent version-level
+ * conflicts/oversized payloads until edited, and stops early when offline.
  */
 export async function syncAllPendingCases(options: { timeoutMs?: number } = {}): Promise<AutoSyncStatus> {
   const st = getState();
@@ -324,7 +331,7 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
 
   const run = async (): Promise<AutoSyncStatus> => {
     const cfg = await readLocalOfficerConfig();
-    const pendingIds = await countPendingCases();
+    const pending = await listPendingCases();
     const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
 
     if (!enabled) {
@@ -333,13 +340,14 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
         enabled: false,
         hasSyncToken: Boolean(cfg.syncToken),
         portalUrl: cfg.portalUrl,
-        pendingCount: pendingIds.length,
+        pendingCount: pending.length,
         state: "idle",
       };
       return { ...st.status };
     }
 
-    if (pendingIds.length === 0) {
+    if (pending.length === 0) {
+      st.blockedVersions.clear();
       st.status = {
         ...st.status,
         enabled: true,
@@ -357,7 +365,7 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
       enabled: true,
       hasSyncToken: true,
       portalUrl: cfg.portalUrl,
-      pendingCount: pendingIds.length,
+      pendingCount: pending.length,
       state: "syncing",
       lastAttemptAt: new Date().toISOString(),
     };
@@ -367,14 +375,23 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
     let conflictHit = false;
     let lastError: string | null = null;
 
-    for (const id of pendingIds) {
-      const res = await pushSingleCaseToPortal(id, {
+    for (const item of pending) {
+      // Do not hammer the portal every 45s for a permanent conflict/4MB error on the same unchanged version
+      const blocked = st.blockedVersions.get(item.id);
+      if (blocked && blocked.version === item.version) {
+        if (blocked.code === "PORTAL_CONFLICT") conflictHit = true;
+        lastError = blocked.error;
+        continue;
+      }
+
+      const res = await pushSingleCaseToPortal(item.id, {
         forceOverwrite: false,
         timeoutMs: options.timeoutMs ?? 12_000,
         silentAuditLabel: "LOCAL_AUTO_SYNC",
       });
       if (res.ok) {
         syncedNow += 1;
+        st.blockedVersions.delete(item.id);
         continue;
       }
       if (res.offline) {
@@ -385,27 +402,37 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
       if (res.code === "PORTAL_CONFLICT") {
         conflictHit = true;
         lastError = res.error || "พบรุ่นใหม่กว่าบนเว็บ";
+        st.blockedVersions.set(item.id, { version: item.version, code: "PORTAL_CONFLICT", error: lastError });
+        continue;
+      }
+      if (res.code === "PAYLOAD_TOO_LARGE" || res.status === 401 || res.status === 413) {
+        lastError = res.error || "ซิงค์ไม่สำเร็จ";
+        st.blockedVersions.set(item.id, {
+          version: item.version,
+          code: res.code || `HTTP_${res.status}`,
+          error: lastError,
+        });
         continue;
       }
       lastError = res.error || "ซิงค์ไม่สำเร็จ";
     }
 
-    const remainingIds = await countPendingCases();
+    const remaining = await listPendingCases();
     const now = new Date().toISOString();
     st.status = {
       enabled: true,
       hasSyncToken: true,
       portalUrl: cfg.portalUrl,
-      pendingCount: remainingIds.length,
+      pendingCount: remaining.length,
       lastAttemptAt: now,
       lastSuccessAt: syncedNow > 0 ? now : st.status.lastSuccessAt,
       lastSyncedCount: syncedNow,
-      lastError: remainingIds.length === 0 ? null : lastError,
+      lastError: remaining.length === 0 ? null : lastError,
       state: offlineHit
         ? "offline"
         : conflictHit
           ? "conflict"
-          : remainingIds.length === 0
+          : remaining.length === 0
             ? "synced"
             : lastError
               ? "error"

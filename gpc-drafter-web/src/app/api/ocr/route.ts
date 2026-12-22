@@ -34,17 +34,20 @@ export async function POST(req: NextRequest) {
 
     const caps = await getOcrCapabilities();
 
-    // GPC-26: Warn cleanly if user requested dewarp without UVDoc model files installed
-    if (dewarp && !caps.dewarpModelAvailable && !useCloudExplicit) {
+    // Auto-graceful Dewarp: enable UVDoc flattening automatically when inference.onnx is installed,
+    // and cleanly fall back to standard OpenThai 2.2.1 OCR when optional UVDoc weights are absent.
+    const requireDewarp = String(fd.get("requireDewarp") || "") === "true";
+    if (dewarp && requireDewarp && !caps.dewarpModelAvailable && !useCloudExplicit) {
       return NextResponse.json(
         {
           error:
-            "เครื่องนี้ยังไม่มีไฟล์โมเดลเสริมแก้ภาพโค้ง (dewarp/inference.onnx) กรุณาปิดตัวเลือกปรับภาพเอียงแล้วอ่านด้วยโหมดปกติ",
+            "เครื่องนี้ยังไม่มีไฟล์โมเดลเสริมแก้ภาพโค้ง (dewarp/inference.onnx) กรุณาอ่านด้วยโหมดปกติ",
           code: "DEWARP_UNAVAILABLE",
         },
         { status: 400 },
       );
     }
+    const effectiveDewarp = Boolean(dewarp && caps.dewarpModelAvailable);
 
     // GPC-19: Strict Local-Only guard — NEVER leak confidential scans to external Cloud API silently!
     if (localOnly) {
@@ -52,13 +55,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "โหมด OCR ในเครื่องไม่พร้อมใช้งาน (ไม่พบ Python หรือ OpenThai 2.2 Worker) — ระบบหยุดไว้โดยไม่ส่งเอกสารออกภายนอก กรุณารัน desktop-kit\\install-officer.bat",
+              "โหมด OCR ในเครื่องไม่พร้อมใช้งาน (ไม่พบ Python หรือ OpenThai 2.2 Worker) — ระบบหยุดไว้โดยไม่ส่งเอกสารออกภายนอก กรุณารันตัวติดตั้งใหม่",
             code: "LOCAL_OCR_UNAVAILABLE",
           },
           { status: 503 },
         );
       }
-      const data = await runLocalOpenThaiOcr({ bytes, fileName, dewarp });
+      const data = await runLocalOpenThaiOcr({ bytes, fileName, dewarp: effectiveDewarp });
       return NextResponse.json({ success: true, data });
     }
 
@@ -74,7 +77,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (caps.localPythonAvailable) {
-      const data = await runLocalOpenThaiOcr({ bytes, fileName, dewarp });
+      const data = await runLocalOpenThaiOcr({ bytes, fileName, dewarp: effectiveDewarp });
       return NextResponse.json({ success: true, data });
     }
 

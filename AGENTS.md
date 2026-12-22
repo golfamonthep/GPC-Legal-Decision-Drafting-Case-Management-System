@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **รีเช็กและอุดช่องโหว่/บั๊กเชิงลึกครบ ๙ จุด (`gpc-drafter-web` `v1.4.1` · `GPC-Drafter-Setup-v1.4.1.exe`) (2026-12-22)**:
+  - แก้ P0 `/api/ocr` Dewarp graceful fallback, แก้ `escapeRegExp` + ตัดประโยคซ้ำใน `legalCondenser.ts`, บล็อก `sync/info` `403` โหมดเครื่อง, กัน prototype keys + IP-spoof rate limit, `TableLayoutType.FIXED` DXA ใน Word, Auto-Sync หยุดยิงซ้ำ 409/413, และแก้ `start-gpc.ps1`+`ocr_worker.py` (`npm test` 12/12)
+
 - **ปุ่ม "สรุปความอัตโนมัติ (ออฟไลน์ ๑๐๐%)" ครบทั้ง ๖ กล่องเอกสาร (`gpc-drafter-web` `v1.4.0` · `GPC-Drafter-Setup-v1.4.0.exe`) (2026-12-22)**:
   - `src/lib/legalCondenser.ts` + `src/components/CondensePreviewModal.tsx` ในแท็บ ๒ และแท็บ ๓: ตัดซ้ำด้วย Thai 3-gram, ย่อบทคัดลอกกฎหมายคงเลขมาตรา, ตัดหัว-ท้าย/แนบท้าย, ปรับสำนวนตามประเภทกล่องทั้ง ๖, ไม่จำกัดหน้า, ตรวจตัวเลขตกหล่น (`npm test` 11/11)
 

@@ -36,7 +36,7 @@ from ocr_processor import (  # type: ignore
 )
 
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("OCR_WORKER_PORT", "4325"))
+PORT = int(os.environ.get("GPC_OCR_PORT") or os.environ.get("OCR_WORKER_PORT") or "4325")
 THREADS = max(2, min(8, int(os.environ.get("OCR_WORKER_THREADS", "4"))))
 
 _LOCK = threading.Lock()

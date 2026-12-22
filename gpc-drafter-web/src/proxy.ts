@@ -21,6 +21,8 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/pdfjs/") ||
     pathname === "/garuda.png" ||
+    pathname === "/circle-mark.png" ||
+    pathname === "/brace-left.png" ||
     pathname === "/kpkt-logo.png" ||
     pathname === "/wichian-portrait.png" ||
     pathname === "/favicon.ico"

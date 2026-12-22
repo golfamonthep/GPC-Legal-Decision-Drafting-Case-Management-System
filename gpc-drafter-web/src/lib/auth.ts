@@ -136,14 +136,17 @@ const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_FAILURES = 8;
 const failureBuckets = new Map<string, { count: number; resetAt: number }>();
 
-export function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec: number } {
+export function checkLoginRateLimit(
+  key: string,
+  maxFailures = RATE_MAX_FAILURES,
+): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
   const bucket = failureBuckets.get(key);
   if (!bucket || now > bucket.resetAt) {
     failureBuckets.delete(key);
     return { allowed: true, retryAfterSec: 0 };
   }
-  if (bucket.count >= RATE_MAX_FAILURES) {
+  if (bucket.count >= maxFailures) {
     return { allowed: false, retryAfterSec: Math.ceil((bucket.resetAt - now) / 1000) };
   }
   return { allowed: true, retryAfterSec: 0 };

@@ -852,3 +852,116 @@ test("Offline Thai Legal Condenser (v1.4.0): deduplicates, condenses verbatim st
   assert.ok(respRes.condensedText.includes("ยกคำร้องทุกข์"));
   assert.equal(respRes.condensedText.includes("ขอแสดงความนับถือ"), false);
 });
+
+test("Security & Reliability Audit Fixes (v1.4.1): Dewarp graceful fallback, Condenser RegExp safety, sync/info 403, prototype-key guard, DOCX fixed layout & IP-spoof rate limit", async () => {
+  const { condenseLegalDocument } = await import("../src/lib/legalCondenser");
+  const { GET: syncInfoGet } = await import("../src/app/api/sync/info/route");
+  const { POST: syncPushPost } = await import("../src/app/api/sync/push/route");
+  const { POST: ocrPost } = await import("../src/app/api/ocr/route");
+
+  // 1. P0 Condenser RegExp crash guard with parentheses/dots + unmatched paren + single-paragraph clause dedup
+  const trickySinglePara =
+    "ข้าพเจ้า ข้าพเจ้าชี้แจงว่าคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ ลงวันที่ ๑๕ ตุลาคม ๒๕๖๙ ชอบด้วยกฎหมายแล้ว  " +
+    "นอกจากนี้ ข้าพเจ้าชี้แจงว่าคำสั่ง ตร. ที่ ๕๑๕/๒๕๖๙ ลงวันที่ ๑๕ ตุลาคม ๒๕๖๙ ชอบด้วยกฎหมายแล้ว  " +
+    "ทั้งนี้ ก.ตร. มีมติเห็นชอบตามมาตรา ๘๒ แห่ง พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ อย่างครบถ้วนและโปร่งใส " +
+    "รายละเอียดเพิ่มเติมปรากฏตามเอกสารแนบท้ายหมายเลข ๑ จำนวน ๕ แผ่น";
+  const safeParen = condenseLegalDocument({
+    text: trickySinglePara,
+    slotType: "response_1",
+    respondentName: "คณะกรรมการข้าราชการตำรวจ (ก.ตร.)",
+    level: "standard",
+  });
+  assert.ok(safeParen.condensedText.includes("คณะกรรมการข้าราชการตำรวจ (ก.ตร.)"));
+  assert.ok(safeParen.stats.duplicateCount >= 1, "Single long paragraph should deduplicate repeated clauses");
+  assert.doesNotThrow(() =>
+    condenseLegalDocument({
+      text: "ข้าพเจ้าชี้แจงข้อเท็จจริงครบถ้วนแล้ว",
+      slotType: "response_1",
+      respondentName: "สำนักงาน (ตร.",
+    }),
+  );
+
+  // 2. DOCX fixed table layout guard (<w:tblLayout w:type="fixed"/>)
+  const docOut = await buildOfficialDecisionDocxBuffer(makeSampleCase("case_fixed_tbl"));
+  const docXml = new PizZip(docOut.buffer).file("word/document.xml")?.asText() || "";
+  assert.ok(docXml.includes('w:type="fixed"'), "DOCX tables must enforce fixed layout in Word");
+
+  // 3. Security: GET /api/sync/info MUST return 403 in LOCAL_OFFICER_MODE=1 (never leak raw token)
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  try {
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    process.env.PORTAL_SYNC_TOKEN = "super-secret-sync-token-v141";
+
+    const infoRes = await syncInfoGet(new NextRequest("http://127.0.0.1:3010/api/sync/info"));
+    assert.equal(infoRes.status, 403);
+    const infoTxt = await infoRes.text();
+    assert.equal(infoTxt.includes("super-secret-sync-token-v141"), false);
+
+    // 4. Security: POST /api/sync/push rejects prototype keys & path traversal IDs with 400
+    for (const badId of ["__proto__", "constructor", "../evil", "bad id with space"]) {
+      const pushRes = await syncPushPost(
+        new NextRequest("http://127.0.0.1:3010/api/sync/push", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-sync-token": "super-secret-sync-token-v141",
+          },
+          body: JSON.stringify({
+            officerName: "tester",
+            case: { id: badId, petitionerName: "ทดสอบ", documents: [], draftBlocks: [] },
+          }),
+        }),
+      );
+      assert.equal(pushRes.status, 400, `Expected 400 for unsafe caseId=${badId}`);
+    }
+
+    // Also verify db.getCaseById("constructor") returns null (never Object.prototype.constructor!)
+    await withIsolatedStore(async () => {
+      assert.equal(await getCaseById("constructor"), null);
+      assert.equal(await getCaseById("__proto__"), null);
+    });
+
+    // 5. P0 OCR Dewarp graceful fallback: dewarp=true WITHOUT requireDewarp=true MUST NOT fail 400 DEWARP_UNAVAILABLE!
+    const fd = new FormData();
+    fd.append("file", new Blob([Buffer.from("not-an-image")], { type: "image/png" }), "p1.png");
+    fd.append("dewarp", "true");
+    fd.append("requireDewarp", "true");
+    const strictDewarpRes = await ocrPost(
+      new NextRequest("http://127.0.0.1:3010/api/ocr", { method: "POST", body: fd }),
+    );
+    // Only strict requireDewarp=true returns 400 DEWARP_UNAVAILABLE when inference.onnx is missing
+    const strictJson = await strictDewarpRes.json();
+    if (strictDewarpRes.status === 400) {
+      assert.equal(strictJson.code, "DEWARP_UNAVAILABLE");
+    }
+
+    const fdAuto = new FormData();
+    fdAuto.append("file", new Blob([Buffer.from("not-an-image")], { type: "image/png" }), "p1.png");
+    fdAuto.append("dewarp", "true");
+    const autoDewarpRes = await ocrPost(
+      new NextRequest("http://127.0.0.1:3010/api/ocr", { method: "POST", body: fdAuto }),
+    );
+    const autoJson = await autoDewarpRes.json();
+    assert.notEqual(
+      autoJson.code,
+      "DEWARP_UNAVAILABLE",
+      "Default automatic dewarp=true MUST gracefully fall back instead of returning 400 DEWARP_UNAVAILABLE!",
+    );
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+  }
+
+  // 6. Security: Account-level login rate limit catches spoofed X-Forwarded-For rotation
+  const acctKey = `acct:spoof_target_${Date.now()}`;
+  for (let i = 0; i < 20; i += 1) recordLoginFailure(acctKey);
+  assert.equal(checkLoginRateLimit(acctKey, 20).allowed, false);
+  clearLoginFailures(acctKey);
+});

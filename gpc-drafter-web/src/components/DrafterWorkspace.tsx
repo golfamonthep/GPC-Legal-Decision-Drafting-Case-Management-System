@@ -134,7 +134,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.4.0");
+  const [appVersion, setAppVersion] = useState("1.4.1");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -143,6 +143,7 @@ export default function DrafterWorkspace() {
     state: "idle" | "syncing" | "synced" | "offline" | "conflict" | "error";
     pendingCount: number;
     lastSuccessAt: string | null;
+    lastError?: string | null;
   } | null>(null);
   const lastAutoSyncSuccessRef = useRef<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
@@ -418,6 +419,7 @@ export default function DrafterWorkspace() {
       pendingCount?: number;
       lastSuccessAt?: string | null;
       lastSyncedCount?: number;
+      lastError?: string | null;
     } | null) => {
       if (cancelled || !st || typeof st !== "object") return;
       setAutoSyncStatus({
@@ -425,6 +427,7 @@ export default function DrafterWorkspace() {
         state: st.state || "idle",
         pendingCount: Number(st.pendingCount || 0),
         lastSuccessAt: st.lastSuccessAt || null,
+        lastError: st.lastError || null,
       });
       if (st.lastSuccessAt && st.lastSuccessAt !== lastAutoSyncSuccessRef.current) {
         const hadPrev = lastAutoSyncSuccessRef.current !== null;
@@ -1296,43 +1299,67 @@ export default function DrafterWorkspace() {
             {localOfficerMode ? (
               <>
                 {autoSyncStatus?.enabled && (
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (autoSyncStatus.state === "conflict" || autoSyncStatus.state === "error") {
+                        notify(
+                          autoSyncStatus.lastError ||
+                            "กรุณากดปุ่ม 'ส่งขึ้นเว็บท่านกรรมการ' ในสำนวนหรือตรวจสอบการตั้งค่าเชื่อมต่อ",
+                          "error",
+                        );
+                        if (autoSyncStatus.state === "error") setOfficerSettingsOpen(true);
+                      }
+                    }}
                     title={
-                      autoSyncStatus.state === "offline"
+                      autoSyncStatus.lastError ||
+                      (autoSyncStatus.state === "offline"
                         ? "ทำงานออฟไลน์ได้ปกติ — เมื่อเชื่อมต่ออินเทอร์เน็ตจะอัปโหลดขึ้นเว็บท่านกรรมการให้อัตโนมัติ"
-                        : "ซิงค์งานขึ้นเว็บท่านกรรมการอัตโนมัติทันทีที่มีอินเทอร์เน็ต"
+                        : "ซิงค์งานขึ้นเว็บท่านกรรมการอัตโนมัติทันทีที่มีอินเทอร์เน็ต")
                     }
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
                       autoSyncStatus.state === "syncing"
                         ? "border-sky-200 bg-sky-50 text-sky-800"
-                        : autoSyncStatus.state === "offline"
-                          ? "border-amber-200 bg-amber-50 text-amber-900"
-                          : autoSyncStatus.pendingCount === 0
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-stone-200 bg-stone-50 text-stone-700"
+                        : autoSyncStatus.state === "conflict"
+                          ? "border-amber-300 bg-amber-100 text-amber-950 hover:bg-amber-200"
+                          : autoSyncStatus.state === "error"
+                            ? "border-red-300 bg-red-50 text-red-800 hover:bg-red-100"
+                            : autoSyncStatus.state === "offline"
+                              ? "border-amber-200 bg-amber-50 text-amber-900"
+                              : autoSyncStatus.pendingCount === 0
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-stone-200 bg-stone-50 text-stone-700"
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         autoSyncStatus.state === "syncing"
                           ? "animate-pulse bg-sky-500"
-                          : autoSyncStatus.state === "offline"
-                            ? "bg-amber-500"
-                            : autoSyncStatus.pendingCount === 0
-                              ? "bg-emerald-600"
-                              : "bg-stone-400"
+                          : autoSyncStatus.state === "conflict"
+                            ? "bg-amber-600"
+                            : autoSyncStatus.state === "error"
+                              ? "bg-red-600"
+                              : autoSyncStatus.state === "offline"
+                                ? "bg-amber-500"
+                                : autoSyncStatus.pendingCount === 0
+                                  ? "bg-emerald-600"
+                                  : "bg-stone-400"
                       }`}
                     />
                     {autoSyncStatus.state === "syncing"
                       ? "กำลังซิงค์อัตโนมัติ..."
-                      : autoSyncStatus.state === "offline"
-                        ? autoSyncStatus.pendingCount > 0
-                          ? `ออฟไลน์ · รอเน็ต (รอซิงค์ ${toThaiDigits(String(autoSyncStatus.pendingCount))})`
-                          : "โหมดออฟไลน์"
-                        : autoSyncStatus.pendingCount > 0
-                          ? `รอซิงค์อัตโนมัติ (${toThaiDigits(String(autoSyncStatus.pendingCount))})`
-                          : "ซิงค์อัตโนมัติพร้อม"}
-                  </span>
+                      : autoSyncStatus.state === "conflict"
+                        ? "ชนรุ่นบนเว็บ · กดส่งเพื่อตรวจ"
+                        : autoSyncStatus.state === "error"
+                          ? "ซิงค์ขัดข้อง · ตรวจตั้งค่า"
+                          : autoSyncStatus.state === "offline"
+                            ? autoSyncStatus.pendingCount > 0
+                              ? `ออฟไลน์ · รอเน็ต (รอซิงค์ ${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                              : "โหมดออฟไลน์"
+                            : autoSyncStatus.pendingCount > 0
+                              ? `รอซิงค์อัตโนมัติ (${toThaiDigits(String(autoSyncStatus.pendingCount))})`
+                              : "ซิงค์อัตโนมัติพร้อม"}
+                  </button>
                 )}
                 {updateInfo?.updateAvailable && (
                   <button
@@ -2970,6 +2997,7 @@ export default function DrafterWorkspace() {
                                   )}
                                   <button
                                     type="button"
+                                    disabled={!(blockDrafts[b.id] ?? b.content).trim()}
                                     onClick={() => {
                                       const linkedDoc = bundle.case.documents.find((d) => d.id === b.documentId);
                                       setCondenseTarget({
@@ -2980,7 +3008,7 @@ export default function DrafterWorkspace() {
                                         text: blockDrafts[b.id] ?? b.content,
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1 rounded border border-[#7b1120]/30 bg-[#fbf2f3] px-2 py-0.5 text-[11px] font-bold text-[#7b1120] hover:bg-[#f6e3e6]"
+                                    className="inline-flex items-center gap-1 rounded border border-[#7b1120]/30 bg-[#fbf2f3] px-2 py-0.5 text-[11px] font-bold text-[#7b1120] hover:bg-[#f6e3e6] disabled:opacity-40"
                                   >
                                     <Sparkles className="h-3 w-3" />
                                     สรุปความ

@@ -13,13 +13,16 @@ import { DEFAULT_COMMITTEE_MEMBERS, type IntakeCase } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const SAFE_CASE_ID_RE = /^[a-zA-Z0-9_-]{3,80}$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function isValidIntakeCasePayload(raw: unknown): raw is IntakeCase {
   if (!raw || typeof raw !== "object") return false;
   const c = raw as Partial<IntakeCase>;
+  const id = typeof c.id === "string" ? c.id.trim() : "";
   return (
-    typeof c.id === "string" &&
-    c.id.trim().length >= 3 &&
-    c.id.trim().length <= 120 &&
+    SAFE_CASE_ID_RE.test(id) &&
+    !FORBIDDEN_KEYS.has(id) &&
     typeof c.petitionerName === "string" &&
     c.petitionerName.trim().length > 0 &&
     Array.isArray(c.documents) &&

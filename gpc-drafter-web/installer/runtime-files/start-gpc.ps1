@@ -85,6 +85,12 @@ $env:NODE_ENV = "production"
 $env:PYTHONPATH = ""
 $env:PYTHONHOME = ""
 
+# If the app is already running cleanly, open window immediately WITHOUT overwriting runtime-pids.json with zeros!
+if (Test-HttpOk "http://127.0.0.1:3010/api/health" 1) {
+    Open-AppWindow "http://127.0.0.1:3010"
+    exit 0
+}
+
 $ocrPid = 0
 $webPid = 0
 
@@ -129,14 +135,16 @@ if (-not (Test-HttpOk "http://127.0.0.1:3010/api/health" 1)) {
     }
 }
 
-# Record PIDs (UTF-8 no BOM) for safe ownership-checked stop-gpc.ps1 (GPC-17)
-$pidObj = @{
-    ocrPid = $ocrPid
-    webPid = $webPid
-    appDir = $AppDir
-    startedAt = (Get-Date).ToString("o")
-} | ConvertTo-Json
-[System.IO.File]::WriteAllText($PidsFile, $pidObj, [System.Text.UTF8Encoding]::new($false))
+# Record PIDs (UTF-8 no BOM) ONLY when we actually started new child processes (GPC-17)
+if ($ocrPid -gt 0 -or $webPid -gt 0) {
+    $pidObj = @{
+        ocrPid = $ocrPid
+        webPid = $webPid
+        appDir = $AppDir
+        startedAt = (Get-Date).ToString("o")
+    } | ConvertTo-Json
+    [System.IO.File]::WriteAllText($PidsFile, $pidObj, [System.Text.UTF8Encoding]::new($false))
+}
 
 # Wait up to 25 seconds for local web app to become ready
 $ready = $false
@@ -151,6 +159,14 @@ for ($i = 0; $i -lt 50; $i++) {
 if (-not $ready) {
     Show-ErrorDialog "ไม่สามารถเริ่มต้นโปรแกรมได้ภายใน 25 วินาที กรุณาตรวจสอบไฟล์บันทึกที่ $LogDir"
     exit 1
+}
+
+# Wait briefly (up to 6s) for Warm OpenThai 2.2.1 OCR Worker so initial badge shows "(เร็วพิเศษ)" immediately
+if ($ocrPid -gt 0) {
+    for ($j = 0; $j -lt 12; $j++) {
+        if (Test-HttpOk "http://127.0.0.1:4325/health" 1) { break }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 Open-AppWindow "http://127.0.0.1:3010"

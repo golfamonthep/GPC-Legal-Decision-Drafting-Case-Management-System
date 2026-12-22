@@ -12,6 +12,7 @@ import {
   Paragraph,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   VerticalAlign,
@@ -23,6 +24,8 @@ import type { IntakeCase } from "./types";
 
 const FONT_NAME = "TH SarabunPSK";
 const CM = 567; // 1 cm = ~567 twips
+// Usable A4 text width: 21.0cm - 3.0cm left - 2.2cm right = 15.8cm = 8959 twips
+const USABLE_WIDTH_DXA = Math.round(15.8 * CM);
 export const REQUIRED_COMMITTEE_SIGNER_COUNT = 7;
 
 const NO_BORDERS = {
@@ -173,7 +176,9 @@ export async function buildOfficialDecisionDocxBuffer(
   }
 
   const topTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: USABLE_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [2509, 3046, 3404],
     borders: NO_BORDERS,
     rows: [
       new TableRow({
@@ -351,7 +356,9 @@ export async function buildOfficialDecisionDocxBuffer(
   }
 
   const partyTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: USABLE_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [1075, 448, 4121, 896, 2419],
     borders: NO_BORDERS,
     rows: partyRows,
   });
@@ -390,7 +397,9 @@ export async function buildOfficialDecisionDocxBuffer(
   // Official 7-Commissioner Signature Table:
   // LEFT-ALIGNED printed name & role on the left, clean open space on the right for handwritten signatures
   const sigTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: USABLE_WIDTH_DXA, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [5196, 3763],
     borders: NO_BORDERS,
     rows: members.map(
       (mem) =>

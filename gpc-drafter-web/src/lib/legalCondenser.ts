@@ -304,6 +304,10 @@ function tryCondenseQuotedStatute(paragraph: string): string | null {
   return `โดยอ้างอิงบทบัญญัติและหลักเกณฑ์ตาม${citedList}`;
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function normalizePartyVoice(
   paragraphs: string[],
   slotType: IntakeSlotType,
@@ -315,6 +319,7 @@ function normalizePartyVoice(
     : respondentName?.trim()
       ? toThaiDigits(respondentName.trim())
       : "คู่กรณี";
+  const dupActorRe = new RegExp(`${escapeRegExp(actorTerm)}\\s*${escapeRegExp(actorTerm)}`, "g");
 
   return paragraphs
     .map((p, idx) => {
@@ -328,8 +333,8 @@ function normalizePartyVoice(
       }
       // Convert first-person pronouns cleanly into third-person ก.พ.ค.ตร. narrative voice
       s = s.replace(/(?:ข้าพเจ้า|กระผม|ดิฉัน)/g, actorTerm);
-      // Avoid accidental double pronoun (e.g. "ผู้ร้องทุกข์ผู้ร้องทุกข์")
-      s = s.replace(new RegExp(`${actorTerm}\\s*${actorTerm}`, "g"), actorTerm);
+      // Avoid accidental double pronoun (regex-escaped so names with "(ก.ตร.)" never crash!)
+      s = s.replace(dupActorRe, actorTerm);
       // Trim trailing "รายละเอียดปรากฏตามเอกสารแนบ..." noise tacked onto the end of a paragraph
       s = s.replace(
         /\s*(?:รายละเอียด(?:เพิ่มเติม)?ปรากฏตาม|ทั้งนี้\s*ปรากฏรายละเอียดตาม)\s*(?:เอกสารแนบ(?:ท้าย)?|สิ่งที่ส่งมาด้วย)[^.。\n]{0,120}$/,
@@ -357,6 +362,65 @@ function countRichNumericFacts(text: string): number {
   return audits.filter((a) => CRITICAL_NUM_CATEGORIES.has(a.category)).length;
 }
 
+function deduplicateLongParagraphClauses(paragraph: string): {
+  text: string;
+  removed: TrimmedItemRecord[];
+} {
+  // For single long OCR paragraphs (>180 chars), split on Thai discourse cues and deduplicate repeated clauses
+  if (paragraph.length < 180) return { text: paragraph, removed: [] };
+  const parts = paragraph
+    .split(/(?=\s+(?:นอกจากนี้|อนึ่ง|ทั้งนี้|ดังนั้น|อย่างไรก็ตาม|ประการที่\s*[๐-๙]+|ข้อ\s*[๐-๙]+))/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return { text: paragraph, removed: [] };
+
+  const stripDiscourseLead = (s: string) =>
+    s.replace(/^(?:นอกจากนี้|อนึ่ง|ทั้งนี้|ดังนั้น|อย่างไรก็ตาม)\s*/, "").trim();
+
+  const kept: Array<{ text: string; grams: Set<string>; richness: number }> = [];
+  const removed: TrimmedItemRecord[] = [];
+  for (const part of parts) {
+    if (ATTACHMENT_ONLY_SENTENCE_RE.test(part) && part.length < 180) {
+      removed.push({
+        reason: "boilerplate",
+        reasonLabel: "ข้อความอ้างเอกสารแนบในย่อหน้า",
+        excerpt: part.slice(0, 120),
+      });
+      continue;
+    }
+    const core = stripDiscourseLead(part);
+    const grams = makeTrigrams(core);
+    const richness = countRichNumericFacts(core) * 100 + core.length;
+    let dupIdx = -1;
+    if (core.length >= 40) {
+      for (let i = 0; i < kept.length; i += 1) {
+        const { dice, containment } = trigramOverlap(grams, kept[i].grams);
+        if (dice >= 0.75 || containment >= 0.88) {
+          dupIdx = i;
+          break;
+        }
+      }
+    }
+    if (dupIdx === -1) {
+      kept.push({ text: part, grams, richness });
+    } else if (richness > kept[dupIdx].richness) {
+      removed.push({
+        reason: "duplicate",
+        reasonLabel: "ประโยคซ้ำซ้อนในย่อหน้า (คงฉบับที่ครบถ้วนกว่า)",
+        excerpt: kept[dupIdx].text.slice(0, 120),
+      });
+      kept[dupIdx] = { text: part, grams, richness };
+    } else {
+      removed.push({
+        reason: "duplicate",
+        reasonLabel: "ประโยคซ้ำซ้อนในย่อหน้า",
+        excerpt: part.slice(0, 120),
+      });
+    }
+  }
+  return { text: kept.map((k) => k.text).join(" "), removed };
+}
+
 function deduplicateParagraphs(paragraphs: string[]): {
   kept: string[];
   duplicatesRemoved: TrimmedItemRecord[];
@@ -369,7 +433,11 @@ function deduplicateParagraphs(paragraphs: string[]): {
   const entries: Entry[] = [];
   const duplicatesRemoved: TrimmedItemRecord[] = [];
 
-  for (const p of paragraphs) {
+  for (const rawP of paragraphs) {
+    const intra = deduplicateLongParagraphClauses(rawP);
+    const p = intra.text;
+    duplicatesRemoved.push(...intra.removed);
+    if (!p) continue;
     const grams = makeTrigrams(p);
     const richness = countRichNumericFacts(p) * 100 + p.length;
     let dupIndex = -1;

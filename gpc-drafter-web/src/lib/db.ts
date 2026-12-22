@@ -970,7 +970,14 @@ export async function listCases(query = ""): Promise<{
   return { cases: filtered.map(summarizeCase), storage };
 }
 
+const FORBIDDEN_CASE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafeStoreKey(id: string): boolean {
+  return Boolean(id && !FORBIDDEN_CASE_KEYS.has(id));
+}
+
 export async function getCaseById(id: string): Promise<IntakeCase | null> {
+  if (!isSafeStoreKey(id)) return null;
   const pool = await ensurePgReady();
   if (pool) {
     const res = await pool.query<{ payload: IntakeCase | string }>(
@@ -983,7 +990,7 @@ export async function getCaseById(id: string): Promise<IntakeCase | null> {
   }
   if (isVercelReadOnly()) return null;
   const store = await readLocalStoreReadOnly();
-  return store.cases[id] || null;
+  return Object.prototype.hasOwnProperty.call(store.cases, id) ? store.cases[id] : null;
 }
 
 /**
@@ -1111,7 +1118,12 @@ export async function saveCase(
   }
 
   return mutateLocalStore((store) => {
-    const existing = store.cases[caseData.id];
+    if (!isSafeStoreKey(caseData.id)) {
+      throw new Error("รหัสสำนวนไม่ปลอดภัย");
+    }
+    const existing = Object.prototype.hasOwnProperty.call(store.cases, caseData.id)
+      ? store.cases[caseData.id]
+      : undefined;
     const curVersion = existing ? Number(existing.version || 1) : 0;
     if (existing && expectedVersion !== undefined && curVersion !== expectedVersion) {
       throw new VersionConflictError();
@@ -1127,13 +1139,14 @@ export async function saveCase(
 }
 
 export async function deleteCaseById(id: string): Promise<boolean> {
+  if (!isSafeStoreKey(id)) return false;
   const pool = await ensurePgReady();
   if (pool) {
     const res = await pool.query("DELETE FROM drafter_cases WHERE id = $1", [id]);
     return (res.rowCount || 0) > 0;
   }
   return mutateLocalStore((store) => {
-    if (!store.cases[id]) return { result: false, dirty: false };
+    if (!Object.prototype.hasOwnProperty.call(store.cases, id)) return { result: false, dirty: false };
     delete store.cases[id];
     return { result: true, dirty: true };
   });
