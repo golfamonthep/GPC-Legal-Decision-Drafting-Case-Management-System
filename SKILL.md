@@ -15,6 +15,10 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-22)
 
+- **พรีวิวตัดแบ่งเป็นแผ่นกระดาษ A4 พร้อมพิมพ์จริง + เลขหน้าไทยกลางบน `๒, ๓, ...` (`gpc-drafter-web` `v1.4.2` · `GPC-Drafter-Setup-v1.4.2.exe`) (2026-12-22)**:
+  - สร้างเอนจินตัดแบ่งหน้า A4 แท้ `src/lib/a4Pagination.ts` (ขนาด `794×1123px`, ขอบตรง Word บน 2.5 ซม./ล่าง 3.2 ซม./ซ้าย 3.0 ซม./ขวา 2.2 ซม., ตัดแบ่งย่อหน้าภาษาไทยยาวด้วย `Intl.Segmenter("th")` + binary search ไม่ตัดกลางคำ/สระ/วรรณยุกต์ พร้อมกันบรรทัดค้าง orphan และล็อกบล็อกลงนามกรรมการ ๗ ท่าน `cantSplit` ไม่ฉีกกลางชื่อ)
+  - ปรับ `src/components/DraftA4Preview.tsx` เป็นแผ่นกระดาษ A4 แยกหน้าพร้อมช่องว่างและเงาเหมือน Print Layout ของ Word, หน้า ๑ ไม่มีเลขหน้าและหน้า ๒ เป็นต้นไปมีเลขหน้าไทยกลางบน (`๒`, `๓`, ...) ที่ระยะ 1.0 ซม., แถบสถานะ `มุมมองพร้อมพิมพ์ A4 · รวม X หน้า` + ปุ่มกดข้ามหน้า `< หน้า ๑ / X >` (ตรวจจริงในเบราว์เซอร์ 5 หน้า A4 ครบทั้ง 3+4 ลายเซ็น, 0 overflow, `npm test` 13/13)
+
 - **รีเช็กและอุดช่องโหว่/บั๊กเชิงลึกครบ ๙ จุด (`gpc-drafter-web` `v1.4.1` · `GPC-Drafter-Setup-v1.4.1.exe`) (2026-12-22)**:
   - **P0**: แก้ `/api/ocr` ให้ลดระดับ Dewarp เป็น OpenThai 2.2.1 ปกติอัตโนมัติเมื่อยังไม่มีไฟล์ `inference.onnx` (ไม่พัง `400 DEWARP_UNAVAILABLE`), แก้ `escapeRegExp` ใน `legalCondenser.ts` กันแครชเมื่อชื่อคู่กรณีมีวงเล็บ `(ก.ตร.)` + เพิ่มตัดประโยคซ้ำในย่อหน้ายาว
   - **ความปลอดภัย**: บล็อก `GET /api/sync/info` เป็น `403` ในโหมดเครื่องนิติกร + `Cache-Control: no-store`, บังคับ regex `caseId` + กัน prototype pollution (`__proto__`/`constructor`) ใน `sync/push` และ `db.ts`, เพิ่ม account-level login rate limit (20 ครั้ง/15 นาที) กันปลอม `X-Forwarded-For`, และเพิ่ม `/brace-left.png` + `/circle-mark.png` ใน `proxy.ts`

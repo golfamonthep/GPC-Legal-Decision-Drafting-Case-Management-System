@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **พรีวิวตัดแบ่งเป็นแผ่นกระดาษ A4 พร้อมพิมพ์จริง + เลขหน้าไทยกลางบน (`gpc-drafter-web` `v1.4.2` · `GPC-Drafter-Setup-v1.4.2.exe`) (2026-12-22)**:
+  - `src/lib/a4Pagination.ts` + `src/components/DraftA4Preview.tsx` ตัดแบ่งเป็นแผ่น A4 แท้ `794×1123px` (ขอบตรง Word), ตัดย่อหน้าไทยยาวตามขอบคำไม่ตัดสระ, เลขหน้าไทยกลางบนหน้า ๒+ (`๒, ๓, ...`), บล็อกลายเซ็น ๗ ท่านไม่ฉีกกลางชื่อ, แถบ `มุมมองพร้อมพิมพ์ A4 · รวม X หน้า` + ปุ่มข้ามหน้า (`npm test` 13/13)
+
 - **รีเช็กและอุดช่องโหว่/บั๊กเชิงลึกครบ ๙ จุด (`gpc-drafter-web` `v1.4.1` · `GPC-Drafter-Setup-v1.4.1.exe`) (2026-12-22)**:
   - แก้ P0 `/api/ocr` Dewarp graceful fallback, แก้ `escapeRegExp` + ตัดประโยคซ้ำใน `legalCondenser.ts`, บล็อก `sync/info` `403` โหมดเครื่อง, กัน prototype keys + IP-spoof rate limit, `TableLayoutType.FIXED` DXA ใน Word, Auto-Sync หยุดยิงซ้ำ 409/413, และแก้ `start-gpc.ps1`+`ocr_worker.py` (`npm test` 12/12)
 

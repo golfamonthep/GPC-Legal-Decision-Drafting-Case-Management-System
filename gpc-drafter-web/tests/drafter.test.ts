@@ -965,3 +965,110 @@ test("Security & Reliability Audit Fixes (v1.4.1): Dewarp graceful fallback, Con
   assert.equal(checkLoginRateLimit(acctKey, 20).allowed, false);
   clearLoginFailures(acctKey);
 });
+
+test("True A4 Print-Ready Pagination (v1.4.2): multi-page Thai splitting, page numbers, zero text loss, intact signatures", async () => {
+  const {
+    A4_LINE_HEIGHT_PX,
+    A4_USABLE_FLOW_HEIGHT,
+    buildInitialFlowItems,
+    paginateFlowItems,
+    segmentThaiForPagination,
+  } = await import("../src/lib/a4Pagination");
+
+  // 1. Thai word segmentation never detaches closing parens/punctuation onto a new page
+  const segs = segmentThaiForPagination(
+    "คณะกรรมการข้าราชการตำรวจ (ก.ตร.) มีมติเห็นชอบตามมาตรา ๘๒ ฯลฯ",
+  );
+  assert.ok(segs.length >= 6);
+  assert.equal(
+    segs.some((s) => /^[\s)\]ฯๆ.,]+$/.test(s)),
+    false,
+    "Sticky closing punctuation must stay attached to preceding Thai token",
+  );
+
+  // 2. Build a realistic long single-paragraph Thai complaint (~50 lines) + 7 commissioners
+  const longComplaintSentence =
+    "ผู้ร้องทุกข์ดำรงตำแหน่งรองผู้บัญชาการสำนักงานตรวจสอบภายในมีอาวุโสลำดับที่ ๗๖ ตามประกาศสำนักงานตำรวจแห่งชาติ พ.ศ. ๒๕๖๙ แต่ไม่ได้รับการพิจารณาคัดเลือกแต่งตั้งให้ดำรงตำแหน่งผู้บัญชาการ ";
+  const hugeParagraph = Array.from({ length: 24 }, (_, i) => `(${i + 1}) ${longComplaintSentence}`).join(
+    "",
+  );
+  const sampleCase = makeSampleCase("case_a4_pages", {
+    draftBlocks: [
+      {
+        id: "blk_long",
+        documentId: "doc_1",
+        blockType: "doc_section",
+        title: "ส่วนที่ ๑ · คำร้องทุกข์",
+        content: hugeParagraph,
+        isLocked: false,
+        updatedBy: "tester",
+        createdAt: "2026-12-22T00:00:00Z",
+        updatedAt: "2026-12-22T00:00:00Z",
+      },
+    ],
+  });
+  const preview = assembleFullPreviewModel(sampleCase);
+  const flowItems = buildInitialFlowItems(preview);
+
+  // Deterministic line-height measurer simulating 598px width (~62 chars/line, first-line indent costs ~5 chars)
+  const charsPerLine = 62;
+  const measureText = (text: string, opts: { continued: boolean; pending?: boolean }): number => {
+    const lineH = opts.pending ? 28 : A4_LINE_HEIGHT_PX;
+    const effectiveChars = text.length + (opts.continued ? 0 : 5);
+    const lines = Math.max(1, Math.ceil(effectiveChars / charsPerLine));
+    return lines * lineH;
+  };
+  const measurer = {
+    measureItemHeight(item: (typeof flowItems)[number]): number {
+      if (item.kind === "header") return 440;
+      if (item.kind === "verdictBox") return 210;
+      if (item.kind === "signature") return 62;
+      if (item.kind === "paragraph") return measureText(item.text, { continued: item.continued });
+      if (item.kind === "pendingParagraph") {
+        return measureText(item.text, { continued: item.continued, pending: true });
+      }
+      return 48;
+    },
+    measureTextHeight: measureText,
+  };
+
+  const pages = paginateFlowItems(flowItems, measurer, A4_USABLE_FLOW_HEIGHT);
+
+  assert.ok(pages.length >= 3, `Expected >= 3 A4 pages for long complaint, got ${pages.length}`);
+  // Page 1 has NO header page number (titlePage), Page 2+ have Thai numerals
+  assert.equal(pages[0].pageNumber, 1);
+  assert.equal(pages[0].pageNumberThai, "");
+  assert.equal(pages[1].pageNumber, 2);
+  assert.equal(pages[1].pageNumberThai, "๒");
+  assert.equal(pages[2].pageNumberThai, "๓");
+
+  // Page 1 starts with official header AND fits first chunk of complaint right below เรื่อง
+  assert.equal(pages[0].items[0].kind, "header");
+  const firstPageParas = pages[0].items.filter((it) => it.kind === "paragraph");
+  assert.ok(firstPageParas.length >= 1, "Page 1 must flow opening complaint lines below เรื่อง");
+  assert.equal(firstPageParas[0].continued, false);
+  assert.equal(firstPageParas[0].splitAfter, true);
+
+  // Page 2 starts with flush-left continuation (continued=true, marginTopPx=0)
+  const page2First = pages[1].items[0];
+  assert.equal(page2First.kind, "paragraph");
+  assert.equal(page2First.continued, true);
+  assert.equal(page2First.marginTopPx, 0);
+
+  // Zero text loss across all split fragments of blk_long
+  const allLongFrags = pages
+    .flatMap((p) => p.items)
+    .filter((it) => it.kind === "paragraph" && it.key.startsWith("blk_long_p_0"))
+    .map((it) => (it.kind === "paragraph" ? it.text : ""));
+  assert.ok(allLongFrags.length >= 2, "Huge single paragraph must split across multiple A4 pages");
+  const normalizedOriginal = preview.narrativeBlocks[0].paragraphs[0].replace(/\s+/g, "");
+  const normalizedJoined = allLongFrags.join("").replace(/\s+/g, "");
+  assert.equal(normalizedJoined, normalizedOriginal, "Pagination split must never drop or duplicate words");
+
+  // Every page collapses marginTopPx to 0 on its first item, and all 7 signatures appear intact
+  for (const pg of pages) {
+    assert.equal(pg.items[0].marginTopPx, 0, `Page ${pg.pageNumber} first item must collapse top margin`);
+  }
+  const allSigs = pages.flatMap((p) => p.items).filter((it) => it.kind === "signature");
+  assert.equal(allSigs.length, 7, "All 7 commissioner signatures must be preserved intact");
+});

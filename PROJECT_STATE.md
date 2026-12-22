@@ -2,6 +2,9 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-22)
 
+- **พรีวิวตัดแบ่งเป็นแผ่นกระดาษ A4 พร้อมพิมพ์จริง + เลขหน้าไทยกลางบน `๒, ๓, ...` (`gpc-drafter-web` `v1.4.2` · `GPC-Drafter-Setup-v1.4.2.exe`) (2026-12-22)**:
+  - เพิ่ม `src/lib/a4Pagination.ts` และอัปเกรด `src/components/DraftA4Preview.tsx` แบ่งเป็นแผ่น A4 (`794×1123px`, ขอบตรง Word) แยกแผ่นชัดเจนพร้อมช่องว่างและเงา, ตัดย่อหน้าภาษาไทยยาวตามขอบคำ (`Intl.Segmenter("th")` + binary search) ไม่ตกขอบไม่ตัดกลางสระ, หน้า ๑ ไม่มีเลขหน้า และหน้า ๒+ มีเลขหน้าไทยกลางบน (`๒, ๓, ...`), คงบล็อกลงนามกรรมการ ๗ ท่านครบไม่ฉีกชื่อ, พร้อมแถบ `มุมมองพร้อมพิมพ์ A4 · รวม X หน้า` + ปุ่มข้ามหน้า (ตรวจเบราว์เซอร์ 5 หน้า A4 0 overflow, `npm test` 13/13)
+
 - **รีเช็กและอุดช่องโหว่/บั๊กเชิงลึกครบ ๙ จุด (`gpc-drafter-web` `v1.4.1` · `GPC-Drafter-Setup-v1.4.1.exe`) (2026-12-22)**:
   - อุด P0 `/api/ocr` Dewarp graceful fallback ไม่พัง `400 DEWARP_UNAVAILABLE`, แก้ `escapeRegExp` + ตัดประโยคซ้ำในย่อหน้ายาวใน `legalCondenser.ts`, บล็อก `GET /api/sync/info` `403` บนโหมดเครื่อง, กัน prototype pollution ใน `sync/push`+`db.ts`, กันปลอม `X-Forwarded-For` ข้าม login rate limit, เพิ่ม `/brace-left.png`+`/circle-mark.png` ใน `proxy.ts`, Auto-Sync หยุดยิงซ้ำบน 409/413 + ป้ายเตือนคลิกได้, บังคับ `TableLayoutType.FIXED` DXA ใน `docxExporter.ts` และแก้ `start-gpc.ps1`+`ocr_worker.py` (`npm test` 12/12)
 
