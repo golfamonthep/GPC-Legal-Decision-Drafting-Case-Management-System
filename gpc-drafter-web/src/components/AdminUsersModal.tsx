@@ -231,41 +231,57 @@ export default function AdminUsersModal({
                   )}
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <input
-                    required
-                    disabled={seatsFull || storage === "browser_local"}
-                    value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    placeholder="ชื่อผู้ใช้ (อังกฤษ เช่น nitikorn01)"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
-                  />
-                  <input
-                    required
-                    disabled={seatsFull || storage === "browser_local"}
-                    value={newDisplayName}
-                    onChange={(e) => setNewDisplayName(e.target.value)}
-                    placeholder="ชื่อ-นามสกุลนิติกร (เช่น พ.ต.ท. สมชาย)"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
-                  />
-                  <input
-                    type="password"
-                    required
-                    disabled={seatsFull || storage === "browser_local"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="รหัสผ่านเริ่มต้น (อย่างน้อย ๓ ตัว)"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
-                  />
-                  <div className="flex gap-2">
-                    <select
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <label htmlFor="newUsername" className="text-xs font-bold text-stone-700">ชื่อผู้ใช้</label>
+                    <input
+                      id="newUsername"
+                      required
                       disabled={seatsFull || storage === "browser_local"}
-                      value={newRole}
-                      onChange={(e) => setNewRole(e.target.value as UserRole)}
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-                    >
-                      <option value="OFFICER">นิติกร (ใช้งานจัดทำร่าง)</option>
-                      <option value="ADMIN">ผู้ดูแลระบบ (จัดการผู้ใช้ได้)</option>
-                    </select>
+                      value={newUsername}
+                      onChange={(e) => setNewUsername(e.target.value)}
+                      placeholder="ชื่อผู้ใช้ (อังกฤษ เช่น nitikorn01)"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <label htmlFor="newDisplayName" className="text-xs font-bold text-stone-700">ชื่อและนามสกุล</label>
+                    <input
+                      id="newDisplayName"
+                      required
+                      disabled={seatsFull || storage === "browser_local"}
+                      value={newDisplayName}
+                      onChange={(e) => setNewDisplayName(e.target.value)}
+                      placeholder="ชื่อ-นามสกุลนิติกร (เช่น พ.ต.ท. สมชาย)"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <label htmlFor="newPassword" className="text-xs font-bold text-stone-700">รหัสผ่านเริ่มต้น</label>
+                    <input
+                      id="newPassword"
+                      type="password"
+                      required
+                      disabled={seatsFull || storage === "browser_local"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="รหัสผ่านเริ่มต้น (อย่างน้อย ๓ ตัว)"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <label htmlFor="newRole" className="text-xs font-bold text-stone-700">สิทธิ์ผู้ใช้</label>
+                      <select
+                        id="newRole"
+                        disabled={seatsFull || storage === "browser_local"}
+                        value={newRole}
+                        onChange={(e) => setNewRole(e.target.value as UserRole)}
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      >
+                        <option value="OFFICER">นิติกร (ใช้งานจัดทำร่าง)</option>
+                        <option value="ADMIN">ผู้ดูแลระบบ (จัดการผู้ใช้ได้)</option>
+                      </select>
+                    </div>
                     <button
                       type="submit"
                       disabled={submitting || seatsFull || storage === "browser_local"}

@@ -53,21 +53,21 @@ function LoginFormInner() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f9f7f7] px-4 py-8">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 border-t-4 border-t-[#7b1120] bg-white shadow-lg">
+    <div className="portal-entry flex min-h-screen items-center justify-center px-4 py-8">
+      <div className="portal-card w-full max-w-[490px] overflow-hidden bg-white">
         {/* Main Login Form */}
-        <div className="px-8 pb-6 pt-7">
+        <div className="px-6 pb-8 pt-8 sm:px-10">
           <div className="text-center">
             <img
               src="/kpkt-logo.png"
               alt="ตรา ก.พ.ค.ตร."
-              className="mx-auto mb-3 h-16 w-16 object-contain"
+              className="mx-auto mb-4 h-20 w-20 object-contain"
             />
-            <h1 className="text-lg font-bold text-[#7b1120]">
-              ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
+            <h1 className="portal-title">
+              ระบบจัดทำฉบับร่างคำวินิจฉัย<br />ก.พ.ค.ตร.
             </h1>
             <p className="mt-1 text-xs text-stone-500">
-              เฉพาะฝ่ายนิติกร · จำกัด {maxUsers} บัญชี
+              สำหรับผู้มีบัญชีเข้าใช้งาน · รองรับ {maxUsers} บัญชี
             </p>
           </div>
 
@@ -77,20 +77,22 @@ function LoginFormInner() {
               <p className="mt-1">กรุณาตั้งค่า SESSION_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD บน Vercel</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="portal-form space-y-4">
+              <h2 className="text-lg font-bold text-stone-900">เข้าสู่ระบบ</h2>
               {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
                   {error}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-stone-700">
+                <label htmlFor="username" className="mb-1.5 block text-xs font-bold text-stone-700">
                   ชื่อผู้ใช้
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
                   <input
+                    id="username"
                     type="text"
                     required
                     autoFocus
@@ -104,12 +106,13 @@ function LoginFormInner() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-stone-700">
+                <label htmlFor="password" className="mb-1.5 block text-xs font-bold text-stone-700">
                   รหัสผ่าน
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
                   <input
+                    id="password"
                     type="password"
                     required
                     autoComplete="current-password"
@@ -158,7 +161,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f9f7f7] text-stone-600">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--ivory)] text-stone-600">
           กำลังโหลด...
         </div>
       }

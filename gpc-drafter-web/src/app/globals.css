@@ -1,19 +1,173 @@
 @import "tailwindcss";
 
-@layer base {
-  html,
-  body {
-    font-family: "Sarabun", "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
-    background-color: #f9f7f7;
-    color: #1c1917;
-  }
-
-  ::selection {
-    background-color: #f4d6da;
-    color: #5e0c17;
-  }
+:root {
+  --ivory: #f7f5f2;
+  --crimson: #7b1120;
+  --gold: #a6823b;
+  --rule: #ded8ce;
+  --title-font: "Leelawadee UI", "Sarabun", "Tahoma", sans-serif;
 }
 
+@layer base {
+  html, body {
+    font-family: "Sarabun", "Noto Sans Thai", "Tahoma", "Segoe UI", sans-serif;
+    background: var(--ivory);
+    color: #292421;
+  }
+  ::selection { background: #f4d6da; color: #5e0c17; }
+  button:enabled { cursor: pointer; }
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #91562d;
+  outline-offset: 2px;
+}
 .font-thai-doc {
   font-family: "TH SarabunPSK", "TH Sarabun New", "TH SarabunIT๙", "Sarabun", serif;
+}
+.agency-masthead {
+  border-top: 5px solid var(--crimson);
+  border-bottom: 1px solid var(--gold);
+}
+.brand-name { border-left: 1px solid var(--rule); padding-left: .9rem; }
+.brand-name p { color: #665949; font-size: .75rem; }
+.brand-name h1, .portal-title, .register-heading h2, .registry-intro h2 {
+  font-family: var(--title-font);
+  font-weight: 700;
+  color: var(--crimson);
+}
+.brand-name h1 { font-size: clamp(1rem, 1.65vw, 1.45rem); line-height: 1.45; }
+.case-register, .case-heading, .registry-welcome, .workflow-rail {
+  border: 1px solid var(--rule);
+  border-radius: .65rem;
+  box-shadow: 0 3px 12px #38250e08;
+}
+.register-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: .75rem;
+}
+.register-heading h2 { font-size: 1.25rem; }
+.register-heading > span { font-size: .75rem; color: #61574c; }
+.case-heading { border-left: 4px solid var(--gold); }
+.case-heading h2 { font-size: clamp(1.3rem, 2vw, 1.8rem); overflow-wrap: anywhere; }
+.registry-welcome {
+  overflow: hidden;
+  background: #fffdfa;
+  border-top: 3px solid var(--gold);
+}
+.registry-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: clamp(18rem, 44vh, 28rem);
+  padding: clamp(1.5rem, 5vw, 5rem);
+}
+.registry-intro h2 {
+  font-size: clamp(2.5rem, 4.2vw, 4.75rem);
+  line-height: 1.18;
+  letter-spacing: -.025em;
+}
+.registry-intro p { margin-top: 1.5rem; max-width: 34ch; color: #625950; line-height: 1.8; }
+.registry-folio {
+  position: relative;
+  width: clamp(8rem, 14vw, 13rem);
+  aspect-ratio: .76;
+  flex: none;
+  transform: rotate(6deg);
+  border: 1px solid #63111c;
+  border-radius: 3px 8px 8px 3px;
+  background: #751826;
+  box-shadow: 9px 15px 20px #4d2c1619;
+}
+.folio-sheet {
+  position: absolute;
+  inset: 4% 6% 5% 4%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7%;
+  background: #fffdf7;
+  border: 1px solid #d9ceb5;
+  outline: 1px solid #ccb98d;
+  outline-offset: -7px;
+  transform: rotate(-9deg);
+  box-shadow: 1px 3px 8px #3e291a21;
+}
+.folio-sheet img { width: 36%; }
+.folio-sheet i { width: 54%; height: 1px; background: #d3c6aa; }
+.folio-sheet i:last-child { width: 30%; }
+.welcome-steps, .workflow-rail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.welcome-steps {
+  margin: 0;
+  padding: 1.2rem clamp(1rem, 3vw, 3rem);
+  border-top: 1px solid var(--rule);
+  background: #f7f3eb;
+  list-style: none;
+}
+.welcome-steps li, .workflow-rail button { display: flex; align-items: center; gap: .65rem; }
+.welcome-steps li { font-size: .88rem; font-weight: 600; }
+.welcome-steps li > span, .step-number {
+  display: grid;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border: 1px solid #cbb794;
+  border-radius: 50%;
+  background: #fffdf8;
+  color: var(--crimson);
+  font-weight: 700;
+}
+.workflow-rail { background: white; }
+.workflow-rail button {
+  position: relative;
+  padding: 1rem clamp(.55rem, 1.4vw, 1.5rem);
+  text-align: left;
+  border-bottom: 3px solid transparent;
+}
+.workflow-rail button + button::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: -.4rem;
+  width: .8rem;
+  height: 1px;
+  background: var(--gold);
+}
+.workflow-rail button:hover { background: #fbf7f1; }
+.workflow-rail [aria-current="step"] { background: #fbf2f1; border-color: var(--crimson); color: var(--crimson); }
+.workflow-rail [aria-current="step"] .step-number { background: var(--crimson); border-color: var(--crimson); color: white; }
+.step-copy strong, .step-copy small { display: block; }
+.step-copy strong { font-size: .93rem; }
+.step-copy small { margin-top: .2rem; font-size: .76rem; color: #665e57; }
+.slot-card { box-shadow: 0 2px 6px #3b230c06; }
+.slot-card:hover { box-shadow: 0 4px 12px #3b230c10; }
+.review-panes > div { min-width: 0; }
+@media (min-width: 80rem) and (max-width: 95.999rem) {
+  .review-panes > :last-child { grid-column: 1 / -1; height: auto; min-height: 14rem; max-height: 55vh; }
+}
+.portal-entry {
+  background: repeating-linear-gradient(135deg, transparent 0 27px, #a6823b0d 27px 28px), var(--ivory);
+}
+.portal-card { border: 1px solid var(--rule); border-top: 5px solid var(--crimson); border-radius: .65rem; box-shadow: 0 16px 50px #44261815; }
+.portal-title { font-size: clamp(1.4rem, 3vw, 1.75rem); line-height: 1.4; }
+.portal-form { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--gold); }
+[role="dialog"] > div:first-child { border-top: 2px solid var(--gold); }
+@media (max-width: 47.999rem) {
+  .registry-intro { min-height: 14rem; }
+  .registry-folio { width: 20%; }
+  .registry-intro p { font-size: .875rem; }
+  .welcome-steps, .workflow-rail { grid-template-columns: 1fr; }
+  .welcome-steps { gap: .6rem; }
+  .workflow-rail button { padding: .55rem .9rem; border-bottom-width: 0; border-left: 3px solid transparent; }
+  .workflow-rail [aria-current="step"] { border-left-color: var(--crimson); }
+  .workflow-rail button + button::before { display: none; }
+  .step-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+  .case-register > div.overflow-y-auto { max-height: 11rem; }
 }

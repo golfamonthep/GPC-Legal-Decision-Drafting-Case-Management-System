@@ -62,6 +62,12 @@ import {
   saveBrowserCase,
 } from "./browserCaseOps";
 
+const WORKFLOW_STEPS = [
+  { id: "intake", number: "๑", title: "นำเข้าเอกสาร PDF" },
+  { id: "review", number: "๒", title: "ตรวจคำผิดและตัวเลข" },
+  { id: "draft", number: "๓", title: "ฉบับร่างและ Word" },
+] as const;
+
 const CATEGORY_LABELS: Record<string, string> = {
   date: "วันที่",
   order_no: "เลขคำสั่ง",
@@ -134,7 +140,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.4.2");
+  const [appVersion, setAppVersion] = useState("1.5.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -1213,7 +1219,7 @@ export default function DrafterWorkspace() {
   // ---------- Render: Loading Session ----------
   if (!me) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f9f7f7]">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--ivory)]">
         <div className="flex items-center gap-3 text-stone-600">
           <Loader2 className="h-5 w-5 animate-spin text-[#7b1120]" />
           <span>กำลังโหลด...</span>
@@ -1276,23 +1282,24 @@ export default function DrafterWorkspace() {
         : "พร้อมตรวจ Word";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f9f7f7]">
+    <div className="flex min-h-screen flex-col bg-[var(--ivory)]">
       {/* White & Royal Thai Police Crimson Executive Navbar */}
-      <header className="sticky top-0 z-30 border-t-4 border-[#7b1120] border-b border-stone-200 bg-white px-5 py-2.5 shadow-xs">
+      <header className="agency-masthead z-30 bg-white px-4 py-3 lg:sticky lg:top-0 lg:px-7">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
               src="/kpkt-logo.png"
               alt="ตรา ก.พ.ค.ตร."
-              className="h-10 w-10 shrink-0 object-contain"
+              className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
             />
-            <h1 className="text-base font-bold leading-tight text-[#7b1120] sm:text-lg">
-              ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.
-            </h1>
+            <div className="brand-name">
+              <p>คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ</p>
+              <h1>ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.</h1>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-stone-700">
+            <span className="inline-flex items-center gap-1.5 px-1 py-1 text-xs font-medium text-stone-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
               {storageLabel} · {ocrLabel}
             </span>
@@ -1417,14 +1424,14 @@ export default function DrafterWorkspace() {
           </div>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 p-4 sm:p-5">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 p-3 sm:p-5 lg:px-7 lg:py-6">
 
       {/* Optional temporary iApp API Key drawer for Vercel when env not configured */}
       {showKeyBox && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">iApp OpenThai 2.2 API Key (ชั่วคราวในเบราว์เซอร์สำหรับอ่าน PDF สแกนบน Vercel):</span>
           <input
-            type="password"
+            type="password" aria-label="คีย์สแกนชั่วคราว"
             value={customIappKey}
             onChange={(e) => setCustomIappKey(e.target.value)}
             placeholder="วาง iApp API Key ที่นี่..."
@@ -1441,9 +1448,13 @@ export default function DrafterWorkspace() {
       )}
 
       {/* Main Split: Left Case List + Right Active Workspace */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]">
         {/* Left Sidebar: Persistent Cases */}
-        <aside className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
+        <aside className="case-register flex min-w-0 flex-col gap-3 self-start bg-white p-4">
+          <div className="register-heading">
+            <h2>ทะเบียนสำนวน</h2>
+            <span>{toThaiDigits(String(cases.length))} สำนวน</span>
+          </div>
           <button
             type="button"
             onClick={openNewCaseModal}
@@ -1457,6 +1468,7 @@ export default function DrafterWorkspace() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
+              aria-label="ค้นหาสำนวนตามชื่อหรือเลขดำ"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -1467,14 +1479,10 @@ export default function DrafterWorkspace() {
             />
           </div>
 
-          <div className="text-xs font-bold text-stone-500">
-            สำนวน ({toThaiDigits(String(cases.length))})
-          </div>
-
           <div className="flex max-h-[68vh] flex-1 flex-col gap-2 overflow-y-auto">
             {cases.length === 0 ? (
               <div className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">
-                ยังไม่มีสำนวน
+                {searchQuery.trim() ? "ไม่พบสำนวนที่ตรงกับคำค้น" : "ยังไม่มีสำนวนในทะเบียน"}
               </div>
             ) : (
               cases.map((c) => {
@@ -1482,6 +1490,7 @@ export default function DrafterWorkspace() {
                 return (
                   <button
                     key={c.id}
+                    aria-current={isActive ? "true" : undefined}
                     type="button"
                     onClick={() => {
                       if (c.id === activeCaseId) return;
@@ -1501,7 +1510,7 @@ export default function DrafterWorkspace() {
                     }}
                     className={`rounded-xl border p-3 text-left transition ${
                       isActive
-                        ? "border-[#7b1120] bg-[#fbf2f3] ring-1 ring-[#7b1120]"
+                        ? "border-[#dac6c7] bg-[#fbf5f4] shadow-[inset_3px_0_0_#7b1120]"
                         : "border-stone-200 bg-white hover:border-[#7b1120]/50"
                     }`}
                   >
@@ -1552,49 +1561,27 @@ export default function DrafterWorkspace() {
                 </div>
               </div>
             ) : (
-            <div className="flex min-h-[62vh] items-center justify-center rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs">
-              <div className="w-full max-w-xl">
-                <img
-                  src="/kpkt-logo.png"
-                  alt="ตรา ก.พ.ค.ตร."
-                  className="mx-auto mb-3.5 h-16 w-16 object-contain"
-                />
-                <h2 className="text-2xl font-bold text-[#7b1120]">
-                  จัดทำฉบับร่างคำวินิจฉัย
-                </h2>
-                <p className="mt-1.5 text-sm text-stone-600">
-                  เลือกหน้า PDF · วิเคราะห์อักขระ-ตัวเลข · ส่งออก Word
-                </p>
-
-                <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {[
-                    { no: "๑", title: "เปิดงาน" },
-                    { no: "๒", title: "เลือกหน้า PDF" },
-                    { no: "๓", title: "ตรวจอักขระ" },
-                    { no: "๔", title: "โหลด Word" },
-                  ].map((s) => (
-                    <div
-                      key={s.no}
-                      className="flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-[#faf8f8] px-3 py-2.5"
-                    >
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#7b1120] text-xs font-bold text-white">
-                        {s.no}
-                      </span>
-                      <span className="text-xs font-bold text-stone-800">{s.title}</span>
-                    </div>
-                  ))}
+            <section className="registry-welcome" aria-labelledby="welcome-title">
+              <div className="registry-intro">
+                <div>
+                  <h2 id="welcome-title">จัดทำฉบับร่าง<br />คำวินิจฉัย</h2>
+                  <p>เลือกสำนวนจากทะเบียน หรือกด <strong className="whitespace-nowrap">เปิดงานใหม่</strong> เพื่อเริ่มจัดทำฉบับร่าง</p>
                 </div>
-
-                <p className="mt-6 text-xs text-stone-500">
-                  กดปุ่ม <strong className="text-[#7b1120]">+ เปิดงานใหม่</strong> ด้านซ้ายเพื่อเริ่มต้น
-                </p>
+                <div className="registry-folio" aria-hidden="true">
+                  <div className="folio-sheet"><img src="/kpkt-logo.png" alt="" /><i /><i /><i /></div>
+                </div>
               </div>
-            </div>
+              <ol className="welcome-steps" aria-label="ขั้นตอนจัดทำฉบับร่าง">
+                {WORKFLOW_STEPS.map((step) => (
+                  <li key={step.id}><span>{step.number}</span>{step.title}</li>
+                ))}
+              </ol>
+            </section>
             )
           ) : (
             <>
               {/* Case Header Banner */}
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+              <div className="case-heading flex flex-wrap items-start justify-between gap-4 bg-white p-5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="whitespace-nowrap rounded-full bg-[#fbf2f3] px-2.5 py-0.5 text-xs font-bold text-[#7b1120]">
@@ -1615,7 +1602,7 @@ export default function DrafterWorkspace() {
                     >
                       {totalAlerts > 0
                         ? `ตรวจเลข ${toThaiDigits(String(totalAlerts))} จุด`
-                        : "ตัวเลขครบถ้วน"}
+                        : "ไม่มีคำเตือนตัวเลข"}
                     </span>
                     {bundle.case.syncedAt && (
                       <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
@@ -1639,7 +1626,7 @@ export default function DrafterWorkspace() {
                     <p className="mt-0.5 text-sm text-stone-600">{bundle.case.subject}</p>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex max-w-full flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => activeCaseId && void loadCaseBundle(activeCaseId)}
@@ -1660,7 +1647,7 @@ export default function DrafterWorkspace() {
                       type="button"
                       disabled={syncingCase}
                       onClick={() => void handlePushToPortal()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
                     >
                       {syncingCase ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1777,65 +1764,51 @@ export default function DrafterWorkspace() {
                 );
               })()}
 
-              {/* Navigation Tabs */}
-              <div className="flex flex-wrap gap-2 border-b border-stone-200">
-                {(
-                  [
-                    { id: "intake", label: "๑. เอกสาร PDF" },
-                    {
-                      id: "review",
-                      label: "๒. ตรวจคำผิด-ตัวเลข",
-                      badge: totalAlerts > 0 ? totalAlerts : undefined,
-                      danger: totalAlerts > 0,
-                    },
-                    {
-                      id: "draft",
-                      label: "๓. ฉบับร่าง & Word",
-                      badge: bundle.case.draftBlocks.length,
-                    },
-                  ] as const
-                ).map((t) => (
+              {/* Workflow stepper */}
+              <nav className="workflow-rail" aria-label="ขั้นตอนจัดทำฉบับร่าง">
+                {WORKFLOW_STEPS.map((step) => (
                   <button
-                    key={t.id}
+                    key={step.id}
                     type="button"
+                    aria-current={activeTab === step.id ? "step" : undefined}
                     onClick={() => {
-                      setActiveTab(t.id);
-                      if (t.id === "review" && !activeDocId && bundle.case.documents.length) {
+                      setActiveTab(step.id);
+                      if (step.id === "review" && !activeDocId && bundle.case.documents.length) {
                         selectDocForReview(bundle.case.documents[0]);
                       }
                     }}
-                    className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-                      activeTab === t.id
-                        ? "border-[#7b1120] text-[#7b1120]"
-                        : "border-transparent text-stone-500 hover:text-stone-800"
-                    }`}
                   >
-                    {t.label}
-                    {"badge" in t && t.badge !== undefined && (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          "danger" in t && t.danger
-                            ? "bg-red-600 text-white"
-                            : "bg-stone-200 text-stone-800"
-                        }`}
-                      >
-                        {toThaiDigits(String(t.badge))}
-                      </span>
-                    )}
+                    <span className="step-number">{step.number}</span>
+                    <span className="step-copy">
+                      <strong>{step.title}</strong>
+                      <small>
+                        {step.id === "intake"
+                          ? `นำเข้าแล้ว ${toThaiDigits(String(bundle.case.documents.length))} ไฟล์`
+                          : step.id === "review"
+                            ? totalAlerts > 0
+                              ? `รอตรวจตัวเลข ${toThaiDigits(String(totalAlerts))} จุด`
+                              : "ไม่มีคำเตือนตัวเลข"
+                            : `เนื้อหาร่าง ${toThaiDigits(String(bundle.case.draftBlocks.length))} ส่วน`}
+                      </small>
+                    </span>
                   </button>
                 ))}
-              </div>
+              </nav>
 
               {/* TAB 1: 6-Slot Upload & Chronological List */}
               {activeTab === "intake" && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {sortedSlotEntries.map((slot) => {
-                      const count = bundle.case.documents.filter((d) => d.slotType === slot.key).length;
+                      const documents = bundle.case.documents.filter((d) => d.slotType === slot.key);
+                      const count = documents.length;
+                      const drafted = documents.filter((d) => d.isInDraft).length;
                       const isSel = selectedSlot === slot.key;
                       const isDraggingHere = draggingSlot === slot.key;
                       return (
-                        <div
+                        <button
+                          type="button"
+                          aria-expanded={isSel}
                           key={slot.key}
                           onClick={() => openSlotUpload(slot.key)}
                           onDragOver={(e) => {
@@ -1853,40 +1826,42 @@ export default function DrafterWorkspace() {
                               void handleSelectUploadFile(e.dataTransfer.files[0]);
                             }
                           }}
-                          className={`flex cursor-pointer flex-col justify-between gap-2 rounded-xl border-2 p-4 transition ${
+                          className={`slot-card flex cursor-pointer flex-col justify-between gap-4 rounded-lg border p-4 text-left transition ${
                             isDraggingHere
                               ? "border-[#7b1120] bg-[#fbf2f3] ring-2 ring-[#7b1120]/30"
                               : isSel
                                 ? "border-[#7b1120] bg-[#fbf2f3]"
-                                : "border-dashed border-stone-300 bg-white hover:border-[#7b1120] hover:bg-[#faf8f8]"
+                                : "border-stone-300 bg-white hover:border-[#7b1120] hover:bg-[#faf8f8]"
                           }`}
                         >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-bold text-[#7b1120]">
+                          <span>
+                            <span className="flex items-start justify-between gap-2">
+                              <span className="text-sm font-bold text-[#7b1120]">
                                 {slot.label}
-                              </div>
+                              </span>
                               <span
                                 className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                                  count > 0
+                                  count === 0
+                                    ? "bg-stone-100 text-stone-600"
+                                    : drafted === count
                                     ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-stone-100 text-stone-600"
+                                    : "bg-amber-50 text-amber-900"
                                 }`}
                               >
-                                {count > 0 ? `มีแล้ว ${toThaiDigits(String(count))}` : "ว่าง"}
+                                {count > 0 ? `ลงร่าง ${toThaiDigits(String(drafted))}/${toThaiDigits(String(count))}` : "ยังไม่นำเข้า"}
                               </span>
-                            </div>
-                            <p className="mt-1 text-xs text-stone-500">
+                            </span>
+                            <span className="mt-1 block text-xs text-stone-500">
                               {isDraggingHere ? "ปล่อยไฟล์เพื่ออัปโหลด" : slot.description}
-                            </p>
-                          </div>
-                          <div className="flex items-center justify-between text-xs font-semibold text-[#7b1120]">
+                            </span>
+                          </span>
+                          <span className="flex items-center justify-between text-xs font-semibold text-[#7b1120]">
                             <span className="inline-flex items-center gap-1">
                               <Upload className="h-3.5 w-3.5" /> อัปโหลด PDF
                             </span>
                             <span className="text-stone-500">{slot.actor}</span>
-                          </div>
-                        </div>
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
@@ -1918,7 +1893,7 @@ export default function DrafterWorkspace() {
 
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div className="md:col-span-2">
-                          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#7b1120]/50 bg-[#faf8f8] px-4 py-5 text-center hover:bg-[#fbf2f3]">
+                          <label className="relative flex cursor-pointer flex-col items-center justify-center rounded-xl focus-within:outline-2 focus-within:outline-[#7b1120] border-2 border-dashed border-[#7b1120]/50 bg-[#faf8f8] px-4 py-5 text-center hover:bg-[#fbf2f3]">
                             <Upload className="mb-1.5 h-6 w-6 text-[#7b1120]" />
                             <span className="text-sm font-semibold text-[#7b1120]">
                               {upFile
@@ -1928,7 +1903,7 @@ export default function DrafterWorkspace() {
                             <input
                               type="file"
                               accept=".pdf,.png,.jpg,.jpeg,.webp"
-                              className="hidden"
+                              className="sr-only"
                               onChange={(e) => void handleSelectUploadFile(e.target.files?.[0] || null)}
                             />
                           </label>
@@ -1976,6 +1951,7 @@ export default function DrafterWorkspace() {
                               {upPageMode === "range" && upPdfTotalPages && upPdfTotalPages > 1 && (
                                 <div className="mt-2.5 space-y-1.5">
                                   <input
+                                    aria-label="ช่วงหน้า PDF ที่ต้องการอ่าน"
                                     value={upPageRangeText}
                                     onChange={(e) => setUpPageRangeText(e.target.value)}
                                     placeholder={
@@ -2012,10 +1988,10 @@ export default function DrafterWorkspace() {
                         {INTAKE_SLOT_CATALOG[selectedSlot].needsRespondent && (
                           <>
                             <div>
-                              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                              <label htmlFor="upRespIdx" className="mb-1 block text-xs font-bold text-slate-700">
                                 คู่กรณีในการร้องทุกข์
                               </label>
-                              <select
+                              <select id="upRespIdx"
                                 value={upRespIdx}
                                 onChange={(e) => {
                                   const idx = Number(e.target.value);
@@ -2040,10 +2016,10 @@ export default function DrafterWorkspace() {
                               </select>
                             </div>
                             <div>
-                              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                              <label htmlFor="upRespName" className="mb-1 block text-xs font-bold text-slate-700">
                                 ชื่อตำแหน่งคู่กรณี
                               </label>
-                              <input
+                              <input id="upRespName"
                                 value={upRespName}
                                 onChange={(e) => setUpRespName(e.target.value)}
                                 placeholder="เช่น ผู้บัญชาการตำรวจแห่งชาติ"
@@ -2056,10 +2032,10 @@ export default function DrafterWorkspace() {
                         {INTAKE_SLOT_CATALOG[selectedSlot].needsRespondent &&
                           INTAKE_SLOT_CATALOG[selectedSlot].actor === "คู่กรณี" && (
                             <div>
-                              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                              <label htmlFor="upRepName" className="mb-1 block text-xs font-bold text-slate-700">
                                 โดย / ผู้จัดทำแทน (ถ้ามี)
                               </label>
-                              <input
+                              <input id="upRepName"
                                 value={upRepName}
                                 onChange={(e) => setUpRepName(e.target.value)}
                                 placeholder="เช่น ผู้บัญชาการสำนักงานกำลังพล"
@@ -2069,10 +2045,10 @@ export default function DrafterWorkspace() {
                           )}
 
                         <div>
-                          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                          <label htmlFor="upRoundNo" className="mb-1 block text-xs font-bold text-slate-700">
                             ครั้งที่ (รอบเอกสาร)
                           </label>
-                          <input
+                          <input id="upRoundNo"
                             type="number"
                             min={1}
                             max={20}
@@ -2084,10 +2060,10 @@ export default function DrafterWorkspace() {
 
                         {(selectedSlot === "rebuttal_1" || selectedSlot === "rebuttal_next") && (
                           <div>
-                            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                            <label htmlFor="upVerbStyle" className="mb-1 block text-xs font-bold text-slate-700">
                               ถ้อยคำขึ้นต้นในคำวินิจฉัย
                             </label>
-                            <select
+                            <select id="upVerbStyle"
                               value={upVerbStyle}
                               onChange={(e) => setUpVerbStyle(e.target.value as "โต้แย้ง" | "คัดค้าน")}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
@@ -2117,10 +2093,10 @@ export default function DrafterWorkspace() {
                           <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3.5">
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                               <div>
-                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                <label htmlFor="upDocDate" className="mb-1 block text-xs font-bold text-slate-700">
                                   ลงวันที่หนังสือ (เว้นว่างให้ OCR ดึงอัตโนมัติ)
                                 </label>
-                                <input
+                                <input id="upDocDate"
                                   value={upDocDate}
                                   onChange={(e) => setUpDocDate(e.target.value)}
                                   placeholder="เช่น ๔ มีนาคม ๒๕๖๙"
@@ -2128,10 +2104,10 @@ export default function DrafterWorkspace() {
                                 />
                               </div>
                               <div>
-                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                <label htmlFor="upDocNo" className="mb-1 block text-xs font-bold text-slate-700">
                                   เลขที่หนังสือ (ถ้ามี)
                                 </label>
-                                <input
+                                <input id="upDocNo"
                                   value={upDocNo}
                                   onChange={(e) => setUpDocNo(e.target.value)}
                                   placeholder="เช่น ๐๐๐๙.๒๓๑/๑๒๓๔"
@@ -2201,10 +2177,10 @@ export default function DrafterWorkspace() {
                           return (
                             <div
                               key={d.id}
-                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50"
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                                <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
                                   <span>
                                     {toThaiDigits(String(idx + 1))}. {slot?.short || d.slotType} (ครั้งที่{" "}
                                     {toThaiDigits(String(d.roundNo))})
@@ -2228,7 +2204,7 @@ export default function DrafterWorkspace() {
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                                <div className="mt-1 text-xs text-slate-600">
                                   ไฟล์: <strong>{d.originalFilename}</strong> ({toThaiDigits(String(d.pageCount))} หน้า)
                                   {d.respondentName ? ` · คู่กรณีที่ ${toThaiDigits(String(d.respondentIndex))}: ${d.respondentName}` : ""}
                                   {d.docDateText ? ` · ลงวันที่ ${toThaiDigits(d.docDateText)}` : ""} ·{" "}
@@ -2297,10 +2273,10 @@ export default function DrafterWorkspace() {
                     </div>
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-slate-600">เอกสาร:</span>
-                          <select
+                          <select aria-label="เลือกเอกสารสำหรับตรวจทาน"
                             value={activeDoc.id}
                             onChange={(e) => {
                               const next = bundle.case.documents.find((x) => x.id === e.target.value) || null;
@@ -2405,8 +2381,8 @@ export default function DrafterWorkspace() {
                       {/* Quick Metadata Bar */}
                       <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-6">
                         <div className="col-span-2 md:col-span-1">
-                          <label className="text-[11px] font-bold text-slate-500">กล่องเอกสาร</label>
-                          <select
+                          <label htmlFor="revSlot" className="text-[11px] font-bold text-slate-500">กล่องเอกสาร</label>
+                          <select id="revSlot"
                             value={revSlot}
                             onChange={(e) => setRevSlot(e.target.value as IntakeSlotType)}
                             className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
@@ -2419,24 +2395,24 @@ export default function DrafterWorkspace() {
                           </select>
                         </div>
                         <div>
-                          <label className="text-[11px] font-bold text-slate-500">คู่กรณี</label>
-                          <input
+                          <label htmlFor="revRespName" className="text-[11px] font-bold text-slate-500">คู่กรณี</label>
+                          <input id="revRespName"
                             value={revRespName}
                             onChange={(e) => setRevRespName(e.target.value)}
                             className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-bold text-slate-500">โดย (ผู้รับมอบ)</label>
-                          <input
+                          <label htmlFor="revRepName" className="text-[11px] font-bold text-slate-500">โดย (ผู้รับมอบ)</label>
+                          <input id="revRepName"
                             value={revRepName}
                             onChange={(e) => setRevRepName(e.target.value)}
                             className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-bold text-slate-500">ครั้งที่</label>
-                          <input
+                          <label htmlFor="revRoundNo" className="text-[11px] font-bold text-slate-500">ครั้งที่</label>
+                          <input id="revRoundNo"
                             type="number"
                             min={1}
                             value={revRoundNo}
@@ -2445,16 +2421,16 @@ export default function DrafterWorkspace() {
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-bold text-slate-500">ลงวันที่หนังสือ</label>
-                          <input
+                          <label htmlFor="revDocDate" className="text-[11px] font-bold text-slate-500">ลงวันที่หนังสือ</label>
+                          <input id="revDocDate"
                             value={revDocDate}
                             onChange={(e) => setRevDocDate(e.target.value)}
                             className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] font-bold text-slate-500">เลขที่หนังสือ</label>
-                          <input
+                          <label htmlFor="revDocNo" className="text-[11px] font-bold text-slate-500">เลขที่หนังสือ</label>
+                          <input id="revDocNo"
                             value={revDocNo}
                             onChange={(e) => setRevDocNo(e.target.value)}
                             className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
@@ -2463,14 +2439,15 @@ export default function DrafterWorkspace() {
                       </div>
 
                       {/* 3-Column Auditor */}
-                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1.05fr_1.15fr_0.9fr]">
+                      <div className="review-panes grid grid-cols-1 gap-3 2xl:grid-cols-[1.05fr_1.15fr_0.9fr] xl:grid-cols-2">
                         {/* Left: Scanned PDF Page Preview */}
                         <div className="flex h-[70vh] min-h-[480px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-                          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2">
                             <span className="text-xs font-bold text-slate-800">ภาพหน้า PDF ต้นฉบับ</span>
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
+                                aria-label="หน้า PDF ก่อนหน้า"
                                 onClick={() =>
                                   setCurrentPageNo(availablePageNos[Math.max(0, currentPageIdx - 1)])
                                 }
@@ -2485,6 +2462,7 @@ export default function DrafterWorkspace() {
                               </span>
                               <button
                                 type="button"
+                                aria-label="หน้า PDF ถัดไป"
                                 onClick={() =>
                                   setCurrentPageNo(
                                     availablePageNos[
@@ -2499,6 +2477,7 @@ export default function DrafterWorkspace() {
                               </button>
                               <button
                                 type="button"
+                                aria-label="ย่อภาพ PDF"
                                 onClick={() => setZoomPct((z) => Math.max(60, z - 20))}
                                 className="rounded border border-slate-300 bg-white p-1 text-slate-700"
                               >
@@ -2506,6 +2485,7 @@ export default function DrafterWorkspace() {
                               </button>
                               <button
                                 type="button"
+                                aria-label="ขยายภาพ PDF"
                                 onClick={() => setZoomPct((z) => Math.min(220, z + 20))}
                                 className="rounded border border-slate-300 bg-white p-1 text-slate-700"
                               >
@@ -2570,7 +2550,7 @@ export default function DrafterWorkspace() {
                               {autoFixNotice}
                             </div>
                           )}
-                          <textarea
+                          <textarea aria-label="ข้อความเอกสารที่ตรวจทาน"
                             value={editorText}
                             onChange={(e) => setEditorText(e.target.value)}
                             spellCheck={false}
@@ -2856,10 +2836,10 @@ export default function DrafterWorkspace() {
                         ))}
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <input
+                        <input aria-label="ข้อความกระบวนพิจารณา"
                           value={procInputText}
                           onChange={(e) => setProcInputText(e.target.value)}
-                          className="min-w-[260px] flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900"
+                          className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900"
                         />
                         <button
                           type="button"
@@ -2938,7 +2918,7 @@ export default function DrafterWorkspace() {
                                   )}
                                 </div>
                               </div>
-                              <textarea
+                              <textarea aria-label="เนื้อหาบล็อกฉบับร่าง"
                                 value={blockDrafts[b.id] ?? b.content}
                                 onChange={(e) => {
                                   const val = e.target.value;
@@ -2954,13 +2934,14 @@ export default function DrafterWorkspace() {
                                 className={`w-full resize-y rounded-lg border border-slate-300 bg-white p-4 text-[21px] leading-[1.6] text-slate-900 focus:border-[#7b1120] focus:outline-none focus:ring-2 focus:ring-[#7b1120]/15 ${
                                   draftWideEditor || bundle.case.draftBlocks.length === 1
                                     ? "min-h-[540px] h-[62vh]"
-                                    : "min-h-[380px] h-[44vh]"
+                                    : "min-h-[540px] h-[44vh]"
                                 }`}
                               />
                               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap gap-1">
                                   <button
                                     type="button"
+                                aria-label="เลื่อนบล็อกขึ้น"
                                     disabled={idx === 0}
                                     onClick={() => void handleMoveBlock(idx, -1)}
                                     className="rounded border border-slate-300 bg-white p-1 text-slate-700 disabled:opacity-40"
@@ -2969,6 +2950,7 @@ export default function DrafterWorkspace() {
                                   </button>
                                   <button
                                     type="button"
+                                aria-label="เลื่อนบล็อกลง"
                                     disabled={idx === bundle.case.draftBlocks.length - 1}
                                     onClick={() => void handleMoveBlock(idx, 1)}
                                     className="rounded border border-slate-300 bg-white p-1 text-slate-700 disabled:opacity-40"
@@ -3098,6 +3080,7 @@ export default function DrafterWorkspace() {
           )}
         </section>
       </div>
+      </main>
 
       {/* Create / Edit Case Modal */}
       {modalOpen && (
@@ -3208,7 +3191,6 @@ export default function DrafterWorkspace() {
           }}
         />
       )}
-      </div>
 
       {/* Deep Police Crimson Bottom Patron Block (Single Spot Only) */}
       <footer className="mt-auto bg-[#660c18] px-5 pt-2.5 text-white">
