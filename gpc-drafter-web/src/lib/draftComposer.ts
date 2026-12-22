@@ -104,10 +104,12 @@ export function formatDocumentBlockText(caseData: IntakeCase, doc: IntakeDocumen
       const startsWithPos =
         body.startsWith("ผู้ร้องทุกข์ดำรงตำแหน่ง") || body.startsWith("ผู้ร้องทุกข์ ดำรงตำแหน่ง");
       const posClause = !startsWithPos && pos ? `ดำรงตำแหน่ง ${pos} ` : "";
-      const lead = `ผู้ร้องทุกข์${posClause}${dateClause}ร้องทุกข์ต่อ ก.พ.ค.ตร. สรุปความได้ว่า`;
+      const middle = `${posClause}${dateClause}`;
+      const sep = middle ? "" : " ";
+      const lead = `ผู้ร้องทุกข์${middle}${sep}ร้องทุกข์สรุปความได้ว่า`;
       return { title: "คำร้องทุกข์", content: joinWithLeadIn(lead, body) };
     }
-    const lead = `ผู้ร้องทุกข์${dateClause}ร้องทุกข์เพิ่มเติม (ครั้งที่ ${roundTh}) สรุปความได้ว่า`;
+    const lead = `ผู้ร้องทุกข์${dateClause ? ` ${dateClause.trim()}` : ""} ร้องทุกข์เพิ่มเติม (ครั้งที่ ${roundTh}) สรุปความได้ว่า`;
     return { title: `คำร้องทุกข์เพิ่มเติม (ครั้งที่ ${roundTh})`, content: joinWithLeadIn(lead, body) };
   }
 

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import AdminUsersModal from "./AdminUsersModal";
 import CaseMetaModal from "./CaseMetaModal";
+import CondensePreviewModal from "./CondensePreviewModal";
 import DraftA4Preview from "./DraftA4Preview";
 import OfficerSettingsModal, {
   type LocalOfficerConfigView,
@@ -133,7 +134,7 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.3.4");
+  const [appVersion, setAppVersion] = useState("1.4.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -206,6 +207,11 @@ export default function DrafterWorkspace() {
   const [dirtyBlockIds, setDirtyBlockIds] = useState<string[]>([]);
   const [loadingCase, setLoadingCase] = useState(false);
   const [draftWideEditor, setDraftWideEditor] = useState(false);
+  const [condenseTarget, setCondenseTarget] = useState<
+    | { kind: "review"; slotType: IntakeSlotType; respondentName?: string; text: string }
+    | { kind: "block"; blockId: string; slotType: IntakeSlotType; respondentName?: string; text: string }
+    | null
+  >(null);
   const [showProcPanel, setShowProcPanel] = useState(false);
   const [procInputText, setProcInputText] = useState(OFFICIAL_PROCEDURAL_TEMPLATES[0]);
 
@@ -2498,21 +2504,39 @@ export default function DrafterWorkspace() {
 
                         {/* Center: Editable OCR Text */}
                         <div className="flex h-[70vh] min-h-[480px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-                          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
                             <span className="text-xs font-bold text-slate-800">
                               ข้อความที่จะนำเข้าฉบับร่างคำวินิจฉัย
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (confirm("ดึงข้อความต้นฉบับ OCR เต็ม (ยังไม่ตัดหัวกระดาษ) มาแสดง?")) {
-                                  setEditorText(activeDoc.rawText || "");
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={!editorText.trim()}
+                                onClick={() =>
+                                  setCondenseTarget({
+                                    kind: "review",
+                                    slotType: revSlot,
+                                    respondentName: revRespName,
+                                    text: editorText,
+                                  })
                                 }
-                              }}
-                              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600"
-                            >
-                              ดึงต้นฉบับ OCR เต็ม
-                            </button>
+                                className="inline-flex items-center gap-1 rounded border border-[#7b1120]/30 bg-[#fbf2f3] px-2.5 py-0.5 text-[11px] font-bold text-[#7b1120] hover:bg-[#f6e3e6] disabled:opacity-40"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                                สรุปความอัตโนมัติ (ออฟไลน์)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm("ดึงข้อความต้นฉบับ OCR เต็ม (ยังไม่ตัดหัวกระดาษ) มาแสดง?")) {
+                                    setEditorText(activeDoc.rawText || "");
+                                  }
+                                }}
+                                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600"
+                              >
+                                ดึงต้นฉบับ OCR เต็ม
+                              </button>
+                            </div>
                           </div>
                           {autoFixNotice && (
                             <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
@@ -2947,6 +2971,23 @@ export default function DrafterWorkspace() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      const linkedDoc = bundle.case.documents.find((d) => d.id === b.documentId);
+                                      setCondenseTarget({
+                                        kind: "block",
+                                        blockId: b.id,
+                                        slotType: linkedDoc?.slotType || "complaint",
+                                        respondentName: linkedDoc?.respondentName,
+                                        text: blockDrafts[b.id] ?? b.content,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded border border-[#7b1120]/30 bg-[#fbf2f3] px-2 py-0.5 text-[11px] font-bold text-[#7b1120] hover:bg-[#f6e3e6]"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    สรุปความ
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
                                       if (confirm("ยืนยันลบบล็อกนี้ออกจากฉบับร่าง?")) {
                                         void patchCase(
                                           { action: "delete_block", blockId: b.id },
@@ -3084,6 +3125,32 @@ export default function DrafterWorkspace() {
           onUpdateInfo={setUpdateInfo}
           onClose={() => setOfficerSettingsOpen(false)}
           onNotify={notify}
+        />
+      )}
+
+      {/* Offline Legal Condenser Preview Modal (All 6 Document Slots) */}
+      {condenseTarget && (
+        <CondensePreviewModal
+          sourceText={condenseTarget.text}
+          slotType={condenseTarget.slotType}
+          respondentName={condenseTarget.respondentName}
+          onClose={() => setCondenseTarget(null)}
+          onApply={(condensed) => {
+            if (condenseTarget.kind === "review") {
+              setEditorText(condensed);
+              setAutoFixNotice(
+                "นำข้อความสรุปความมาวางในช่องแก้ไขแล้ว (กด 'บันทึก' หรือ 'นำเข้าต่อท้ายฉบับร่าง' เพื่อใช้งาน · กด 'ดึงต้นฉบับ OCR เต็ม' คืนได้ตลอดเวลา)",
+              );
+              notify("สรุปความเรียบร้อยแล้ว (ตรวจทานก่อนกดบันทึกหรือนำลงร่าง)", "success");
+            } else {
+              const bid = condenseTarget.blockId;
+              setBlockDrafts((prev) => ({ ...prev, [bid]: condensed }));
+              dirtyBlockIdsRef.current.add(bid);
+              setDirtyBlockIds(Array.from(dirtyBlockIdsRef.current));
+              notify("นำข้อความสรุปความมาวางในบล็อกแล้ว กด 'บันทึก' เพื่อยืนยัน", "success");
+            }
+            setCondenseTarget(null);
+          }}
         />
       )}
 

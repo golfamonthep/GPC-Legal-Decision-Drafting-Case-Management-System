@@ -796,3 +796,59 @@ test("GPC-07, GPC-19, GPC-24: Reject unverified 200 text/plain sync, reject >4MB
     else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
   }
 });
+
+test("Offline Thai Legal Condenser (v1.4.0): deduplicates, condenses verbatim statute quotes, keeps all key issues/numbers across all slots", async () => {
+  const { condenseLegalDocument } = await import("../src/lib/legalCondenser");
+
+  const longComplaint = [
+    "เรียน คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ",
+    "สิ่งที่ส่งมาด้วย ๑. สำเนาคำสั่ง ตร. ที่ ๕๙๖/๒๕๖๖ จำนวน ๓ แผ่น",
+    "ข้าพเจ้าดำรงตำแหน่ง ผู้บังคับการ กองคดีปกครองและคดีแพ่ง ไม่ได้รับความเป็นธรรมจากคำสั่งสำนักงานตำรวจแห่งชาติ ที่ ๕๙๖/๒๕๖๖ ลงวันที่ ๒๗ ตุลาคม ๒๕๖๖ เรื่องแต่งตั้งโยกย้ายวาระประจำปี ๒๕๖๖",
+    "ข้อ ๑ ข้าพเจ้ามีอาวุโสลำดับที่ ๕ และไม่เคยถูกลงโทษทางวินัย แต่ถูกย้ายโดยไม่สมัครใจและขัดต่อหลักเกณฑ์มาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕",
+    // Near-duplicate of ข้อ ๑ (slightly shorter) -> MUST be removed!
+    "ข้อ ๑ ข้าพเจ้ามีอาวุโสลำดับที่ ๕ ไม่เคยถูกลงโทษทางวินัย ถูกย้ายโดยไม่สมัครใจขัดต่อหลักเกณฑ์มาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕",
+    // Verbatim copy-pasted statute block (>240 chars, no party facts) -> MUST condense to crisp citation!
+    "มาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ บัญญัติว่า การคัดเลือกหรือแต่งตั้งข้าราชการตำรวจให้ดำรงตำแหน่งสูงขึ้นให้พิจารณาเรียงตามลำดับอาวุโสประกอบกับความรู้ความสามารถ โดยให้ดำเนินการดังต่อไปนี้ (๑) พิจารณาประวัติการรับราชการและความประพฤติ (๒) พิจารณาผลการปฏิบัติงานในหน้าที่ความรับผิดชอบ (๓) พิจารณาความเหมาะสมกับตำแหน่งที่จะแต่งตั้งอย่างเคร่งครัดและโปร่งใสทุกขั้นตอน",
+    "ข้อ ๒ การแต่งตั้งดังกล่าวมิได้พิจารณาผลงานและประสบการณ์ในสายงานสอบสวน ทำให้เกิดความเสียหายต่อราชการ",
+    "จึงขอให้ ก.พ.ค.ตร. มีคำวินิจฉัยเพิกถอนคำสั่ง ตร. ที่ ๕๙๖/๒๕๖๖ และเยียวยาคืนสิทธิอันพึงมีพึงได้",
+    "ขอแสดงความนับถือ",
+  ].join("\n\n");
+
+  const res = condenseLegalDocument({ text: longComplaint, slotType: "complaint", level: "standard" });
+  assert.ok(res.stats.boilerplateCount >= 2, "Should strip letter header/closing/attachment");
+  assert.equal(res.stats.duplicateCount, 1, "Should remove 1 near-duplicate paragraph");
+  assert.equal(res.stats.quotedLawCount, 1, "Should condense 1 verbatim statute block");
+  assert.ok(res.condensedText.includes("ผู้ร้องทุกข์ดำรงตำแหน่ง"), "Should normalize ข้าพเจ้า -> ผู้ร้องทุกข์");
+  assert.ok(res.condensedText.includes("๕๙๖/๒๕๖๖"), "Must keep order number");
+  assert.ok(res.condensedText.includes("๒๗ ตุลาคม ๒๕๖๖"), "Must keep order date");
+  assert.ok(res.condensedText.includes("ข้อ ๑") && res.condensedText.includes("ข้อ ๒"), "Must keep ALL substantive issues");
+  assert.ok(res.condensedText.includes("เพิกถอนคำสั่ง"), "Must keep prayer for relief");
+  assert.ok(res.condensedText.includes("มาตรา ๘๒"), "Must preserve statute citation even after condensing verbatim quote");
+  assert.ok(res.preservedNumbersCount >= 4, `Expected >=4 preserved critical numbers, got ${res.preservedNumbersCount}`);
+  assert.equal(res.omittedNumbers.length, 0, "Zero critical numbers should be lost");
+  assert.ok(res.stats.reductionPct > 20, `Expected meaningful reduction, got ${res.stats.reductionPct}%`);
+
+  // Light mode keeps quoted law intact while still removing boilerplate & duplicates
+  const lightRes = condenseLegalDocument({ text: longComplaint, slotType: "complaint", level: "light" });
+  assert.equal(lightRes.stats.quotedLawCount, 0);
+  assert.equal(lightRes.stats.duplicateCount, 1);
+
+  // Respondent slot (response_1): keeps ผู้ร้องทุกข์ distinct and preserves agency defenses
+  const respText = [
+    "เรียน ประธาน ก.พ.ค.ตร.",
+    "คู่กรณีขอแก้คำร้องทุกข์ดังต่อไปนี้ สำนักงานตำรวจแห่งชาติได้ดำเนินการคัดเลือกแต่งตั้งตามมติ ก.ตร. ครั้งที่ ๑๒/๒๕๖๖ ลงวันที่ ๒๖ ตุลาคม ๒๕๖๖ ชอบด้วยกฎหมายแล้ว",
+    "การพิจารณาผู้ร้องทุกข์เป็นไปตามหลักเกณฑ์มาตรา ๘๓ แห่ง พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕",
+    "จึงเห็นควรยกคำร้องทุกข์",
+    "ขอแสดงความนับถือ",
+  ].join("\n\n");
+  const respRes = condenseLegalDocument({
+    text: respText,
+    slotType: "response_1",
+    respondentName: "สำนักงานตำรวจแห่งชาติ",
+    level: "standard",
+  });
+  assert.ok(respRes.condensedText.includes("๑๒/๒๕๖๖"));
+  assert.ok(respRes.condensedText.includes("ผู้ร้องทุกข์"));
+  assert.ok(respRes.condensedText.includes("ยกคำร้องทุกข์"));
+  assert.equal(respRes.condensedText.includes("ขอแสดงความนับถือ"), false);
+});
