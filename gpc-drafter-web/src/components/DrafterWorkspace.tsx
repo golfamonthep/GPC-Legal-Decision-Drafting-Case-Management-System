@@ -156,7 +156,7 @@ export default function DrafterWorkspace() {
   const [actOfficerInput, setActOfficerInput] = useState("");
   const [actLoading, setActLoading] = useState(false);
   const [actError, setActError] = useState("");
-  const [appVersion, setAppVersion] = useState("2.0.1");
+  const [appVersion, setAppVersion] = useState("2.1.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -169,6 +169,11 @@ export default function DrafterWorkspace() {
   } | null>(null);
   const lastAutoSyncSuccessRef = useRef<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [otaUpdating, setOtaUpdating] = useState<{
+    targetVersion: string;
+    stage: string;
+  } | null>(null);
+  const otaPollTimerRef = useRef<number | null>(null);
 
   // Runtime & Storage State
   const [storageBackend, setStorageBackend] = useState<string>("loading");
@@ -500,8 +505,20 @@ export default function DrafterWorkspace() {
         .catch(() => {});
     };
 
+    const checkUpdateSilently = () => {
+      fetch("/api/local/update", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((u: UpdateCheckResult | null) => {
+          if (!cancelled && u) setUpdateInfo(u);
+        })
+        .catch(() => {});
+    };
+
     triggerSilentSweep();
-    const onOnline = () => triggerSilentSweep();
+    const onOnline = () => {
+      triggerSilentSweep();
+      checkUpdateSilently();
+    };
     const onOffline = () => {
       setAutoSyncStatus((prev) => (prev ? { ...prev, state: "offline" } : prev));
     };
@@ -512,6 +529,7 @@ export default function DrafterWorkspace() {
     window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisibility);
     const intervalId = window.setInterval(pollStatus, 30_000);
+    const updateCheckIntervalId = window.setInterval(checkUpdateSilently, 30 * 60_000);
 
     return () => {
       cancelled = true;
@@ -519,8 +537,116 @@ export default function DrafterWorkspace() {
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(intervalId);
+      window.clearInterval(updateCheckIntervalId);
     };
   }, [localOfficerMode, refreshCases]);
+
+  useEffect(() => {
+    return () => {
+      if (otaPollTimerRef.current !== null) {
+        window.clearInterval(otaPollTimerRef.current);
+        otaPollTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const beginOtaPolling = useCallback(
+    (targetVersion: string) => {
+      if (otaPollTimerRef.current !== null) {
+        window.clearInterval(otaPollTimerRef.current);
+        otaPollTimerRef.current = null;
+      }
+      setOtaUpdating({
+        targetVersion,
+        stage: `กำลังดาวน์โหลดและตรวจลายเซ็น SHA-256 สำหรับรุ่น v${targetVersion}...`,
+      });
+      const startedAt = Date.now();
+      let sawDisconnect = false;
+
+      otaPollTimerRef.current = window.setInterval(async () => {
+        if (Date.now() - startedAt > 95_000) {
+          if (otaPollTimerRef.current !== null) {
+            window.clearInterval(otaPollTimerRef.current);
+            otaPollTimerRef.current = null;
+          }
+          setOtaUpdating(null);
+          notify(
+            "การอัปเดตใช้เวลานานกว่าปกติ กรุณารอสักครู่แล้วกดรีเฟรช (F5) หรือเปิดโปรแกรมจากไอคอนหน้าจอ",
+            "info",
+          );
+          return;
+        }
+        try {
+          const res = await fetch("/api/health", { cache: "no-store" });
+          if (!res.ok) {
+            sawDisconnect = true;
+            setOtaUpdating({
+              targetVersion,
+              stage: `กำลังสลับเป็นรุ่น v${targetVersion} และเปิดโปรแกรมใหม่...`,
+            });
+            return;
+          }
+          const h = (await res.json().catch(() => ({}))) as { appVersion?: string };
+          if (h.appVersion === targetVersion || (sawDisconnect && Boolean(h.appVersion))) {
+            if (otaPollTimerRef.current !== null) {
+              window.clearInterval(otaPollTimerRef.current);
+              otaPollTimerRef.current = null;
+            }
+            setOtaUpdating({
+              targetVersion,
+              stage: `อัปเดตเป็นรุ่น v${h.appVersion || targetVersion} เรียบร้อยแล้ว กำลังรีโหลดหน้าจอ...`,
+            });
+            window.setTimeout(() => window.location.reload(), 650);
+          }
+        } catch {
+          sawDisconnect = true;
+          setOtaUpdating({
+            targetVersion,
+            stage: `กำลังสลับเป็นรุ่น v${targetVersion} และเปิดโปรแกรมใหม่...`,
+          });
+        }
+      }, 1800);
+    },
+    [notify],
+  );
+
+  const handleOneClickOtaUpdate = useCallback(async () => {
+    const targetVer = updateInfo?.otaVersion || updateInfo?.remoteVersion || "";
+    if (!targetVer || !updateInfo?.canAutoUpdate) {
+      setOfficerSettingsOpen(true);
+      return;
+    }
+    const sizeText =
+      updateInfo.otaSizeBytes && updateInfo.otaSizeBytes > 0
+        ? ` (~${(updateInfo.otaSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+        : "";
+    const notesLine = updateInfo.otaNotes ? `\nรายละเอียด: ${updateInfo.otaNotes}` : "";
+    if (
+      !confirm(
+        `อัปเดตโปรแกรมเป็นรุ่น v${targetVer}${sizeText} ทันทีหรือไม่?${notesLine}\n\nระบบจะสำรองข้อมูลสำนวนอัตโนมัติ ตรวจลายเซ็น SHA-256 และรีโหลดให้ใน ~10 วินาที (ข้อมูลและรหัสสิทธิ์อยู่ครบ)`,
+      )
+    ) {
+      return;
+    }
+    setOtaUpdating({
+      targetVersion: targetVer,
+      stage: `กำลังเตรียมดาวน์โหลดชุดอัปเดต v${targetVer}...`,
+    });
+    try {
+      const res = await fetch("/api/local/update", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "เริ่มอัปเดตไม่สำเร็จ");
+      if (data.mode === "ota") {
+        beginOtaPolling(String(data.targetVersion || targetVer));
+      } else {
+        setOtaUpdating(null);
+        notify(data.message || "เริ่มหน้าต่างอัปเดตโปรแกรมแล้ว", "success");
+      }
+    } catch (err) {
+      setOtaUpdating(null);
+      notify(err instanceof Error ? err.message : "เริ่มอัปเดตไม่สำเร็จ", "error");
+    }
+  }, [beginOtaPolling, notify, updateInfo]);
 
   // Active document selector (syncs review form imperatively — zero effect cascading)
   const activeDoc: IntakeDocument | null = useMemo(() => {
@@ -2061,11 +2187,27 @@ export default function DrafterWorkspace() {
                 {updateInfo?.updateAvailable && (
                   <button
                     type="button"
-                    onClick={() => setOfficerSettingsOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    disabled={Boolean(otaUpdating)}
+                    onClick={() =>
+                      updateInfo.canAutoUpdate
+                        ? void handleOneClickOtaUpdate()
+                        : setOfficerSettingsOpen(true)
+                    }
+                    title={
+                      updateInfo.otaNotes
+                        ? `อัปเดต 1 คลิกเป็น v${updateInfo.otaVersion || updateInfo.remoteVersion}: ${updateInfo.otaNotes}`
+                        : `อัปเดตเป็นรุ่น v${updateInfo.otaVersion || updateInfo.remoteVersion}`
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
                   >
-                    <RefreshCw className="h-3 w-3" />
-                    มีอัปเดตใหม่
+                    {otaUpdating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    {updateInfo.canAutoUpdate
+                      ? `อัปเดต v${updateInfo.otaVersion || updateInfo.remoteVersion}`
+                      : "มีอัปเดตใหม่"}
                   </button>
                 )}
                 <button
@@ -4100,6 +4242,7 @@ export default function DrafterWorkspace() {
             setMe((prev) => (prev ? { ...prev, displayName: next.officerName } : prev));
           }}
           onUpdateInfo={setUpdateInfo}
+          onOtaStarted={beginOtaPolling}
           onClose={() => setOfficerSettingsOpen(false)}
           onNotify={notify}
         />
@@ -4156,6 +4299,29 @@ export default function DrafterWorkspace() {
             }
           }}
         />
+      )}
+
+      {/* 1-Click OTA Update Progress Overlay */}
+      {otaUpdating && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="กำลังอัปเดตโปรแกรมอัตโนมัติ"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900">
+              กำลังอัปเดตโปรแกรมเป็นรุ่น v{otaUpdating.targetVersion}
+            </h3>
+            <p className="mt-2 text-xs font-medium text-slate-600">{otaUpdating.stage}</p>
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[11px] font-medium text-emerald-900">
+              กรุณาอย่าปิดเครื่อง — สำนวนคดีทั้งหมดและรหัสสิทธิ์ถูกสำรองไว้อัตโนมัติ หน้าจอจะรีโหลดเข้าสู่รุ่นใหม่เองเมื่อเสร็จ
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Toast */}

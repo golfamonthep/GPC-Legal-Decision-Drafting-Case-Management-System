@@ -30,7 +30,14 @@ export interface UpdateCheckResult {
   localCommit: string;
   remoteVersion: string;
   remoteCommit: string;
+  installMode?: "standalone" | "git" | "unknown";
+  otaAvailable?: boolean;
+  otaVersion?: string;
+  otaSizeBytes?: number;
+  otaNotes?: string;
+  otaPublishedAt?: string;
   updateAvailable: boolean;
+  canAutoUpdate?: boolean;
 }
 
 interface OfficerSettingsModalProps {
@@ -39,6 +46,7 @@ interface OfficerSettingsModalProps {
   initialUpdateInfo: UpdateCheckResult | null;
   onSaved: (next: LocalOfficerConfigView) => void;
   onUpdateInfo: (next: UpdateCheckResult) => void;
+  onOtaStarted?: (targetVersion: string) => void;
   onClose: () => void;
   onNotify: (msg: string, kind?: "info" | "success" | "error") => void;
 }
@@ -49,6 +57,7 @@ export default function OfficerSettingsModal({
   initialUpdateInfo,
   onSaved,
   onUpdateInfo,
+  onOtaStarted,
   onClose,
   onNotify,
 }: OfficerSettingsModalProps) {
@@ -205,9 +214,14 @@ export default function OfficerSettingsModal({
   }
 
   async function handleRunUpdate() {
+    const targetVer = updateInfo?.otaVersion || updateInfo?.remoteVersion || "ล่าสุด";
+    const sizeText =
+      updateInfo?.otaSizeBytes && updateInfo.otaSizeBytes > 0
+        ? ` (~${(updateInfo.otaSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+        : "";
     if (
       !confirm(
-        "ยืนยันอัปเดตโปรแกรมเป็นเวอร์ชันล่าสุด?\nระบบจะสำรองฐานข้อมูลในเครื่องอัตโนมัติ ดึงโค้ดล่าสุด และเปิดโปรแกรมใหม่ให้",
+        `ยืนยันอัปเดตโปรแกรมเป็นรุ่น v${targetVer}${sizeText}?\nระบบจะสำรองฐานข้อมูลในเครื่องอัตโนมัติ ตรวจลายเซ็น SHA-256 และเปิดโปรแกรมรุ่นใหม่ให้ภายใน ~10 วินาที (ข้อมูลสำนวนและรหัสสิทธิ์อยู่ครบ)`,
       )
     ) {
       return;
@@ -217,6 +231,11 @@ export default function OfficerSettingsModal({
       const res = await fetch("/api/local/update", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "เริ่มอัปเดตไม่สำเร็จ");
+      if (data.mode === "ota" && onOtaStarted) {
+        onOtaStarted(String(data.targetVersion || targetVer));
+        onClose();
+        return;
+      }
       onNotify(data.message || "เริ่มอัปเดตโปรแกรมแล้ว", "success");
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "เริ่มอัปเดตไม่สำเร็จ", "error");
@@ -403,24 +422,33 @@ export default function OfficerSettingsModal({
             </div>
 
             {updateInfo && (
-              <div className="flex items-center gap-2 text-xs text-stone-600">
-                {updateInfo.online ? (
-                  <>
-                    <Wifi className="h-3.5 w-3.5 text-emerald-600" />
-                    {updateInfo.updateAvailable ? (
-                      <span className="font-bold text-amber-800">
-                        มีเวอร์ชันใหม่บนเซิร์ฟเวอร์ (v{updateInfo.remoteVersion || appVersion}
-                        {updateInfo.remoteCommit ? ` · ${updateInfo.remoteCommit}` : ""})
-                      </span>
-                    ) : (
-                      <span className="text-emerald-800">โปรแกรมเป็นรุ่นล่าสุดแล้ว</span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="h-3.5 w-3.5 text-stone-400" />
-                    <span>ออฟไลน์ (ทำงาน OCR และร่างคำวินิจฉัยในเครื่องได้ตามปกติ)</span>
-                  </>
+              <div className="space-y-1.5 text-xs text-stone-600">
+                <div className="flex items-center gap-2">
+                  {updateInfo.online ? (
+                    <>
+                      <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                      {updateInfo.updateAvailable ? (
+                        <span className="font-bold text-amber-800">
+                          มีเวอร์ชันใหม่พร้อมติดตั้งทันที: v{updateInfo.otaVersion || updateInfo.remoteVersion || appVersion}
+                          {updateInfo.otaSizeBytes
+                            ? ` (${(updateInfo.otaSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+                            : ""}
+                        </span>
+                      ) : (
+                        <span className="text-emerald-800">โปรแกรมเป็นรุ่นล่าสุดแล้ว (รองรับอัปเดตผ่านเน็ต 1 คลิก)</span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="h-3.5 w-3.5 text-stone-400" />
+                      <span>ออฟไลน์ (ทำงาน OCR และร่างคำวินิจฉัยในเครื่องได้ตามปกติ)</span>
+                    </>
+                  )}
+                </div>
+                {updateInfo.updateAvailable && updateInfo.otaNotes && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950">
+                    รายละเอียดรุ่นใหม่: {updateInfo.otaNotes}
+                  </div>
                 )}
               </div>
             )}

@@ -138,6 +138,24 @@ export function verifySyncToken(supplied: string | null | undefined): {
   return { ok: crypto.timingSafeEqual(a, b), configured: true };
 }
 
+/**
+ * Strictly verifies the server master PORTAL_SYNC_TOKEN ONLY (never accepts v2.GPC-XX seat tokens).
+ * Used for privileged administrative operations such as publishing OTA app updates.
+ */
+export function verifyMasterSyncTokenOnly(supplied: string | null | undefined): {
+  ok: boolean;
+  configured: boolean;
+} {
+  const expected = getEnvSyncToken();
+  if (!expected) return { ok: false, configured: false };
+  const candidate = String(supplied || "").trim();
+  if (!candidate || candidate.startsWith("v2.")) return { ok: false, configured: true };
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(candidate, "utf8");
+  if (a.length !== b.length) return { ok: false, configured: true };
+  return { ok: crypto.timingSafeEqual(a, b), configured: true };
+}
+
 export function maskTokenHint(token: string): string {
   const t = token.trim();
   if (!t) return "";

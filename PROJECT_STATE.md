@@ -2,6 +2,9 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-23)
 
+- **ระบบอัปเดตผ่านเน็ต 1 คลิก (OTA Auto-Updater) รุ่น `v2.1.0` (`GPC-Drafter-Setup-v2.1.0.exe`) (2026-12-23)**:
+  - เพิ่ม `src/lib/otaRelease.ts`, `GET/POST /api/sync/release` (Presigned URL ตรงจาก Private Vercel Blob ไม่ติดเพดาน 4.5 MB, `POST` ใช้รหัส Master เท่านั้นกันนิติกรอัปโหลดปลอม, `GET` ตรวจโทเค็นสิทธิ์ `v2.GPC-XX` และกันระงับสิทธิ์ `403`), `installer/runtime-files/apply-ota-update.ps1` (ดาวน์โหลด ~18 MB → ตรวจ SHA-256 → สำรอง `data/` → สลับโฟลเดอร์แบบ Atomic พร้อม Rollback อัตโนมัติ → คง `drafter-store.json`, `officer-config.json`, `access-vault.json`, `.env.local` ครบ 100%), `installer/scripts/publish-ota-release.mjs` (`npm run release:ota`) และปุ่มอัปเดต 1 คลิก + จอแสดงสถานะรีโหลดอัตโนมัติใน `DrafterWorkspace.tsx` / `OfficerSettingsModal.tsx` (`npm test` 18/18)
+
 - **ซิงค์การลบงานสำนวนขึ้นเว็บอัตโนมัติ + คิวลบออฟไลน์ (`gpc-drafter-web` `v2.0.1` · `GPC-Drafter-Setup-v2.0.1.exe`) (2026-12-23)**:
   - เพิ่ม `POST /api/sync/delete` + คิว `pending-deletes.json` ใน `src/lib/autoSync.ts` + เรียกใน `DELETE /api/cases/[id]` และ `Cache-Control: no-store` บน `/api/cases` (แก้ปัญหาลบสำนวนในโปรแกรมแล้วบนเว็บยังค้างอยู่; รองรับทั้งลบตอนออนไลน์ทันทีและลบตอนออฟไลน์แล้วซิงค์ลบอัตโนมัติเมื่อต่อเน็ต, `npm test` 17/17)
 

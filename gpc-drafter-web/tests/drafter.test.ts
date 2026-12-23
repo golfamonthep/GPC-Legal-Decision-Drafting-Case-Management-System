@@ -1597,3 +1597,201 @@ test("Delete Sync & Offline Tombstones (v2.0.1): /api/sync/delete deletes idempo
     else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
   }
 });
+
+test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only publish, seat auth, standalone job dispatch", async () => {
+  const { deriveSeatSyncToken } = await import("../src/lib/accessKey");
+  const { verifyMasterSyncTokenOnly } = await import("../src/lib/localMode");
+  const {
+    buildOtaBundleBlobPath,
+    isSafeOtaBlobPath,
+    validateOtaManifest,
+  } = await import("../src/lib/otaRelease");
+  const { GET: syncReleaseGet, POST: syncReleasePost } = await import(
+    "../src/app/api/sync/release/route"
+  );
+  const { GET: localUpdateGet, POST: localUpdatePost } = await import(
+    "../src/app/api/local/update/route"
+  );
+
+  const masterToken = "master-secret-v210-ota-test";
+  const seat1Token = deriveSeatSyncToken(masterToken, "GPC-01");
+  const seat4Token = deriveSeatSyncToken(masterToken, "GPC-04");
+  const fakeSha = "a".repeat(64);
+
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  const prevRevoked = process.env.REVOKED_ACCESS_KEYS;
+  const prevDisableCloud = process.env.GPC_DRAFTER_DISABLE_CLOUD;
+  const prevCfgPath = process.env.GPC_OFFICER_CONFIG_PATH;
+  const prevStorePath = process.env.GPC_DRAFTER_STORE_PATH;
+  const prevOtaScript = process.env.GPC_OTA_SCRIPT_PATH;
+  const prevOtaSkip = process.env.GPC_OTA_SKIP_SPAWN;
+  const prevFetch = globalThis.fetch;
+
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "gpc-v210-ota-"));
+  const tmpCfgFile = path.join(tmpDir, "officer-config.json");
+  const tmpStoreFile = path.join(tmpDir, "data", "drafter-store.json");
+  const tmpScriptFile = path.join(tmpDir, "apply-ota-update.ps1");
+
+  try {
+    process.env.PORTAL_SYNC_TOKEN = masterToken;
+    process.env.REVOKED_ACCESS_KEYS = "GPC-04";
+    process.env.GPC_DRAFTER_DISABLE_CLOUD = "1";
+
+    // 1. Master-only token verification strictly rejects officer seat tokens
+    assert.equal(verifyMasterSyncTokenOnly(masterToken).ok, true);
+    assert.equal(verifyMasterSyncTokenOnly(seat1Token).ok, false);
+    assert.equal(verifyMasterSyncTokenOnly("wrong").ok, false);
+
+    // 2. Manifest & Blob path safety validation
+    assert.equal(buildOtaBundleBlobPath("2.1.0"), "gpc-drafter/releases/app-v2.1.0.zip");
+    assert.equal(isSafeOtaBlobPath("gpc-drafter/releases/app-v2.1.0.zip"), true);
+    assert.equal(isSafeOtaBlobPath("gpc-drafter/releases/../evil.zip"), false);
+    assert.equal(isSafeOtaBlobPath("other/app-v2.1.0.zip"), false);
+
+    const validManifest = validateOtaManifest({
+      version: "2.2.0",
+      commitSha: "abcdef1",
+      sha256: fakeSha,
+      sizeBytes: 18_500_000,
+      blobPathname: "gpc-drafter/releases/app-v2.2.0.zip",
+      notes: "ปรับปรุงความเร็ว OCR",
+      publishedAt: "2026-12-23T12:00:00.000Z",
+    });
+    assert.ok(validManifest);
+    assert.equal(validManifest?.version, "2.2.0");
+    assert.equal(validateOtaManifest({ ...validManifest, sha256: "short" }), null);
+    assert.equal(validateOtaManifest({ ...validManifest, version: "bad" }), null);
+    assert.equal(validateOtaManifest({ ...validManifest, blobPathname: "../etc/passwd" }), null);
+    assert.equal(validateOtaManifest({ ...validManifest, sizeBytes: 999_999_999 }), null);
+
+    // 3. /api/sync/release enforces seat auth on GET and master-only auth on POST
+    const badGet = await syncReleaseGet(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/release", {
+        headers: { "x-sync-token": "wrong" },
+      }),
+    );
+    assert.equal(badGet.status, 401);
+
+    const revokedGet = await syncReleaseGet(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/release", {
+        headers: { "x-sync-token": seat4Token },
+      }),
+    );
+    assert.equal(revokedGet.status, 403);
+    assert.equal((await revokedGet.json()).code, "ACCESS_KEY_REVOKED");
+
+    const okGetNoBlob = await syncReleaseGet(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/release", {
+        headers: { "x-sync-token": seat1Token },
+      }),
+    );
+    assert.equal(okGetNoBlob.status, 200);
+    assert.equal((await okGetNoBlob.json()).available, false);
+
+    const seatPostForbidden = await syncReleasePost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/release", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": seat1Token },
+        body: JSON.stringify({ action: "prepare_upload", version: "2.2.0", sizeBytes: 1000 }),
+      }),
+    );
+    assert.equal(seatPostForbidden.status, 403);
+
+    // 4. Local /api/local/update GET & POST in standalone mode writes verified ota-pending-job.json
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    process.env.GPC_OFFICER_CONFIG_PATH = tmpCfgFile;
+    process.env.GPC_DRAFTER_STORE_PATH = tmpStoreFile;
+    process.env.GPC_OTA_SCRIPT_PATH = tmpScriptFile;
+    process.env.GPC_OTA_SKIP_SPAWN = "1";
+
+    await fs.promises.mkdir(path.dirname(tmpStoreFile), { recursive: true });
+    await fs.promises.writeFile(tmpScriptFile, "# mock ota script\n", "utf8");
+    await fs.promises.writeFile(
+      tmpCfgFile,
+      JSON.stringify({
+        officerName: "นิติกรทดสอบ OTA",
+        portalUrl: "https://gpc-drafter-web.vercel.app",
+        syncToken: seat1Token,
+        accessKeyId: "GPC-01",
+        autoSyncOnDraft: true,
+      }),
+      "utf8",
+    );
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) {
+        return new Response(
+          JSON.stringify({ ok: true, appVersion: "2.2.0", commitSha: "abcdef1" }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/sync/release")) {
+        const wantPresign = url.includes("presign=1");
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            available: true,
+            manifest: validManifest,
+            ...(wantPresign
+              ? { downloadUrl: "https://mock.blob.vercel-storage.com/app-v2.2.0.zip?sig=ok" }
+              : {}),
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    const updGetRes = await localUpdateGet();
+    assert.equal(updGetRes.status, 200);
+    const updGetJson = await updGetRes.json();
+    assert.equal(updGetJson.online, true);
+    assert.equal(updGetJson.installMode, "standalone");
+    assert.equal(updGetJson.otaAvailable, true);
+    assert.equal(updGetJson.otaVersion, "2.2.0");
+    assert.equal(updGetJson.updateAvailable, true);
+    assert.equal(updGetJson.canAutoUpdate, true);
+
+    const updPostRes = await localUpdatePost();
+    assert.equal(updPostRes.status, 200);
+    const updPostJson = await updPostRes.json();
+    assert.equal(updPostJson.ok, true);
+    assert.equal(updPostJson.mode, "ota");
+    assert.equal(updPostJson.targetVersion, "2.2.0");
+
+    const writtenJob = JSON.parse(
+      await fs.promises.readFile(path.join(tmpDir, "data", "ota-pending-job.json"), "utf8"),
+    );
+    assert.equal(writtenJob.version, "2.2.0");
+    assert.equal(writtenJob.sha256, fakeSha);
+    assert.equal(
+      writtenJob.downloadUrl,
+      "https://mock.blob.vercel-storage.com/app-v2.2.0.zip?sig=ok",
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+    if (prevRevoked === undefined) delete process.env.REVOKED_ACCESS_KEYS;
+    else process.env.REVOKED_ACCESS_KEYS = prevRevoked;
+    if (prevDisableCloud === undefined) delete process.env.GPC_DRAFTER_DISABLE_CLOUD;
+    else process.env.GPC_DRAFTER_DISABLE_CLOUD = prevDisableCloud;
+    if (prevCfgPath === undefined) delete process.env.GPC_OFFICER_CONFIG_PATH;
+    else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
+    if (prevStorePath === undefined) delete process.env.GPC_DRAFTER_STORE_PATH;
+    else process.env.GPC_DRAFTER_STORE_PATH = prevStorePath;
+    if (prevOtaScript === undefined) delete process.env.GPC_OTA_SCRIPT_PATH;
+    else process.env.GPC_OTA_SCRIPT_PATH = prevOtaScript;
+    if (prevOtaSkip === undefined) delete process.env.GPC_OTA_SKIP_SPAWN;
+    else process.env.GPC_OTA_SKIP_SPAWN = prevOtaSkip;
+  }
+});

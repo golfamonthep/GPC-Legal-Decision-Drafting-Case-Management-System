@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ระบบอัปเดตผ่านเน็ต 1 คลิก (OTA Auto-Updater) รุ่น `v2.1.0` (`GPC-Drafter-Setup-v2.1.0.exe`) (2026-12-23)**:
+  - เพิ่ม `otaRelease.ts`, `/api/sync/release` (Presigned Private Vercel Blob + Master-only publish + Seat auth), `apply-ota-update.ps1` (ตรวจ SHA-256 + Atomic swap + Rollback + คงข้อมูล/รหัสสิทธิ์ครบ), `publish-ota-release.mjs` (`npm run release:ota`) และปุ่มอัปเดต 1 คลิก + จอรีโหลดอัตโนมัติ (`npm test` 18/18)
+
 - **ซิงค์การลบงานสำนวนขึ้นเว็บอัตโนมัติ + คิว Tombstone ออฟไลน์ (`gpc-drafter-web` `v2.0.1` · `GPC-Drafter-Setup-v2.0.1.exe`) (2026-12-23)**:
   - เพิ่ม `POST /api/sync/delete` + `pending-deletes.json` ใน `autoSync.ts` + เชื่อมใน `DELETE /api/cases/[id]` + `Cache-Control: no-store` บน `/api/cases` (แก้ปัญหาลบในโปรแกรมแล้วบนเว็บไม่หาย, `npm test` 17/17)
 
