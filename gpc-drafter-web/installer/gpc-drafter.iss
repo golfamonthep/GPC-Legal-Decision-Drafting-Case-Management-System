@@ -99,7 +99,7 @@ begin
     Result := Copy(Rest, 1, EndQ - 1);
 end;
 
-function DetectExistingActivation(var OutKeyId: String; var OutName: String): Boolean;
+function DetectExistingActivation(const BaseDir: String; var OutKeyId: String; var OutName: String): Boolean;
 var
   CfgPath: String;
   RawBytes: AnsiString;
@@ -108,9 +108,8 @@ begin
   Result := False;
   OutKeyId := '';
   OutName := '';
-  CfgPath := ExpandConstant('{app}\app\data\officer-config.json');
-  if not FileExists(CfgPath) then
-    CfgPath := ExpandConstant('{localappdata}\GPC-Drafter\app\data\officer-config.json');
+  if Trim(BaseDir) = '' then Exit;
+  CfgPath := AddBackslash(BaseDir) + 'app\data\officer-config.json';
   if not FileExists(CfgPath) then Exit;
   if not LoadStringFromFile(CfgPath, RawBytes) then Exit;
   JsonText := UTF8Decode(RawBytes);
@@ -175,10 +174,11 @@ end;
 
 procedure InitializeWizard;
 var
-  SavedName, ParamName, ParamKey, SubPrompt: String;
+  SavedName, ParamName, ParamKey, DefaultBaseDir, SubPrompt: String;
 begin
   ValidatedAccessKey := '';
-  AlreadyActivated := DetectExistingActivation(ExistingKeyId, SavedName);
+  DefaultBaseDir := ExpandConstant('{localappdata}\GPC-Drafter');
+  AlreadyActivated := DetectExistingActivation(DefaultBaseDir, ExistingKeyId, SavedName);
   ParamName := Trim(ExpandConstant('{param:OFFICERNAME|}'));
   ParamKey := SanitizeAccessKey(ExpandConstant('{param:ACCESSKEY|}'));
 
@@ -275,7 +275,7 @@ begin
   Result := '';
 
   // Re-check target {app} directory (supports custom /DIR=... installs & prevents /VERYSILENT bypass!)
-  AlreadyActivated := DetectExistingActivation(ExistingKeyId, SavedName);
+  AlreadyActivated := DetectExistingActivation(ExpandConstant('{app}'), ExistingKeyId, SavedName);
   if ValidatedAccessKey = '' then
   begin
     ParamKey := SanitizeAccessKey(ExpandConstant('{param:ACCESSKEY|}'));
