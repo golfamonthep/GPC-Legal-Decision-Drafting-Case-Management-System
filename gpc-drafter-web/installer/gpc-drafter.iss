@@ -1,4 +1,4 @@
-﻿; Inno Setup 6 Script — GPC Legal Decision Drafter (All-in-One Offline Installer + Per-Officer Access Key)
+﻿; Inno Setup 6 Script — GPC Legal Decision Drafter (All-in-One Offline Installer + Selectable Dir + Per-Officer Access Key)
 ; Bundles: Node.js 22 LTS + Python 3.11 + OCR wheels + OpenThai 2.2.1 + Pre-built Next.js App + Encrypted Access Vault
 
 #ifndef AppVersion
@@ -24,7 +24,9 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableWelcomePage=yes
-DisableDirPage=yes
+DisableDirPage=no
+DirExistsWarning=no
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 WizardStyle=modern
@@ -41,9 +43,18 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-ButtonNext=ติดตั้ง >
+ButtonBack=< ย้อนกลับ
+ButtonNext=ถัดไป >
 ButtonInstall=ติดตั้งทันที
 ButtonFinish=เสร็จสิ้น
+ButtonCancel=ยกเลิก
+ButtonBrowse=เลือกโฟลเดอร์...
+WizardSelectDir=เลือกโฟลเดอร์สำหรับติดตั้งโปรแกรม
+SelectDirDesc=คุณต้องการติดตั้งระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. ไว้ที่ใด?
+SelectDirLabel3=ระบบจะติดตั้งโปรแกรม (รวม Node.js + Python + โมเดล OpenThai 2.2.1) ลงในโฟลเดอร์ด้านล่าง
+SelectDirBrowseLabel=กด "ถัดไป >" เพื่อใช้โฟลเดอร์นี้ หรือกด "เลือกโฟลเดอร์..." เพื่อเลือกไดรฟ์/โฟลเดอร์อื่น (เช่น D:\GPC-Drafter)
+DiskSpaceGBLabel=ต้องการพื้นที่ว่างอย่างน้อย [gb] GB
+DiskSpaceMBLabel=ต้องการพื้นที่ว่างอย่างน้อย [mb] MB
 WizardInstalling=กำลังติดตั้งโปรแกรม + Node.js + Python + โมเดล OpenThai 2.2.1...
 InstallingLabel=กรุณารอสักครู่ ระบบกำลังเตรียมไฟล์ทั้งหมดลงเครื่องให้พร้อมใช้งานออฟไลน์
 
@@ -78,6 +89,7 @@ var
   AlreadyActivated: Boolean;
   ExistingKeyId: String;
   ValidatedAccessKey: String;
+  UserEditedOfficerName: Boolean;
 
 function ExtractJsonFieldValue(const JsonStr, FieldName: String): String;
 var
@@ -118,6 +130,28 @@ begin
   SyncTok := Trim(ExtractJsonFieldValue(JsonText, 'syncToken'));
   if (Pos('GPC-', Uppercase(OutKeyId)) = 1) and (Pos('v2.' + Uppercase(OutKeyId) + '.', SyncTok) = 1) then
     Result := True;
+end;
+
+function CanWriteToTargetDir(const TargetDir: String): Boolean;
+var
+  ProbeDir, ParentDir, TestFile: String;
+begin
+  Result := False;
+  ProbeDir := RemoveBackslashUnlessRoot(Trim(TargetDir));
+  if ProbeDir = '' then Exit;
+  while (ProbeDir <> '') and (not DirExists(ProbeDir)) do
+  begin
+    ParentDir := RemoveBackslashUnlessRoot(ExtractFileDir(ProbeDir));
+    if ParentDir = ProbeDir then Break;
+    ProbeDir := ParentDir;
+  end;
+  if not DirExists(ProbeDir) then Exit;
+  TestFile := AddBackslash(ProbeDir) + '.gpc_write_check.tmp';
+  if SaveStringToFile(TestFile, 'ok', False) then
+  begin
+    DeleteFile(TestFile);
+    Result := True;
+  end;
 end;
 
 function SanitizeAccessKey(const Raw: String): String;
@@ -172,53 +206,112 @@ begin
     Result := True;
 end;
 
+procedure RefreshOfficerPageForDir(const TargetDir: String);
+var
+  SavedName, ParamName: String;
+begin
+  AlreadyActivated := DetectExistingActivation(TargetDir, ExistingKeyId, SavedName);
+  ParamName := Trim(ExpandConstant('{param:OFFICERNAME|}'));
+
+  if AlreadyActivated then
+  begin
+    OfficerPage.SubCaptionLabel.Caption :=
+      'ตรวจพบสิทธิ์การใช้งานเดิมในโฟลเดอร์นี้แล้ว (' + ExistingKeyId + ')' + #13#10 +
+      'กด "ติดตั้งทันที" เพื่ออัปเดตเวอร์ชันทับได้ทันทีโดยไม่ต้องกรอกรหัส Access Key ซ้ำ (ข้อมูลสำนวนเดิมอยู่ครบ):';
+    OfficerPage.PromptLabels[1].Caption :=
+      'รหัส Access Key (เว้นว่างไว้เพื่อใช้สิทธิ์เดิม ' + ExistingKeyId + ' หรือกรอกรหัสใหม่เพื่อเปลี่ยน):';
+  end
+  else
+  begin
+    OfficerPage.SubCaptionLabel.Caption :=
+      'กรุณากรอกชื่อ–ตำแหน่งนิติกร และรหัส Access Key ประจำตัวที่ได้รับจากสำนักงาน ก.พ.ค.ตร.' + #13#10 +
+      '(กรอกเพียงครั้งเดียวตอนติดตั้งครั้งแรก — ใช้งานออฟไลน์ได้ 100% ไม่ต้อง Login ซ้ำทุกวัน):';
+    OfficerPage.PromptLabels[1].Caption :=
+      'รหัส Access Key ประจำตัว (เช่น GPC-01-XXXX-XXXX):';
+  end;
+
+  if (not UserEditedOfficerName) then
+  begin
+    if ParamName <> '' then
+      OfficerPage.Values[0] := ParamName
+    else if SavedName <> '' then
+      OfficerPage.Values[0] := SavedName
+    else if Trim(OfficerPage.Values[0]) = '' then
+      OfficerPage.Values[0] := ExpandConstant('{username}');
+  end;
+end;
+
 procedure InitializeWizard;
 var
-  SavedName, ParamName, ParamKey, DefaultBaseDir, SubPrompt: String;
+  ParamName, ParamKey: String;
 begin
   ValidatedAccessKey := '';
-  DefaultBaseDir := ExpandConstant('{localappdata}\GPC-Drafter');
-  AlreadyActivated := DetectExistingActivation(DefaultBaseDir, ExistingKeyId, SavedName);
+  AlreadyActivated := False;
+  ExistingKeyId := '';
+  UserEditedOfficerName := False;
   ParamName := Trim(ExpandConstant('{param:OFFICERNAME|}'));
   ParamKey := SanitizeAccessKey(ExpandConstant('{param:ACCESSKEY|}'));
 
-  if AlreadyActivated then
-    SubPrompt :=
-      'ตรวจพบสิทธิ์การใช้งานเดิมบนเครื่องนี้แล้ว (' + ExistingKeyId + ')' + #13#10 +
-      'กด "ติดตั้ง >" เพื่ออัปเดตเวอร์ชันทับได้ทันทีโดยไม่ต้องกรอกรหัส Access Key ซ้ำ (ข้อมูลสำนวนเดิมอยู่ครบ):'
-  else
-    SubPrompt :=
-      'กรุณากรอกชื่อ–ตำแหน่งนิติกร และรหัส Access Key ประจำตัวที่ได้รับจากสำนักงาน ก.พ.ค.ตร.' + #13#10 +
-      '(กรอกเพียงครั้งเดียวตอนติดตั้งครั้งแรก — ใช้งานออฟไลน์ได้ 100% ไม่ต้อง Login ซ้ำทุกวัน):';
-
+  // Place Officer & Access Key page AFTER directory selection so existing activation is checked on the exact chosen directory!
   OfficerPage := CreateInputQueryPage(
-    wpWelcome,
-    'ลงทะเบียนและติดตั้งระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.',
-    'ติดตั้งครบในไฟล์เดียว (Node.js + Python + โมเดล OpenThai 2.2.1 + ซิงค์อัตโนมัติ)',
-    SubPrompt
+    wpSelectDir,
+    'ลงทะเบียนสิทธิ์การใช้งาน ก.พ.ค.ตร.',
+    'กรอกชื่อนิติกรและรหัส Access Key ประจำตัว (เฉพาะการติดตั้งครั้งแรกในโฟลเดอร์นี้)',
+    'กรุณากรอกชื่อ–ตำแหน่งนิติกร และรหัส Access Key ประจำตัวที่ได้รับจากสำนักงาน ก.พ.ค.ตร.'
   );
   OfficerPage.Add('ชื่อ–ตำแหน่งนิติกร:', False);
-  if AlreadyActivated then
-    OfficerPage.Add('รหัส Access Key (เว้นว่างไว้เพื่อใช้สิทธิ์เดิม ' + ExistingKeyId + ' หรือกรอกรหัสใหม่เพื่อเปลี่ยน):', False)
-  else
-    OfficerPage.Add('รหัส Access Key ประจำตัว (เช่น GPC-01-XXXX-XXXX):', False);
+  OfficerPage.Add('รหัส Access Key ประจำตัว (เช่น GPC-01-XXXX-XXXX):', False);
 
   if ParamName <> '' then
     OfficerPage.Values[0] := ParamName
-  else if SavedName <> '' then
-    OfficerPage.Values[0] := SavedName
   else
     OfficerPage.Values[0] := ExpandConstant('{username}');
   OfficerPage.Values[1] := ParamKey;
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectDir then
+  begin
+    WizardForm.NextButton.Caption := 'ถัดไป >';
+  end
+  else if CurPageID = OfficerPage.ID then
+  begin
+    RefreshOfficerPageForDir(WizardDirValue);
+    WizardForm.NextButton.Caption := 'ติดตั้งทันที';
+  end;
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  CleanKey: String;
+  CleanKey, SavedName: String;
 begin
   Result := True;
+
+  if CurPageID = wpSelectDir then
+  begin
+    if not CanWriteToTargetDir(WizardDirValue) then
+    begin
+      MsgBox(
+        'ไม่สามารถเขียนไฟล์ลงในโฟลเดอร์นี้ได้ (อาจเป็นโฟลเดอร์ระบบที่ต้องใช้สิทธิ์ผู้ดูแลเครื่อง)' + #13#10 +
+        'กรุณาเลือกโฟลเดอร์อื่นที่บันทึกไฟล์ได้ เช่น D:\GPC-Drafter หรือ ' + ExpandConstant('{localappdata}\GPC-Drafter'),
+        mbError,
+        MB_OK
+      );
+      Result := False;
+      Exit;
+    end;
+    Result := True;
+    Exit;
+  end;
+
   if CurPageID = OfficerPage.ID then
   begin
+    // Re-check activation against the exact selected directory (works for both interactive & /DIR= upgrades)
+    AlreadyActivated := DetectExistingActivation(WizardDirValue, ExistingKeyId, SavedName);
+    if Trim(OfficerPage.Values[0]) <> ExpandConstant('{username}') then
+      UserEditedOfficerName := True;
+
     CleanKey := SanitizeAccessKey(OfficerPage.Values[1]);
     if CleanKey = '' then
     begin
