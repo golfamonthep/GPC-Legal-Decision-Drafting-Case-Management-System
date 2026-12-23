@@ -41,7 +41,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
-- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login + ตัวติดตั้ง `.exe` รุ่นล่าสุด (`gpc-drafter-web` `v1.8.0` · `GPC-Drafter-Setup-v1.8.0.exe`) (2026-12-22)**:
+- **ระบบรหัส Access Key เฉพาะรายบุคคล 10 สิทธิ์ตอนติดตั้งครั้งแรก (`GPC-01`–`GPC-10`) + ตัวติดตั้ง `.exe` รุ่นล่าสุด (`gpc-drafter-web` `v1.9.0` · `GPC-Drafter-Setup-v1.9.0.exe`) (2026-12-23)**:
+  - เพิ่ม `src/lib/accessKey.ts` + `POST /api/local/activate` + `seal-vault.mjs` + `verify-access-key.ps1` + ด่าน Access Key ออฟไลน์ใน `gpc-drafter.iss` (ถอด `PORTAL_SYNC_TOKEN` เปล่าออกจาก `.exe`, ใช้โทเค็นเฉพาะที่นั่ง `v2.GPC-XX.<hmac>` รองรับระงับรายคนผ่าน `REVOKED_ACCESS_KEYS` `403`, หน้าเว็บเปิดตรงเหมือนเดิม, `npm test` 15/15)
+
+- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login (`gpc-drafter-web` `v1.8.0`) (2026-12-22)**:
   - ยกเลิกหน้า `/login` (`proxy.ts` + `login/page.tsx` redirect ตรงเข้า `/`, `sessionServer.ts` คืนสิทธิ์ `OFFICER` อัตโนมัติ, ลบปุ่มออก/จัดการบัญชีใน `DrafterWorkspace.tsx`), คงเกราะป้องกัน `/api/sync/info` `403` + `x-sync-token` บน `/api/sync/push` + `/api/users` `403`, ออกตัวติดตั้ง `GPC-Drafter-Setup-v1.8.0.exe` (`npm test` 14/14)
 
 - **โหมดมืด–โหมดสว่างครบทุกหน้าต่างและโมดอล + ปุ่มหน้าหลัก (Home) + แดชบอร์ด KPI และทะเบียนสำนวนเต็มความกว้าง (`gpc-drafter-web` `v1.7.0`) (2026-12-22)**:

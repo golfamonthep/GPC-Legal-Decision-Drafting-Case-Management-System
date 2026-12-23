@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import pkg from "../../../../../package.json";
 import { MAX_USERS_LIMIT, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { getStorageBackend } from "@/lib/db";
-import { isLocalOfficerMode, maskTokenHint, readLocalOfficerConfig } from "@/lib/localMode";
+import {
+  isLocalActivationRequired,
+  isLocalMachineActivated,
+  isLocalOfficerMode,
+  maskTokenHint,
+  readLocalOfficerConfig,
+} from "@/lib/localMode";
 import { getOcrCapabilities } from "@/lib/ocrClient";
 import { getActiveSession } from "@/lib/sessionServer";
 
@@ -35,6 +41,8 @@ export async function GET(req: NextRequest) {
       role: session.role,
     },
     localOfficerMode: localMode,
+    activationRequired: localMode ? isLocalActivationRequired() : false,
+    activated: localMode && officerCfg ? isLocalMachineActivated(officerCfg) : true,
     appVersion: pkg.version,
     officerConfig: officerCfg
       ? {
@@ -43,6 +51,8 @@ export async function GET(req: NextRequest) {
           syncConfigured: Boolean(officerCfg.syncToken),
           tokenHint: maskTokenHint(officerCfg.syncToken),
           autoSyncOnDraft: officerCfg.autoSyncOnDraft,
+          accessKeyId: officerCfg.accessKeyId || "",
+          activatedAt: officerCfg.activatedAt || "",
         }
       : null,
     storage,

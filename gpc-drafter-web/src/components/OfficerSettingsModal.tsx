@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   CloudUpload,
+  KeyRound,
   Loader2,
   RefreshCw,
   Settings,
@@ -18,6 +19,8 @@ export interface LocalOfficerConfigView {
   syncConfigured: boolean;
   tokenHint: string;
   autoSyncOnDraft: boolean;
+  accessKeyId?: string;
+  activatedAt?: string;
 }
 
 export interface UpdateCheckResult {
@@ -56,6 +59,9 @@ export default function OfficerSettingsModal({
   const [syncTokenInput, setSyncTokenInput] = useState("");
   const [tokenHint, setTokenHint] = useState(initialConfig?.tokenHint || "");
   const [syncConfigured, setSyncConfigured] = useState(Boolean(initialConfig?.syncConfigured));
+  const [accessKeyId, setAccessKeyId] = useState(initialConfig?.accessKeyId || "");
+  const [accessKeyInput, setAccessKeyInput] = useState("");
+  const [activatingKey, setActivatingKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -80,6 +86,7 @@ export default function OfficerSettingsModal({
         setPortalUrl(d.portalUrl || "https://gpc-drafter-web.vercel.app");
         setSyncConfigured(Boolean(d.syncConfigured));
         setTokenHint(d.tokenHint || "");
+        setAccessKeyId(d.accessKeyId || "");
       })
       .catch(() => {});
   }, []);
@@ -106,9 +113,12 @@ export default function OfficerSettingsModal({
         syncConfigured: Boolean(data.syncConfigured),
         tokenHint: data.tokenHint || "",
         autoSyncOnDraft: Boolean(data.autoSyncOnDraft),
+        accessKeyId: data.accessKeyId || accessKeyId,
+        activatedAt: data.activatedAt || initialConfig?.activatedAt,
       };
       setSyncConfigured(next.syncConfigured);
       setTokenHint(next.tokenHint);
+      setAccessKeyId(next.accessKeyId || "");
       setSyncTokenInput("");
       onSaved(next);
       onNotify("บันทึกการตั้งค่าเครื่องนิติกรเรียบร้อย", "success");
@@ -116,6 +126,35 @@ export default function OfficerSettingsModal({
       onNotify(err instanceof Error ? err.message : "บันทึกการตั้งค่าไม่สำเร็จ", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleActivateAccessKey() {
+    if (!accessKeyInput.trim()) return;
+    setActivatingKey(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/local/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accessKey: accessKeyInput.trim(),
+          officerName: officerName.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "เปลี่ยนรหัส Access Key ไม่สำเร็จ");
+      const cfg = data.officerConfig as LocalOfficerConfigView;
+      setAccessKeyId(cfg.accessKeyId || data.accessKeyId || "");
+      setSyncConfigured(Boolean(cfg.syncConfigured));
+      setTokenHint(cfg.tokenHint || "");
+      setAccessKeyInput("");
+      onSaved(cfg);
+      onNotify(`ลงทะเบียนรหัสสิทธิ์ ${cfg.accessKeyId || data.accessKeyId} เรียบร้อยแล้ว`, "success");
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : "เปลี่ยนรหัส Access Key ไม่สำเร็จ", "error");
+    } finally {
+      setActivatingKey(false);
     }
   }
 
@@ -134,7 +173,7 @@ export default function OfficerSettingsModal({
       } else {
         setTestResult({
           ok: true,
-          text: `เชื่อมต่อ ${data.portalUrl} สำเร็จ (เวอร์ชันเว็บ ${data.appVersion || "-"})`,
+          text: `เชื่อมต่อ ${data.portalUrl} สำเร็จ (${data.keyId ? `รหัสสิทธิ์ ${data.keyId} · ` : ""}เวอร์ชันเว็บ ${data.appVersion || "-"})`,
         });
       }
     } catch {
@@ -216,8 +255,16 @@ export default function OfficerSettingsModal({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {/* 1. Officer identity & Portal sync settings */}
           <form onSubmit={handleSave} className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
-            <div className="text-xs font-bold text-[#7b1120]">
-              ๑. ข้อมูลนิติกรและช่องทางส่งงานขึ้นเว็บ พล.ต.อ.วิเชียร
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[#7b1120]">
+                ๑. ข้อมูลนิติกรและช่องทางส่งงานขึ้นเว็บ พล.ต.อ.วิเชียร
+              </div>
+              {accessKeyId && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
+                  <KeyRound className="h-3 w-3" />
+                  รหัสสิทธิ์: {accessKeyId}
+                </span>
+              )}
             </div>
 
             <div>
@@ -313,6 +360,34 @@ export default function OfficerSettingsModal({
                 {testResult.text}
               </div>
             )}
+
+            <div className="border-t border-stone-200 pt-3">
+              <label htmlFor="cfg-access-key" className="mb-1 block text-xs font-bold text-stone-700">
+                เปลี่ยนรหัส Access Key ประจำเครื่อง (ใช้เมื่อได้รับรหัสชุดใหม่จากสำนักงานฯ)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="cfg-access-key"
+                  value={accessKeyInput}
+                  onChange={(e) => setAccessKeyInput(e.target.value.toUpperCase())}
+                  placeholder="เช่น GPC-01-XXXX-XXXX"
+                  className="min-w-[200px] flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs uppercase text-stone-900 focus:border-[#7b1120] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={activatingKey || !accessKeyInput.trim()}
+                  onClick={() => void handleActivateAccessKey()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 hover:bg-stone-100 disabled:opacity-50"
+                >
+                  {activatingKey ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-3.5 w-3.5 text-[#7b1120]" />
+                  )}
+                  ยืนยันรหัสสิทธิ์
+                </button>
+              </div>
+            </div>
           </form>
 
           {/* 2. Software Auto-Update */}

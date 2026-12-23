@@ -38,6 +38,16 @@ export async function POST(req: NextRequest) {
       { status: 503 },
     );
   }
+  if (tokenCheck.revoked) {
+    return NextResponse.json(
+      {
+        error: `รหัสสิทธิ์การใช้งาน (${tokenCheck.keyId}) ถูกระงับโดยผู้ดูแลระบบแล้ว กรุณาติดต่อสำนักงาน ก.พ.ค.ตร.`,
+        code: "ACCESS_KEY_REVOKED",
+        keyId: tokenCheck.keyId,
+      },
+      { status: 403 },
+    );
+  }
   if (!tokenCheck.ok) {
     return NextResponse.json(
       { error: "รหัสเชื่อมต่อส่งงาน (Sync Token) ไม่ถูกต้อง" },
@@ -104,6 +114,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const seatKeyId =
+      tokenCheck.keyId && tokenCheck.keyId !== "MASTER" ? tokenCheck.keyId : undefined;
     const now = new Date().toISOString();
     const mergedCase: IntakeCase = {
       ...incoming,
@@ -121,6 +133,7 @@ export async function POST(req: NextRequest) {
       createdBy: existing?.createdBy || incoming.createdBy || officerName,
       updatedBy: officerName,
       syncedByOfficer: officerName,
+      syncedByKeyId: seatKeyId,
       syncedAt: now,
       syncedLocalVersion: incoming.version || 1,
       syncSource: "officer_desktop",
@@ -131,11 +144,11 @@ export async function POST(req: NextRequest) {
     // Pass existing.version when updating to guarantee serialized optimistic lock on storage
     const saved = await saveCase(mergedCase, existing ? existing.version : undefined);
     await recordAudit({
-      username: "sync",
-      displayName: officerName,
+      username: seatKeyId ? `sync:${seatKeyId}` : "sync",
+      displayName: seatKeyId ? `${officerName} (${seatKeyId})` : officerName,
       action: "CASE_SYNC_PUSH",
       targetId: saved.id,
-      detail: `นิติกรส่งงานขึ้นเว็บ: ${saved.petitionerName} (${saved.blackNumber || "ไม่ระบุเลขดำ"}) · เอกสาร ${saved.documents.length} ฉบับ · ร่าง ${saved.draftBlocks.length} ส่วน`,
+      detail: `${seatKeyId ? `[${seatKeyId}] ` : ""}นิติกรส่งงานขึ้นเว็บ: ${saved.petitionerName} (${saved.blackNumber || "ไม่ระบุเลขดำ"}) · เอกสาร ${saved.documents.length} ฉบับ · ร่าง ${saved.draftBlocks.length} ส่วน`,
     });
 
     return NextResponse.json({
@@ -143,6 +156,7 @@ export async function POST(req: NextRequest) {
       caseId: saved.id,
       version: saved.version,
       syncedByOfficer: officerName,
+      syncedByKeyId: seatKeyId,
       syncedAt: now,
       docCount: saved.documents.length,
       blockCount: saved.draftBlocks.length,

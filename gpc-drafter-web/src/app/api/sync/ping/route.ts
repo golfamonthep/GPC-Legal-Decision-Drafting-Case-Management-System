@@ -13,6 +13,16 @@ export async function GET(req: NextRequest) {
       { status: 503 },
     );
   }
+  if (tokenCheck.revoked) {
+    return NextResponse.json(
+      {
+        error: `รหัสสิทธิ์การใช้งาน (${tokenCheck.keyId}) ถูกระงับโดยผู้ดูแลระบบแล้ว กรุณาติดต่อสำนักงาน ก.พ.ค.ตร.`,
+        code: "ACCESS_KEY_REVOKED",
+        keyId: tokenCheck.keyId,
+      },
+      { status: 403 },
+    );
+  }
   if (!tokenCheck.ok) {
     return NextResponse.json(
       { error: "รหัสเชื่อมต่อส่งงาน (Sync Token) ไม่ถูกต้อง" },
@@ -23,6 +33,7 @@ export async function GET(req: NextRequest) {
   const storage = await getStorageBackend();
   return NextResponse.json({
     ok: true,
+    keyId: tokenCheck.keyId && tokenCheck.keyId !== "MASTER" ? tokenCheck.keyId : undefined,
     storage,
     appVersion: pkg.version,
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 7),

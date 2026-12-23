@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  isLocalActivationRequired,
+  isLocalMachineActivated,
   isLocalOfficerMode,
   maskTokenHint,
   readLocalOfficerConfig,
@@ -20,6 +22,10 @@ export async function GET() {
       syncConfigured: Boolean(cfg.syncToken),
       tokenHint: maskTokenHint(cfg.syncToken),
       autoSyncOnDraft: cfg.autoSyncOnDraft,
+      accessKeyId: cfg.accessKeyId || "",
+      activatedAt: cfg.activatedAt || "",
+      activationRequired: isLocalActivationRequired(),
+      activated: isLocalMachineActivated(cfg),
     },
     { headers: { "Cache-Control": "no-store" } },
   );
@@ -53,6 +59,8 @@ export async function PATCH(req: NextRequest) {
       syncConfigured: Boolean(saved.syncToken),
       tokenHint: maskTokenHint(saved.syncToken),
       autoSyncOnDraft: saved.autoSyncOnDraft,
+      accessKeyId: saved.accessKeyId || "",
+      activatedAt: saved.activatedAt || "",
     });
   } catch (err) {
     return NextResponse.json(

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { deriveSeatSyncToken, parseRevokedAccessKeys, SEAT_ID_RE } from "./accessKey";
 
 export const DEFAULT_PORTAL_URL = "https://gpc-drafter-web.vercel.app";
 export const MAX_SYNC_PAYLOAD_BYTES = 4 * 1024 * 1024;
@@ -34,6 +35,8 @@ export interface LocalOfficerConfig {
   portalUrl: string;
   syncToken: string;
   autoSyncOnDraft: boolean;
+  accessKeyId?: string;
+  activatedAt?: string;
   configError?: string;
 }
 
@@ -44,6 +47,33 @@ export interface LocalOfficerConfig {
 export function isLocalOfficerMode(): boolean {
   if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
   return (process.env.LOCAL_OFFICER_MODE || "").trim() === "1";
+}
+
+/**
+ * When packaged via the desktop installer (GPC_REQUIRE_ACTIVATION=1),
+ * the local app requires a valid first-time Access Key activation before use.
+ */
+export function isLocalActivationRequired(): boolean {
+  if (!isLocalOfficerMode()) return false;
+  return (process.env.GPC_REQUIRE_ACTIVATION || "").trim() === "1";
+}
+
+export function isLocalMachineActivated(cfg: Pick<LocalOfficerConfig, "accessKeyId" | "syncToken">): boolean {
+  const keyId = String(cfg.accessKeyId || "").trim().toUpperCase();
+  const tok = String(cfg.syncToken || "").trim();
+  return Boolean(keyId && SEAT_ID_RE.test(keyId) && tok.startsWith(`v2.${keyId}.`));
+}
+
+export async function ensureLocalMachineActivated(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  if (!isLocalActivationRequired()) return { ok: true };
+  const cfg = await readLocalOfficerConfig();
+  if (isLocalMachineActivated(cfg)) return { ok: true };
+  return {
+    ok: false,
+    error: "กรุณาลงทะเบียนรหัส Access Key ประจำเครื่องก่อนใช้งานครั้งแรก",
+  };
 }
 
 export function normalizePortalUrl(raw: string): string {
@@ -72,11 +102,36 @@ export function getEnvSyncToken(): string {
 export function verifySyncToken(supplied: string | null | undefined): {
   ok: boolean;
   configured: boolean;
+  revoked?: boolean;
+  keyId?: string;
 } {
   const expected = getEnvSyncToken();
   if (!expected) return { ok: false, configured: false };
   const candidate = String(supplied || "").trim();
   if (!candidate) return { ok: false, configured: true };
+
+  // 1. Per-officer derived seat token: v2.<keyId>.<hmac> (supports instant per-officer revocation)
+  if (candidate.startsWith("v2.")) {
+    const parts = candidate.split(".");
+    if (parts.length !== 3) return { ok: false, configured: true };
+    const keyId = parts[1].trim().toUpperCase();
+    if (!SEAT_ID_RE.test(keyId)) return { ok: false, configured: true };
+
+    const expectedSeatToken = deriveSeatSyncToken(expected, keyId);
+    const a = Buffer.from(expectedSeatToken, "utf8");
+    const b = Buffer.from(candidate, "utf8");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return { ok: false, configured: true };
+    }
+
+    const revokedSet = parseRevokedAccessKeys(process.env.REVOKED_ACCESS_KEYS);
+    if (revokedSet.has(keyId)) {
+      return { ok: false, configured: true, revoked: true, keyId };
+    }
+    return { ok: true, configured: true, revoked: false, keyId };
+  }
+
+  // 2. Legacy master token (backward compatible for existing pre-v1.9.0 installations)
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(candidate, "utf8");
   if (a.length !== b.length) return { ok: false, configured: true };
@@ -134,12 +189,18 @@ export async function readLocalOfficerConfig(): Promise<LocalOfficerConfig> {
         portalUrl = fallback.portalUrl;
       }
     }
+    const rawKeyId = String(parsed.accessKeyId || "").trim().toUpperCase();
     return {
       officerName: String(parsed.officerName || fallback.officerName).trim() || fallback.officerName,
       portalUrl,
       syncToken: String(parsed.syncToken || fallback.syncToken).trim(),
       autoSyncOnDraft:
         parsed.autoSyncOnDraft !== undefined ? Boolean(parsed.autoSyncOnDraft) : true,
+      accessKeyId: rawKeyId && SEAT_ID_RE.test(rawKeyId) ? rawKeyId : undefined,
+      activatedAt:
+        typeof parsed.activatedAt === "string" && parsed.activatedAt.trim()
+          ? parsed.activatedAt.trim()
+          : undefined,
     };
   } catch (err) {
     return {
@@ -167,6 +228,14 @@ export async function writeLocalOfficerConfig(
       patch.syncToken !== undefined ? String(patch.syncToken).trim() : current.syncToken,
     autoSyncOnDraft:
       patch.autoSyncOnDraft !== undefined ? Boolean(patch.autoSyncOnDraft) : current.autoSyncOnDraft,
+    accessKeyId:
+      patch.accessKeyId !== undefined
+        ? String(patch.accessKeyId || "").trim().toUpperCase() || undefined
+        : current.accessKeyId,
+    activatedAt:
+      patch.activatedAt !== undefined
+        ? String(patch.activatedAt || "").trim() || undefined
+        : current.activatedAt,
   };
   const cfgPath = getOfficerConfigPath();
   await fs.mkdir(path.dirname(cfgPath), { recursive: true });

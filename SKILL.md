@@ -13,9 +13,13 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
-### สรุปสถานะระบบล่าสุด (2026-12-22)
+### สรุปสถานะระบบล่าสุด (2026-12-23)
 
-- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login + สร้างตัวติดตั้ง `.exe` ชุดใหม่ (`gpc-drafter-web` `v1.8.0` · `GPC-Drafter-Setup-v1.8.0.exe`) (2026-12-22)**:
+- **ระบบรหัส Access Key เฉพาะรายบุคคล 10 สิทธิ์ตอนติดตั้งครั้งแรก (`GPC-01`–`GPC-10`) + ซิงค์รู้ตัวตนและระงับสิทธิ์รายคนได้ (`gpc-drafter-web` `v1.9.0` · `GPC-Drafter-Setup-v1.9.0.exe`) (2026-12-23)**:
+  - สร้างเอนจินเข้ารหัส `src/lib/accessKey.ts` + `installer/scripts/seal-vault.mjs` + `installer/runtime-files/verify-access-key.ps1` (PBKDF2-HMAC-SHA256 100,000 รอบ + AES-256-CBC + Encrypt-then-MAC HMAC-SHA256) ออกรหัสสิทธิ์เฉพาะรายคน 10 ชุด (`GPC-01-XXXX-XXXX`..`GPC-10-XXXX-XXXX`, เก็บตารางลับนอก Git) และ **ไม่ฝัง `PORTAL_SYNC_TOKEN` เปล่าใน `.exe`** อีกต่อไป
+  - ตัวติดตั้ง `GPC-Drafter-Setup-v1.9.0.exe` บังคับกรอก Access Key ครั้งเดียวตอนติดตั้งครั้งแรกแบบออฟไลน์ 100% (กัน bypass แม้รัน `/VERYSILENT`) และจำสิทธิ์เดิมอัตโนมัติเมื่ออัปเกรดเวอร์ชันทับเครื่องเดิม; เมื่อซิงค์ขึ้นเว็บจะใช้โทเค็นเฉพาะที่นั่ง `v2.GPC-XX.<hmac>` ที่ปลอมแปลงข้ามคนไม่ได้ แสดงรหัสสิทธิ์ผู้ส่งบนเว็บ และสั่งระงับรายบุคคลได้ทันทีผ่าน `REVOKED_ACCESS_KEYS` (`403 ACCESS_KEY_REVOKED`) ขณะที่หน้าเว็บ `https://gpc-drafter-web.vercel.app` เปิดดูตรงได้ทันทีเหมือนเดิม (`npm test` 15/15)
+
+- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login + สร้างตัวติดตั้ง `.exe` ชุดใหม่ (`gpc-drafter-web` `v1.8.0`) (2026-12-22)**:
   - ยกเลิกหน้า `/login` ออกทั้งหมด (`src/proxy.ts` และ `src/app/login/page.tsx` redirect ตรงเข้าหน้าหลัก `/` อัตโนมัติ, `src/lib/sessionServer.ts` คืนสิทธิ์ `OFFICER` อัตโนมัติทั้งโหมดเว็บและเครื่องนิติกร, ลบปุ่มออก/จัดการบัญชีผู้ใช้ใน `DrafterWorkspace.tsx`) เพื่อให้เข้าใช้งานได้ทันทีไม่ต้องกรอกรหัสผ่าน
   - คงเกราะป้องกันความปลอดภัยฝั่งเซิร์ฟเวอร์: ปิด `GET /api/sync/info` (`403` `no-store`) ไม่ให้รั่ว `PORTAL_SYNC_TOKEN`, คงการตรวจ `x-sync-token` บน `/api/sync/push` และ `/api/sync/ping`, และบล็อก `/api/users` (`403`) อัตโนมัติ พร้อมคอมไพล์ตัวติดตั้งไฟล์เดียว `GPC-Drafter-Setup-v1.8.0.exe` ครบโหมดมืด/สว่าง + ปุ่มหน้าหลัก + แดชบอร์ด KPI + ทะเบียนสำนวนเต็มความกว้าง (`npm test` 14/14)
 

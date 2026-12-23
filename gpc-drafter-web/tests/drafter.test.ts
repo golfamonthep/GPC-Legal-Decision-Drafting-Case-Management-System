@@ -1147,3 +1147,182 @@ test("Direct Open Access (v1.8.0): /login redirects to /, passwordless OFFICER s
     else process.env.PORTAL_SYNC_TOKEN = prevTok;
   }
 });
+
+test("Per-Officer 10-Seat Access Keys (v1.9.0): offline vault crypto, unforgeable seat tokens, revocation 403 & activation guard", async () => {
+  const { NextRequest } = await import("next/server");
+  const {
+    deriveSeatSyncToken,
+    generateAccessKeyBatch,
+    sealAccessVault,
+    unlockAccessVault,
+  } = await import("../src/lib/accessKey");
+  const { verifySyncToken } = await import("../src/lib/localMode");
+  const { POST: activatePost } = await import("../src/app/api/local/activate/route");
+  const { GET: casesGet } = await import("../src/app/api/cases/route");
+  const { POST: syncPushPost } = await import("../src/app/api/sync/push/route");
+  const { GET: syncPingGet } = await import("../src/app/api/sync/ping/route");
+
+  const masterToken = "master-secret-v190-portal-sync-token";
+  const batch = generateAccessKeyBatch(10);
+  assert.equal(batch.length, 10);
+  assert.equal(batch[0].keyId, "GPC-01");
+  assert.equal(batch[9].keyId, "GPC-10");
+  assert.equal(new Set(batch.map((b) => b.accessKey)).size, 10);
+
+  // 1. Seal vault with 10k iterations for fast test & verify zero plaintext leakage
+  const vault = sealAccessVault(batch, masterToken, "https://gpc-drafter-web.vercel.app", 10_000);
+  const vaultStr = JSON.stringify(vault);
+  assert.equal(vaultStr.includes(masterToken), false, "Vault MUST NEVER contain master PORTAL_SYNC_TOKEN");
+  for (const rec of batch) {
+    assert.equal(vaultStr.includes(rec.accessKey), false, "Vault MUST NEVER contain plaintext Access Keys");
+  }
+
+  // 2. Valid key unlocks exact seat token; wrong key & tampered MAC fail
+  const unlocked3 = unlockAccessVault(vault, batch[2].accessKey.toLowerCase());
+  assert.ok(unlocked3);
+  assert.equal(unlocked3.keyId, "GPC-03");
+  assert.equal(unlocked3.syncToken, deriveSeatSyncToken(masterToken, "GPC-03"));
+  assert.equal(unlockAccessVault(vault, "GPC-03-XXXX-YYYY"), null);
+
+  const tamperedVault = structuredClone(vault);
+  tamperedVault.entries[2].mac = "0".repeat(64);
+  assert.equal(unlockAccessVault(tamperedVault, batch[2].accessKey), null);
+
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevReqAct = process.env.GPC_REQUIRE_ACTIVATION;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  const prevRevoked = process.env.REVOKED_ACCESS_KEYS;
+  const prevVaultPath = process.env.GPC_ACCESS_VAULT_PATH;
+  const prevCfgPath = process.env.GPC_OFFICER_CONFIG_PATH;
+
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "gpc-v190-keys-"));
+  const tmpVaultFile = path.join(tmpDir, "access-vault.json");
+  const tmpCfgFile = path.join(tmpDir, "officer-config.json");
+  await fs.promises.writeFile(tmpVaultFile, JSON.stringify(vault), "utf8");
+
+  try {
+    process.env.PORTAL_SYNC_TOKEN = masterToken;
+    delete process.env.REVOKED_ACCESS_KEYS;
+
+    // 3. Server verifies unforgeable per-seat token and blocks forged cross-seat token
+    const seat3Token = deriveSeatSyncToken(masterToken, "GPC-03");
+    const seat4Token = deriveSeatSyncToken(masterToken, "GPC-04");
+    const forgedSeat4 = `v2.GPC-04.${seat3Token.split(".")[2]}`;
+
+    const check3 = verifySyncToken(seat3Token);
+    assert.equal(check3.ok, true);
+    assert.equal(check3.keyId, "GPC-03");
+    assert.equal(check3.revoked, false);
+    assert.equal(verifySyncToken(forgedSeat4).ok, false, "Seat 3 MUST NOT be able to forge Seat 4 token");
+
+    // 4. Instant per-seat revocation via REVOKED_ACCESS_KEYS
+    process.env.REVOKED_ACCESS_KEYS = "gpc-03, GPC-09";
+    const revokedCheck = verifySyncToken(seat3Token);
+    assert.equal(revokedCheck.ok, false);
+    assert.equal(revokedCheck.revoked, true);
+    assert.equal(revokedCheck.keyId, "GPC-03");
+    assert.equal(verifySyncToken(seat4Token).ok, true, "Unrevoked Seat 4 must continue working");
+
+    const revokedPing = await syncPingGet(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/ping", {
+        headers: { "x-sync-token": seat3Token },
+      }),
+    );
+    assert.equal(revokedPing.status, 403);
+    const revokedPingJson = await revokedPing.json();
+    assert.equal(revokedPingJson.code, "ACCESS_KEY_REVOKED");
+
+    const revokedPush = await syncPushPost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/push", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": seat3Token },
+        body: JSON.stringify({ case: { id: "c_rev", petitionerName: "ทดสอบ", documents: [], draftBlocks: [] } }),
+      }),
+    );
+    assert.equal(revokedPush.status, 403);
+
+    // Unrevoked Seat 4 push succeeds and records syncedByKeyId = GPC-04
+    await withIsolatedStore(async () => {
+      const okPush = await syncPushPost(
+        new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/push", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-sync-token": seat4Token },
+          body: JSON.stringify({
+            officerName: "พ.ต.ท. ทดสอบ",
+            case: makeSampleCase("case_seat4_sync"),
+          }),
+        }),
+      );
+      assert.equal(okPush.status, 200);
+      const okJson = await okPush.json();
+      assert.equal(okJson.syncedByKeyId, "GPC-04");
+    });
+
+    // 5. Desktop activation gate (GPC_REQUIRE_ACTIVATION=1)
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    process.env.GPC_REQUIRE_ACTIVATION = "1";
+    process.env.GPC_ACCESS_VAULT_PATH = tmpVaultFile;
+    process.env.GPC_OFFICER_CONFIG_PATH = tmpCfgFile;
+    delete process.env.PORTAL_SYNC_TOKEN; // Packaged desktop .env.local does NOT have master token!
+
+    await withIsolatedStore(async () => {
+      const blockedCases = await casesGet(new NextRequest("http://127.0.0.1:3010/api/cases"));
+      assert.equal(blockedCases.status, 403);
+      assert.equal((await blockedCases.json()).code, "ACTIVATION_REQUIRED");
+
+      const badAct = await activatePost(
+        new NextRequest("http://127.0.0.1:3010/api/local/activate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ accessKey: "GPC-02-WRONG-KEY1", officerName: "นิติกรทดสอบ" }),
+        }),
+      );
+      assert.equal(badAct.status, 401);
+
+      const goodAct = await activatePost(
+        new NextRequest("http://127.0.0.1:3010/api/local/activate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ accessKey: batch[1].accessKey, officerName: "พ.ต.ท. สมชาย ใจดี" }),
+        }),
+      );
+      assert.equal(goodAct.status, 200);
+      const actJson = await goodAct.json();
+      assert.equal(actJson.accessKeyId, "GPC-02");
+      assert.equal(actJson.officerConfig.syncConfigured, true);
+
+      const unlockedCases = await casesGet(new NextRequest("http://127.0.0.1:3010/api/cases"));
+      assert.equal(unlockedCases.status, 200);
+    });
+
+    // 6. Web Portal mode (VERCEL=1) stays completely open without activation screen
+    process.env.VERCEL = "1";
+    process.env.LOCAL_OFFICER_MODE = "0";
+    const webActBlocked = await activatePost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/local/activate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accessKey: batch[0].accessKey }),
+      }),
+    );
+    assert.equal(webActBlocked.status, 403);
+  } finally {
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevReqAct === undefined) delete process.env.GPC_REQUIRE_ACTIVATION;
+    else process.env.GPC_REQUIRE_ACTIVATION = prevReqAct;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+    if (prevRevoked === undefined) delete process.env.REVOKED_ACCESS_KEYS;
+    else process.env.REVOKED_ACCESS_KEYS = prevRevoked;
+    if (prevVaultPath === undefined) delete process.env.GPC_ACCESS_VAULT_PATH;
+    else process.env.GPC_ACCESS_VAULT_PATH = prevVaultPath;
+    if (prevCfgPath === undefined) delete process.env.GPC_OFFICER_CONFIG_PATH;
+    else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
+  }
+});

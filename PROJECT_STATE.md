@@ -1,8 +1,11 @@
 > **กฎเหล็กการใช้สกิล**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills`) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพสูงสุด และต้องบันทึกการเปลี่ยนแปลงลง skill ทุกครั้ง
 
-## สรุปสถานะระบบล่าสุด (2026-12-22)
+## สรุปสถานะระบบล่าสุด (2026-12-23)
 
-- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login + ตัวติดตั้งไฟล์เดียว `GPC-Drafter-Setup-v1.8.0.exe` (`gpc-drafter-web` `v1.8.0`) (2026-12-22)**:
+- **รหัส Access Key เฉพาะรายบุคคล 10 สิทธิ์ตอนติดตั้งครั้งแรก (`GPC-01`–`GPC-10`) + ระงับสิทธิ์รายคนบนเว็บ (`gpc-drafter-web` `v1.9.0` · `GPC-Drafter-Setup-v1.9.0.exe`) (2026-12-23)**:
+  - เพิ่ม `src/lib/accessKey.ts`, `POST /api/local/activate`, `installer/scripts/seal-vault.mjs`, `installer/runtime-files/verify-access-key.ps1`, ด่านตรวจ Access Key ออฟไลน์ใน `gpc-drafter.iss` (กัน `/VERYSILENT` bypass + จำสิทธิ์เดิมเมื่ออัปเดตทับ) และด่าน `GPC_REQUIRE_ACTIVATION=1` ในแอปบนเครื่อง (หน้าเว็บเปิดดูตรงเหมือนเดิม); ถอด `PORTAL_SYNC_TOKEN` เปล่าออกจาก `.exe` เปลี่ยนเป็น `access-vault.json` เข้ารหัส PBKDF2-SHA256+AES-256-CBC+HMAC-SHA256 และโทเค็นเฉพาะที่นั่ง `v2.GPC-XX.<hmac>` รองรับระงับรายคนด้วย `REVOKED_ACCESS_KEYS` (`403 ACCESS_KEY_REVOKED`) (`npm test` 15/15)
+
+- **เปิดใช้งานตรงไม่ต้องผ่านหน้า Login (`gpc-drafter-web` `v1.8.0`) (2026-12-22)**:
   - ถอดหน้า Login ออกทั้งหมด (`proxy.ts`, `login/page.tsx` redirect ตรงเข้า `/`, `sessionServer.ts` คืนสิทธิ์ `OFFICER` อัตโนมัติทั้งเว็บและเครื่องนิติกร, ลบปุ่มออกจากระบบ/จัดการบัญชีใน `DrafterWorkspace.tsx`) โดยคงเกราะป้องกัน `GET /api/sync/info` คืน `403` ไม่รั่ว `PORTAL_SYNC_TOKEN`, `/api/sync/push` ตรวจ `x-sync-token` และ `/api/users` คืน `403` พร้อมออกตัวติดตั้ง `GPC-Drafter-Setup-v1.8.0.exe` (`npm test` 14/14)
 
 - **เพิ่มโหมดมืด–โหมดสว่างครบทุกหน้าต่างและโมดอล + ปุ่มหน้าหลัก (Home) + แดชบอร์ดและทะเบียนสำนวนเต็มความกว้างในพื้นที่หลัก (`gpc-drafter-web` `v1.7.0`) (2026-12-22)**:

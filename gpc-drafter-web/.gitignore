@@ -11,5 +11,8 @@ __pycache__/
 installer/dist/
 installer/staging/
 installer/cache/
+installer/private-access-keys.json
+installer/access-vault.json
+access-vault.json
 *.exe
 *.zip

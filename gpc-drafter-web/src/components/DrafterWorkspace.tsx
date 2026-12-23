@@ -18,6 +18,7 @@ import {
   FileText,
   FolderOpen,
   Home,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   Plus,
@@ -146,7 +147,13 @@ export default function DrafterWorkspace() {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
-  const [appVersion, setAppVersion] = useState("1.8.0");
+  const [activationRequired, setActivationRequired] = useState(false);
+  const [machineActivated, setMachineActivated] = useState(true);
+  const [actKeyInput, setActKeyInput] = useState("");
+  const [actOfficerInput, setActOfficerInput] = useState("");
+  const [actLoading, setActLoading] = useState(false);
+  const [actError, setActError] = useState("");
+  const [appVersion, setAppVersion] = useState("1.9.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -390,9 +397,17 @@ export default function DrafterWorkspace() {
         }
         setMe(d.user as MeUser);
         const isLocal = Boolean(d.localOfficerMode);
+        const needsAct = Boolean(d.activationRequired);
+        const isAct = d.activated !== undefined ? Boolean(d.activated) : true;
         setLocalOfficerMode(isLocal);
+        setActivationRequired(needsAct);
+        setMachineActivated(isAct);
         if (d.appVersion) setAppVersion(String(d.appVersion));
-        if (d.officerConfig) setOfficerConfig(d.officerConfig as LocalOfficerConfigView);
+        if (d.officerConfig) {
+          const cfg = d.officerConfig as LocalOfficerConfigView;
+          setOfficerConfig(cfg);
+          if (cfg.officerName) setActOfficerInput(cfg.officerName);
+        }
         if (d.storage) setStorageBackend(String(d.storage));
         if (d.ocr) {
           setOcrCaps({
@@ -401,7 +416,9 @@ export default function DrafterWorkspace() {
             iappApiConfigured: Boolean(d.ocr.iappApiConfigured),
           });
         }
-        void refreshCases();
+        if (!(isLocal && needsAct && !isAct)) {
+          void refreshCases();
+        }
         if (isLocal) {
           fetch("/api/local/update", { cache: "no-store" })
             .then((r) => (r.ok ? r.json() : null))
@@ -1231,6 +1248,105 @@ export default function DrafterWorkspace() {
     );
   }
 
+  // ---------- Render: One-Time First-Setup Access Key Activation (Desktop PC Only) ----------
+  if (localOfficerMode && activationRequired && !machineActivated) {
+    async function handleActivateMachine(e: React.FormEvent) {
+      e.preventDefault();
+      setActError("");
+      setActLoading(true);
+      try {
+        const res = await fetch("/api/local/activate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accessKey: actKeyInput.trim(),
+            officerName: actOfficerInput.trim() || "นิติกร ก.พ.ค.ตร.",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setActError(data.error || "รหัส Access Key ไม่ถูกต้อง");
+          return;
+        }
+        const nextCfg = data.officerConfig as LocalOfficerConfigView;
+        setOfficerConfig(nextCfg);
+        setMe((prev) => (prev ? { ...prev, displayName: nextCfg.officerName } : prev));
+        setMachineActivated(true);
+        void refreshCases();
+        notify(`เปิดใช้งานสิทธิ์ ${nextCfg.accessKeyId || data.accessKeyId} เรียบร้อยแล้ว`, "success");
+      } catch {
+        setActError("ไม่สามารถตรวจสอบรหัสได้ กรุณาลองใหม่อีกครั้ง");
+      } finally {
+        setActLoading(false);
+      }
+    }
+
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f8fafc] px-4 py-10 text-[#09090b]">
+        <div className="exec-card w-full max-w-md p-7">
+          <div className="flex items-center gap-3">
+            <img src="/kpkt-logo.png" alt="ตราสัญลักษณ์ ก.พ.ค.ตร." className="h-12 w-12 object-contain" />
+            <div>
+              <h1 className="text-base font-bold text-[#09090b]">ลงทะเบียนเปิดใช้งานครั้งแรก</h1>
+              <p className="text-xs text-slate-600">ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร. (เครื่องนิติกร)</p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-slate-600">
+            กรอกรหัสสิทธิ์เฉพาะรายคน (Access Key) ที่ได้รับจากสำนักงาน ก.พ.ค.ตร. เพียงครั้งเดียวเมื่อติดตั้งครั้งแรก
+            จากนั้นเครื่องนี้จะใช้งานออฟไลน์และซิงค์อัตโนมัติได้ทันทีโดยไม่ต้องล็อกอินซ้ำ
+          </p>
+
+          <form onSubmit={handleActivateMachine} className="mt-5 space-y-3.5">
+            <div>
+              <label htmlFor="first-act-name" className="mb-1 block text-xs font-bold text-slate-700">
+                ชื่อ–ตำแหน่งนิติกร
+              </label>
+              <input
+                id="first-act-name"
+                required
+                value={actOfficerInput}
+                onChange={(e) => setActOfficerInput(e.target.value)}
+                placeholder="เช่น พ.ต.ท. สมชาย ใจดี (นิติกร ก.พ.ค.ตร.)"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#b91c1c] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="first-act-key" className="mb-1 block text-xs font-bold text-slate-700">
+                รหัส Access Key ประจำตัว
+              </label>
+              <input
+                id="first-act-key"
+                required
+                autoFocus
+                value={actKeyInput}
+                onChange={(e) => setActKeyInput(e.target.value.toUpperCase())}
+                placeholder="เช่น GPC-01-XXXX-XXXX"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm uppercase tracking-wider text-slate-900 focus:border-[#b91c1c] focus:outline-none"
+              />
+            </div>
+
+            {actError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800">
+                {actError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={actLoading || !actKeyInput.trim()}
+              className="exec-red-pill flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50"
+            >
+              {actLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              ยืนยันรหัส Access Key และเริ่มใช้งาน
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   // ---------- Render: Authorized Main Workspace ----------
 
   const totalAlerts = (bundle?.case.documents || []).reduce(
@@ -1443,7 +1559,7 @@ export default function DrafterWorkspace() {
                       <span className="font-medium text-emerald-700">
                         {localOfficerMode
                           ? `ซิงค์ขึ้นเว็บแล้ว · ${formatThaiShortDateTime(c.syncedAt)}`
-                          : `ส่งโดย: ${c.syncedByOfficer || "นิติกร"} · ${formatThaiShortDateTime(c.syncedAt)}`}
+                          : `ส่งโดย: ${c.syncedByOfficer || "นิติกร"}${c.syncedByKeyId ? ` (${c.syncedByKeyId})` : ""} · ${formatThaiShortDateTime(c.syncedAt)}`}
                       </span>
                     )}
                   </div>
@@ -2306,7 +2422,7 @@ export default function DrafterWorkspace() {
                         <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
                           {localOfficerMode
                             ? `ส่งขึ้นเว็บแล้ว · ${formatThaiShortDateTime(bundle.case.syncedAt)}`
-                            : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
+                            : `รับจากนิติกร: ${bundle.case.syncedByOfficer || bundle.case.updatedBy}${bundle.case.syncedByKeyId ? ` (${bundle.case.syncedByKeyId})` : ""} · ${formatThaiShortDateTime(bundle.case.syncedAt)}`}
                         </span>
                       )}
                       {localOfficerMode &&

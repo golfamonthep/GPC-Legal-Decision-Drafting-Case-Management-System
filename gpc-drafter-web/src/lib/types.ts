@@ -268,6 +268,7 @@ export interface IntakeCase {
   createdBy: string;
   updatedBy: string;
   syncedByOfficer?: string;
+  syncedByKeyId?: string;
   syncedAt?: string;
   syncedLocalVersion?: number;
   syncedPortalVersion?: number;
@@ -289,6 +290,7 @@ export interface IntakeCaseSummary {
   createdBy: string;
   updatedBy: string;
   syncedByOfficer?: string;
+  syncedByKeyId?: string;
   syncedAt?: string;
   syncedLocalVersion?: number;
   syncSource?: "officer_desktop" | "portal";

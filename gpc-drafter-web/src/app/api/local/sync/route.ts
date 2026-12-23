@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({
           ok: true,
+          keyId: typeof data.keyId === "string" ? data.keyId : "",
           portalUrl: cfg.portalUrl,
           appVersion: String(data.appVersion || ""),
           commitSha: String(data.commitSha || ""),

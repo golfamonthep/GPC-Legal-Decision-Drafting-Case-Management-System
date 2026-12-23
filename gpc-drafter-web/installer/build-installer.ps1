@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds a 100% self-contained single-file Windows installer (.exe) for GPC Legal Decision Drafter.
   Bundles: Node.js 22 LTS + Python 3.11 Embeddable + OCR wheels + OpenThai 2.2.1 + Pre-built Next.js App.
@@ -7,7 +7,9 @@
 param(
     [string]$PortalUrl = "https://gpc-drafter-web.vercel.app",
     [string]$SyncToken = "",
-    [string]$OutputExePath = ""
+    [string]$OutputExePath = "",
+    [int]$KeyCount = 10,
+    [switch]$RegenerateKeys
 )
 
 $ErrorActionPreference = "Stop"
@@ -219,11 +221,54 @@ $IconOut = Join-Path $StagingDir "kpkt-icon.ico"
 & (Join-Path $StagePyDir "python.exe") -c "from PIL import Image; im = Image.open(r'$LogoPng').convert('RGBA'); im.save(r'$IconOut', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 if ($LASTEXITCODE -ne 0) { throw "Failed generating kpkt-icon.ico" }
 
-# Write private .env.local inside staging\app\ (UTF-8 no BOM, auto-sync pre-wired)
+# Seal 10-Officer Cryptographic Access Key Vault (ZERO plaintext secrets inside .exe!)
+$PrivateKeysFile = "C:\APP\gpc-drafter-web\installer\private-access-keys.json"
+if (-not (Test-Path (Split-Path -Parent $PrivateKeysFile))) {
+    $PrivateKeysFile = Join-Path $ScriptDir "private-access-keys.json"
+}
+$StageVaultPath = Join-Path $StageAppDir "access-vault.json"
+$HandoutPath = Join-Path $DistDir "GPC-Access-Keys-10-Officers.md"
+$SealScript = Join-Path $ScriptDir "scripts\seal-vault.mjs"
+$NodeExeStage = Join-Path $StageNodeDir "node.exe"
+
+$prevSyncTokEnv = $env:PORTAL_SYNC_TOKEN
+$env:PORTAL_SYNC_TOKEN = $SyncToken
+try {
+    $sealArgs = @(
+        $SealScript,
+        "--keys-file", $PrivateKeysFile,
+        "--vault-out", $StageVaultPath,
+        "--handout-out", $HandoutPath,
+        "--portal-url", $PortalUrl,
+        "--app-version", $AppVersion,
+        "--count", "$KeyCount"
+    )
+    if ($RegenerateKeys) { $sealArgs += "--regenerate" }
+    & $NodeExeStage @sealArgs
+    if ($LASTEXITCODE -ne 0) { throw "Failed sealing Access Key vault" }
+} finally {
+    if ($null -eq $prevSyncTokEnv) { Remove-Item Env:\PORTAL_SYNC_TOKEN -ErrorAction SilentlyContinue }
+    else { $env:PORTAL_SYNC_TOKEN = $prevSyncTokEnv }
+}
+
+# Smoke-test verify-access-key.ps1 against freshly sealed vault (valid key = 0, fake key = 2)
+$VerifyPs = Join-Path $StagingDir "verify-access-key.ps1"
+$FirstKey = ((Get-Content $PrivateKeysFile -Raw | ConvertFrom-Json).keys | Select-Object -First 1).accessKey
+$verifyGood = & powershell -NoProfile -ExecutionPolicy Bypass -File $VerifyPs -Mode Verify -VaultPath $StageVaultPath -AccessKey $FirstKey
+if ($LASTEXITCODE -ne 0 -or $verifyGood -notmatch "^OK\|GPC-01$") {
+    throw "Vault smoke test FAILED for valid key ($verifyGood, exit $LASTEXITCODE)"
+}
+$verifyBad = & powershell -NoProfile -ExecutionPolicy Bypass -File $VerifyPs -Mode Verify -VaultPath $StageVaultPath -AccessKey "GPC-01-FAKE-9999"
+if ($LASTEXITCODE -ne 2) {
+    throw "Vault smoke test FAILED: invalid key was not rejected (exit $LASTEXITCODE)"
+}
+Write-Host "[OK] Verified offline Access Key vault (10 officer seats · PBKDF2-SHA256 + AES-256-CBC + HMAC)" -ForegroundColor Green
+
+# Write non-secret .env.local inside staging\app\ (NO plaintext PORTAL_SYNC_TOKEN bundled!)
 $EnvLocalContent = @"
 LOCAL_OFFICER_MODE=1
+GPC_REQUIRE_ACTIVATION=1
 PORTAL_SYNC_URL=$PortalUrl
-PORTAL_SYNC_TOKEN=$SyncToken
 LOCAL_OCR_WORKER_URL=http://127.0.0.1:4325
 "@
 [System.IO.File]::WriteAllText((Join-Path $StageAppDir ".env.local"), $EnvLocalContent, [System.Text.UTF8Encoding]::new($false))

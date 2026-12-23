@@ -71,9 +71,10 @@ if (-not (Test-Path $NodeExe) -or -not (Test-Path $ServerJs)) {
     exit 1
 }
 
-# Load private .env.local into this process so child Node/Python inherit PORTAL_SYNC_TOKEN etc.
+# Load .env.local into this process and enforce packaged desktop activation guard
 Load-DotEnvFile (Join-Path $AppDir ".env.local")
 $env:LOCAL_OFFICER_MODE = "1"
+$env:GPC_REQUIRE_ACTIVATION = "1"
 $env:HOSTNAME = "127.0.0.1"
 $env:PORT = "3010"
 $env:LOCAL_OCR_WORKER_URL = "http://127.0.0.1:4325"

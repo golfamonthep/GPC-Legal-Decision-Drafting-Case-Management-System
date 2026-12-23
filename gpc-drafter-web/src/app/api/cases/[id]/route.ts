@@ -11,6 +11,7 @@ import {
   StoreCorruptError,
   VersionConflictError,
 } from "@/lib/db";
+import { ensureLocalMachineActivated } from "@/lib/localMode";
 import { getActiveSession } from "@/lib/sessionServer";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,10 @@ export async function GET(
 ) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  const act = await ensureLocalMachineActivated();
+  if (!act.ok) {
+    return NextResponse.json({ error: act.error, code: "ACTIVATION_REQUIRED" }, { status: 403 });
+  }
   const { id } = await context.params;
   try {
     const found = await getCaseById(id);
@@ -62,6 +67,10 @@ export async function DELETE(
 ) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  const act = await ensureLocalMachineActivated();
+  if (!act.ok) {
+    return NextResponse.json({ error: act.error, code: "ACTIVATION_REQUIRED" }, { status: 403 });
+  }
   const { id } = await context.params;
   try {
     const existing = await getCaseById(id);
@@ -87,6 +96,10 @@ export async function PATCH(
 ) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  const act = await ensureLocalMachineActivated();
+  if (!act.ok) {
+    return NextResponse.json({ error: act.error, code: "ACTIVATION_REQUIRED" }, { status: 403 });
+  }
   const { id } = await context.params;
 
   try {

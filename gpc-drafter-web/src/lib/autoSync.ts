@@ -405,7 +405,13 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
         st.blockedVersions.set(item.id, { version: item.version, code: "PORTAL_CONFLICT", error: lastError });
         continue;
       }
-      if (res.code === "PAYLOAD_TOO_LARGE" || res.status === 401 || res.status === 413) {
+      if (
+        res.code === "PAYLOAD_TOO_LARGE" ||
+        res.code === "ACCESS_KEY_REVOKED" ||
+        res.status === 401 ||
+        res.status === 403 ||
+        res.status === 413
+      ) {
         lastError = res.error || "ซิงค์ไม่สำเร็จ";
         st.blockedVersions.set(item.id, {
           version: item.version,

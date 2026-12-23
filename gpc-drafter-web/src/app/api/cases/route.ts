@@ -9,6 +9,7 @@ import {
   saveCase,
   StoreCorruptError,
 } from "@/lib/db";
+import { ensureLocalMachineActivated } from "@/lib/localMode";
 import { getActiveSession } from "@/lib/sessionServer";
 import {
   DEFAULT_COMMITTEE_MEMBERS,
@@ -22,6 +23,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  const act = await ensureLocalMachineActivated();
+  if (!act.ok) {
+    return NextResponse.json({ error: act.error, code: "ACTIVATION_REQUIRED" }, { status: 403 });
+  }
   const q = req.nextUrl.searchParams.get("q") || "";
   ensureAutoSyncDaemonStarted();
   try {
@@ -44,6 +49,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await getActiveSession(req);
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  const act = await ensureLocalMachineActivated();
+  if (!act.ok) {
+    return NextResponse.json({ error: act.error, code: "ACTIVATION_REQUIRED" }, { status: 403 });
+  }
   try {
     const body = await req.json();
     const petitionerName = String(body?.petitionerName || "").trim();

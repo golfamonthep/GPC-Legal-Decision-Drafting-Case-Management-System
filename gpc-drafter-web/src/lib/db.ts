@@ -926,6 +926,7 @@ export function summarizeCase(c: IntakeCase): IntakeCaseSummary {
     createdBy: c.createdBy || "",
     updatedBy: c.updatedBy || "",
     syncedByOfficer: c.syncedByOfficer || undefined,
+    syncedByKeyId: c.syncedByKeyId || undefined,
     syncedAt: c.syncedAt || undefined,
     syncedLocalVersion: c.syncedLocalVersion,
     syncSource: c.syncSource || undefined,

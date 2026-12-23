@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script — GPC Legal Decision Drafter (All-in-One 1-Click Offline Installer)
-; Bundles: Node.js 22 LTS + Python 3.11 + OCR wheels + OpenThai 2.2.1 + Pre-built Next.js App
+﻿; Inno Setup 6 Script — GPC Legal Decision Drafter (All-in-One Offline Installer + Per-Officer Access Key)
+; Bundles: Node.js 22 LTS + Python 3.11 + OCR wheels + OpenThai 2.2.1 + Pre-built Next.js App + Encrypted Access Vault
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.9.0"
 #endif
 #ifndef StagingDir
   #define StagingDir "staging"
@@ -48,6 +48,10 @@ WizardInstalling=กำลังติดตั้งโปรแกรม + Nod
 InstallingLabel=กรุณารอสักครู่ ระบบกำลังเตรียมไฟล์ทั้งหมดลงเครื่องให้พร้อมใช้งานออฟไลน์
 
 [Files]
+; Lightweight temp-only files for pre-install offline Access Key gate (extracted ONLY to {tmp})
+Source: "{#StagingDir}\verify-access-key.ps1"; Flags: dontcopy
+Source: "{#StagingDir}\app\access-vault.json"; Flags: dontcopy
+
 ; Bundle entire self-contained runtime + OpenThai 2.2.1 + pre-built Next.js standalone app
 ; NOTE: app\data\drafter-store.json and officer-config.json are NEVER overwritten on upgrade!
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -71,25 +75,226 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Win
 [Code]
 var
   OfficerPage: TInputQueryWizardPage;
+  AlreadyActivated: Boolean;
+  ExistingKeyId: String;
+  ValidatedAccessKey: String;
+
+function ExtractJsonFieldValue(const JsonStr, FieldName: String): String;
+var
+  KeyToken, Rest: String;
+  P, EndQ: Integer;
+begin
+  Result := '';
+  KeyToken := '"' + FieldName + '"';
+  P := Pos(KeyToken, JsonStr);
+  if P = 0 then Exit;
+  Rest := Copy(JsonStr, P + Length(KeyToken), MaxInt);
+  P := Pos(':', Rest);
+  if P = 0 then Exit;
+  Rest := Trim(Copy(Rest, P + 1, MaxInt));
+  if (Length(Rest) < 2) or (Rest[1] <> '"') then Exit;
+  Rest := Copy(Rest, 2, MaxInt);
+  EndQ := Pos('"', Rest);
+  if EndQ > 1 then
+    Result := Copy(Rest, 1, EndQ - 1);
+end;
+
+function DetectExistingActivation(var OutKeyId: String; var OutName: String): Boolean;
+var
+  CfgPath: String;
+  RawBytes: AnsiString;
+  JsonText, SyncTok: String;
+begin
+  Result := False;
+  OutKeyId := '';
+  OutName := '';
+  CfgPath := ExpandConstant('{app}\app\data\officer-config.json');
+  if not FileExists(CfgPath) then
+    CfgPath := ExpandConstant('{localappdata}\GPC-Drafter\app\data\officer-config.json');
+  if not FileExists(CfgPath) then Exit;
+  if not LoadStringFromFile(CfgPath, RawBytes) then Exit;
+  JsonText := UTF8Decode(RawBytes);
+  OutKeyId := Trim(ExtractJsonFieldValue(JsonText, 'accessKeyId'));
+  OutName := Trim(ExtractJsonFieldValue(JsonText, 'officerName'));
+  SyncTok := Trim(ExtractJsonFieldValue(JsonText, 'syncToken'));
+  if (Pos('GPC-', Uppercase(OutKeyId)) = 1) and (Pos('v2.' + Uppercase(OutKeyId) + '.', SyncTok) = 1) then
+    Result := True;
+end;
+
+function SanitizeAccessKey(const Raw: String): String;
+var
+  I: Integer;
+  Ch: Char;
+begin
+  Result := '';
+  for I := 1 to Length(Raw) do
+  begin
+    Ch := Raw[I];
+    if (Ch <> ' ') and (Ch <> #9) and (Ch <> #13) and (Ch <> #10) then
+      Result := Result + Uppercase(Ch);
+  end;
+end;
+
+function IsSafeKeyChars(const S: String): Boolean;
+var
+  I: Integer;
+  Ch: Char;
+begin
+  Result := (Length(S) >= 8) and (Length(S) <= 64);
+  if not Result then Exit;
+  for I := 1 to Length(S) do
+  begin
+    Ch := S[I];
+    if not (((Ch >= 'A') and (Ch <= 'Z')) or ((Ch >= '0') and (Ch <= '9')) or (Ch = '-')) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
+function VerifyAccessKeyOffline(const CleanKey: String): Boolean;
+var
+  VerifyScript, VaultFile, CmdArgs: String;
+  ResultCode: Integer;
+begin
+  Result := False;
+  if not IsSafeKeyChars(CleanKey) then Exit;
+  VerifyScript := ExpandConstant('{tmp}\verify-access-key.ps1');
+  VaultFile := ExpandConstant('{tmp}\access-vault.json');
+  if not FileExists(VerifyScript) then
+    ExtractTemporaryFile('verify-access-key.ps1');
+  if not FileExists(VaultFile) then
+    ExtractTemporaryFile('access-vault.json');
+  CmdArgs :=
+    '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + VerifyScript +
+    '" -Mode Verify -VaultPath "' + VaultFile + '" -AccessKey "' + CleanKey + '"';
+  if Exec('powershell.exe', CmdArgs, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    Result := True;
+end;
 
 procedure InitializeWizard;
+var
+  SavedName, ParamName, ParamKey, SubPrompt: String;
 begin
+  ValidatedAccessKey := '';
+  AlreadyActivated := DetectExistingActivation(ExistingKeyId, SavedName);
+  ParamName := Trim(ExpandConstant('{param:OFFICERNAME|}'));
+  ParamKey := SanitizeAccessKey(ExpandConstant('{param:ACCESSKEY|}'));
+
+  if AlreadyActivated then
+    SubPrompt :=
+      'ตรวจพบสิทธิ์การใช้งานเดิมบนเครื่องนี้แล้ว (' + ExistingKeyId + ')' + #13#10 +
+      'กด "ติดตั้ง >" เพื่ออัปเดตเวอร์ชันทับได้ทันทีโดยไม่ต้องกรอกรหัส Access Key ซ้ำ (ข้อมูลสำนวนเดิมอยู่ครบ):'
+  else
+    SubPrompt :=
+      'กรุณากรอกชื่อ–ตำแหน่งนิติกร และรหัส Access Key ประจำตัวที่ได้รับจากสำนักงาน ก.พ.ค.ตร.' + #13#10 +
+      '(กรอกเพียงครั้งเดียวตอนติดตั้งครั้งแรก — ใช้งานออฟไลน์ได้ 100% ไม่ต้อง Login ซ้ำทุกวัน):';
+
   OfficerPage := CreateInputQueryPage(
     wpWelcome,
-    'ติดตั้งระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.',
-    'ติดตั้งครบในคลิกเดียว (รวม Node.js + Python + โมเดล OpenThai 2.2.1 + ซิงค์ขึ้นเว็บอัตโนมัติ)',
-    'กรุณาระบุชื่อนิติกรสำหรับแสดงชื่อผู้ส่งงานบนเว็บท่านกรรมการ (หรือกด "ติดตั้ง >" ได้ทันทีโดยไม่ต้องตั้งค่าเพิ่ม):'
+    'ลงทะเบียนและติดตั้งระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.',
+    'ติดตั้งครบในไฟล์เดียว (Node.js + Python + โมเดล OpenThai 2.2.1 + ซิงค์อัตโนมัติ)',
+    SubPrompt
   );
   OfficerPage.Add('ชื่อ–ตำแหน่งนิติกร:', False);
-  OfficerPage.Values[0] := ExpandConstant('{username}');
+  if AlreadyActivated then
+    OfficerPage.Add('รหัส Access Key (เว้นว่างไว้เพื่อใช้สิทธิ์เดิม ' + ExistingKeyId + ' หรือกรอกรหัสใหม่เพื่อเปลี่ยน):', False)
+  else
+    OfficerPage.Add('รหัส Access Key ประจำตัว (เช่น GPC-01-XXXX-XXXX):', False);
+
+  if ParamName <> '' then
+    OfficerPage.Values[0] := ParamName
+  else if SavedName <> '' then
+    OfficerPage.Values[0] := SavedName
+  else
+    OfficerPage.Values[0] := ExpandConstant('{username}');
+  OfficerPage.Values[1] := ParamKey;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  CleanKey: String;
+begin
+  Result := True;
+  if CurPageID = OfficerPage.ID then
+  begin
+    CleanKey := SanitizeAccessKey(OfficerPage.Values[1]);
+    if CleanKey = '' then
+    begin
+      if AlreadyActivated then
+      begin
+        ValidatedAccessKey := '';
+        Result := True;
+        Exit;
+      end;
+      MsgBox(
+        'กรุณากรอกรหัส Access Key ประจำตัวที่ได้รับจากสำนักงาน ก.พ.ค.ตร.' + #13#10 +
+        'ตัวอย่างรูปแบบ: GPC-01-XXXX-XXXX',
+        mbError,
+        MB_OK
+      );
+      Result := False;
+      Exit;
+    end;
+
+    if not IsSafeKeyChars(CleanKey) then
+    begin
+      MsgBox(
+        'รูปแบบรหัส Access Key ไม่ถูกต้อง (อนุญาตเฉพาะตัวอักษรอังกฤษ ตัวเลข และขีดคั่น -)' + #13#10 +
+        'ตัวอย่างรูปแบบ: GPC-01-XXXX-XXXX',
+        mbError,
+        MB_OK
+      );
+      Result := False;
+      Exit;
+    end;
+
+    if not VerifyAccessKeyOffline(CleanKey) then
+    begin
+      MsgBox(
+        'รหัส Access Key ไม่ถูกต้อง ไม่สามารถดำเนินการติดตั้งได้' + #13#10 +
+        'กรุณาตรวจสอบตัวอักษรและขีดคั่นให้ตรงตามตารางรหัสที่ได้รับจากสำนักงาน ก.พ.ค.ตร.',
+        mbError,
+        MB_OK
+      );
+      Result := False;
+      Exit;
+    end;
+
+    ValidatedAccessKey := CleanKey;
+    Result := True;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  StopScript: String;
+  StopScript, ParamKey, SavedName: String;
   ResultCode: Integer;
 begin
   Result := '';
+
+  // Re-check target {app} directory (supports custom /DIR=... installs & prevents /VERYSILENT bypass!)
+  AlreadyActivated := DetectExistingActivation(ExistingKeyId, SavedName);
+  if ValidatedAccessKey = '' then
+  begin
+    ParamKey := SanitizeAccessKey(ExpandConstant('{param:ACCESSKEY|}'));
+    if ParamKey <> '' then
+    begin
+      if not VerifyAccessKeyOffline(ParamKey) then
+      begin
+        Result := 'รหัส Access Key ไม่ถูกต้อง ไม่สามารถติดตั้งโปรแกรมได้';
+        Exit;
+      end;
+      ValidatedAccessKey := ParamKey;
+    end
+    else if not AlreadyActivated then
+    begin
+      Result := 'ต้องกรอกรหัส Access Key ประจำตัวที่ถูกต้องก่อนติดตั้งโปรแกรม (เช่น GPC-01-XXXX-XXXX)';
+      Exit;
+    end;
+  end;
+
   StopScript := ExpandConstant('{app}\stop-gpc.ps1');
   if FileExists(StopScript) then
   begin
@@ -104,40 +309,34 @@ begin
   end;
 end;
 
-function JsonEscape(const S: String): String;
-var
-  R: String;
-begin
-  R := S;
-  StringChangeEx(R, '\', '\\', True);
-  StringChangeEx(R, '"', '\"', True);
-  StringChangeEx(R, #13, '', True);
-  StringChangeEx(R, #10, '', True);
-  Result := R;
-end;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  CfgPath: String;
-  OfficerName: String;
-  JsonBody: String;
+  CfgPath, NameTmpFile, VerifyScript, VaultFile, CmdArgs, OfficerName: String;
+  ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
     CfgPath := ExpandConstant('{app}\app\data\officer-config.json');
-    if not FileExists(CfgPath) then
+    if ValidatedAccessKey <> '' then
     begin
       OfficerName := Trim(OfficerPage.Values[0]);
       if OfficerName = '' then
+        OfficerName := Trim(ExpandConstant('{param:OFFICERNAME|}'));
+      if OfficerName = '' then
         OfficerName := 'นิติกร ก.พ.ค.ตร.';
-      JsonBody :=
-        '{' + #13#10 +
-        '  "officerName": "' + JsonEscape(OfficerName) + '",' + #13#10 +
-        '  "portalUrl": "https://gpc-drafter-web.vercel.app",' + #13#10 +
-        '  "syncToken": "",' + #13#10 +
-        '  "autoSyncOnDraft": true' + #13#10 +
-        '}' + #13#10;
-      SaveStringToFile(CfgPath, Utf8Encode(JsonBody), False);
+      NameTmpFile := ExpandConstant('{tmp}\gpc-officer-name.txt');
+      SaveStringToFile(NameTmpFile, Utf8Encode(OfficerName), False);
+
+      VerifyScript := ExpandConstant('{app}\verify-access-key.ps1');
+      VaultFile := ExpandConstant('{app}\app\access-vault.json');
+      CmdArgs :=
+        '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + VerifyScript +
+        '" -Mode Activate -VaultPath "' + VaultFile +
+        '" -AccessKey "' + ValidatedAccessKey +
+        '" -OfficerNameFile "' + NameTmpFile +
+        '" -ConfigOutPath "' + CfgPath + '"';
+      Exec('powershell.exe', CmdArgs, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      DeleteFile(NameTmpFile);
     end;
   end;
 end;
