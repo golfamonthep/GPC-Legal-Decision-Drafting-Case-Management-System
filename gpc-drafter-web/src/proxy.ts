@@ -16,6 +16,6 @@ export default function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|pdfjs/|garuda\\.png|circle-mark\\.png|brace-left\\.png|kpkt-logo\\.png|wichian-portrait\\.png|favicon\\.ico).*)",
+    "/((?!_next/static|_next/image|pdfjs/|garuda\\.png|circle-mark\\.png|brace-left\\.png|kpkt-logo\\.png|wichian-portrait\\.png|amonthep-portrait\\.jpg|favicon\\.ico).*)",
   ],
 };

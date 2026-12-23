@@ -456,6 +456,52 @@ export function applyCaseAction(
         )
       : current.documents;
     updated = { ...current, documents: nextDocs, draftBlocks: nextBlocks, updatedBy: actor };
+  } else if (action === "reorder_documents") {
+    const rawIds: string[] = Array.isArray(body.docIds) ? body.docIds.map(String) : [];
+    const seen = new Set<string>();
+    const uniqueIds: string[] = [];
+    for (const did of rawIds) {
+      if (!seen.has(did)) {
+        seen.add(did);
+        uniqueIds.push(did);
+      }
+    }
+    const byDocId = new Map(current.documents.map((d) => [d.id, d]));
+    const orderedDocs = uniqueIds
+      .map((did) => byDocId.get(did))
+      .filter((d): d is IntakeDocument => Boolean(d));
+    const remainingDocs = current.documents.filter((d) => !seen.has(d.id));
+    const nextDocs = [...orderedDocs, ...remainingDocs];
+
+    // Reorder linked doc_section blocks in-place across their draft slot positions so A4 Preview & Word (.docx)
+    // automatically match the new document order while preserving locked edits and manual/transition blocks!
+    const docOrderMap = new Map(nextDocs.map((d, idx) => [d.id, idx]));
+    const linkedIndices: number[] = [];
+    const linkedBlocks: typeof current.draftBlocks = [];
+    current.draftBlocks.forEach((b, idx) => {
+      if (b.blockType === "doc_section" && b.documentId && docOrderMap.has(b.documentId)) {
+        linkedIndices.push(idx);
+        linkedBlocks.push(b);
+      }
+    });
+    const sortedLinkedBlocks = [...linkedBlocks].sort((a, b) => {
+      const oa = a.documentId ? (docOrderMap.get(a.documentId) ?? 9999) : 9999;
+      const ob = b.documentId ? (docOrderMap.get(b.documentId) ?? 9999) : 9999;
+      return oa - ob;
+    });
+    const nextBlocks = [...current.draftBlocks];
+    linkedIndices.forEach((slotIdx, i) => {
+      nextBlocks[slotIdx] = sortedLinkedBlocks[i];
+    });
+
+    updated = {
+      ...current,
+      documents: nextDocs,
+      draftBlocks: nextBlocks,
+      updatedBy: actor,
+    };
+    extra = { reorderedDocCount: nextDocs.length, reorderedBlockCount: sortedLinkedBlocks.length };
+    auditDetail = `จัดลำดับเอกสารในสำนวนใหม่ (${nextDocs.length} ฉบับ · อัปเดตลำดับฉบับร่างและ Word ${sortedLinkedBlocks.length} ส่วน)`;
   } else if (action === "reorder_blocks") {
     const ids: string[] = Array.isArray(body.blockIds) ? body.blockIds.map(String) : [];
     const byId = new Map(current.draftBlocks.map((b) => [b.id, b]));

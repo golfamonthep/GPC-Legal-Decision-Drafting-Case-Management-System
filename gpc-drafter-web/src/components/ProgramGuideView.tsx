@@ -64,9 +64,9 @@ const MANUAL_STEPS = [
   },
   {
     step: "ขั้นตอนที่ ๒",
-    title: "นำเข้าเอกสาร PDF ตามลำดับเวลา (๖ กล่อง)",
+    title: "นำเข้าและจัดลำดับเอกสาร PDF ตามลำดับเวลา (๖ กล่อง)",
     detail:
-      "เลือกกล่องเอกสารให้ตรงประเภท (๑. คำร้องทุกข์ → ๒. คำแก้ครั้งที่ ๑ → ๓. คำชี้แจง → ๔. คำโต้แย้ง → ๕. คำแก้เพิ่มเติม → ๖. คำโต้แย้งเพิ่มเติม) อัปโหลดไฟล์ PDF เลือกอ่านทุกหน้าหรือระบุช่วงหน้า ระบบจะอ่านด้วย OpenThai 2.2.1 อัตโนมัติ",
+      "เลือกกล่องเอกสารให้ตรงประเภท (๑. คำร้องทุกข์ → ๒. คำแก้ครั้งที่ ๑ → ๓. คำชี้แจง → ๔. คำโต้แย้ง → ๕. คำแก้เพิ่มเติม → ๖. คำโต้แย้งเพิ่มเติม) อัปโหลดไฟล์ PDF เลือกอ่านทุกหน้าหรือระบุช่วงหน้า ระบบจะอ่านด้วย OpenThai 2.2.1 อัตโนมัติ และสามารถลากย้ายลำดับกล่องเอกสารในรายการได้ตลอดเวลา โดยลำดับฉบับร่างและไฟล์ Word จะจัดเรียงตามให้อัตโนมัติ",
   },
   {
     step: "ขั้นตอนที่ ๓",
@@ -335,10 +335,10 @@ export default function ProgramGuideView({
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            {/* Credit Card 1: Sponsor & Advisor */}
-            <div className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-sm">
+          <div className="mt-5 space-y-4">
+            {/* Primary Card (Top · Prominent): Sponsor & Advisor — Pol. Gen. Wichean */}
+            <div className="flex flex-col items-start gap-5 rounded-2xl border border-red-200/80 bg-slate-50/90 p-6 sm:flex-row sm:items-center">
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-4 ring-white shadow-md">
                 <img
                   src="/wichian-portrait.png"
                   alt="พล.ต.อ.วิเชียร พจน์โพธิ์ศรี"
@@ -346,10 +346,10 @@ export default function ProgramGuideView({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="inline-flex rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-[#991b1b]">
                   ผู้สนับสนุนและที่ปรึกษาการพัฒนาโปรแกรม
                 </span>
-                <h3 className="mt-2 text-base font-bold text-[#09090b]">
+                <h3 className="mt-2.5 text-lg font-bold text-[#09090b] sm:text-xl">
                   พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
                 </h3>
                 <p className="mt-0.5 text-sm font-semibold text-slate-700">
@@ -361,28 +361,25 @@ export default function ProgramGuideView({
               </div>
             </div>
 
-            {/* Credit Card 2: Assistant Developer */}
-            <div className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white p-2 shadow-xs">
+            {/* Secondary Card (Lower · Smaller & Compact): Assistant Developer — Pol. Sub-Lt. Amonthep */}
+            <div className="ml-0 flex max-w-xl items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 sm:ml-6">
+              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100 ring-2 ring-white shadow-xs">
                 <img
-                  src="/kpkt-logo.png"
-                  alt="ตราสัญลักษณ์ ก.พ.ค.ตร."
-                  className="h-full w-full object-contain"
+                  src="/amonthep-portrait.jpg"
+                  alt="ร.ต.ท.อมรเทพ วงศ์พรประดิษฐ์"
+                  className="h-full w-full object-cover object-top"
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
                   <ShieldCheck className="h-3 w-3 text-[#b91c1c]" />
                   ผู้ช่วยพัฒนาโปรแกรม
                 </span>
-                <h3 className="mt-2 text-base font-bold text-[#09090b]">
+                <h3 className="mt-1 text-sm font-bold text-[#09090b]">
                   ร.ต.ท.อมรเทพ วงศ์พรประดิษฐ์
                 </h3>
-                <p className="mt-0.5 text-sm font-semibold text-slate-700">
+                <p className="mt-0.5 text-xs font-medium leading-snug text-slate-600">
                   รอง สว.กลุ่มงานประสานงานรัฐสภา กองกฎหมาย สำนักงานกฎหมายและคดี
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                  ผู้ช่วยพัฒนาโปรแกรม ออกแบบสถาปัตยกรรมระบบ อินเทอร์เฟซการใช้งาน ระบบ OCR ภาษาไทยออฟไลน์ และชุดส่งออกเอกสารคำวินิจฉัยมาตรฐาน
                 </p>
               </div>
             </div>

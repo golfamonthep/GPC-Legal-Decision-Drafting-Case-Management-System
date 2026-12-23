@@ -1326,3 +1326,120 @@ test("Per-Officer 10-Seat Access Keys (v1.9.0): offline vault crypto, unforgeabl
     else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
   }
 });
+
+test("Document Reordering Synced to Draft & Word (v2.0.0): reorder_documents updates documents, draftBlocks & DOCX output order while preserving locked edits", async () => {
+  const baseCase = makeSampleCase("case_reorder_v2");
+  const now = "2026-12-23T05:00:00Z";
+  const mkDoc = (id: string, slotType: "complaint" | "response_1" | "rebuttal_1", text: string) => ({
+    id,
+    slotType,
+    respondentIndex: 1,
+    respondentName: "ผู้บัญชาการตำรวจแห่งชาติ",
+    representativeName: "",
+    roundNo: 1,
+    docDateText: "",
+    docDateSort: "",
+    docNumber: "",
+    verbStyle: "โต้แย้ง" as const,
+    originalFilename: `${id}.pdf`,
+    pageCount: 1,
+    ocrEngine: "OpenThai 2.2.1",
+    avgConfidence: 0.98,
+    trimBoilerplate: true,
+    rawText: text,
+    cleanedText: text,
+    editedText: text,
+    isInDraft: true,
+    pages: [],
+    numericAudits: [],
+    uploadedBy: "tester",
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const c0 = {
+    ...baseCase,
+    documents: [
+      mkDoc("doc_A", "complaint", "MARKER_ALPHA_COMPLAINT"),
+      mkDoc("doc_B", "response_1", "MARKER_BETA_RESPONSE"),
+      mkDoc("doc_C", "rebuttal_1", "MARKER_GAMMA_REBUTTAL"),
+    ],
+    draftBlocks: [
+      {
+        id: "blk_A",
+        documentId: "doc_A",
+        blockType: "doc_section" as const,
+        title: "คำร้องทุกข์",
+        content: "MARKER_ALPHA_COMPLAINT_LOCKED_EDIT",
+        isLocked: true,
+        updatedBy: "officer",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "blk_trans",
+        documentId: null,
+        blockType: "transition" as const,
+        title: "กระบวนพิจารณา",
+        content: "MARKER_MIDDLE_TRANSITION",
+        isLocked: true,
+        pendingConfirmation: false,
+        updatedBy: "officer",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "blk_B",
+        documentId: "doc_B",
+        blockType: "doc_section" as const,
+        title: "คำแก้",
+        content: "MARKER_BETA_RESPONSE",
+        isLocked: false,
+        updatedBy: "officer",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "blk_C",
+        documentId: "doc_C",
+        blockType: "doc_section" as const,
+        title: "คำโต้แย้ง",
+        content: "MARKER_GAMMA_REBUTTAL",
+        isLocked: true,
+        updatedBy: "officer",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  };
+
+  // Drag doc_C ahead of doc_B -> ["doc_A", "doc_C", "doc_B"]
+  const { updated, extra } = applyCaseAction(
+    c0,
+    { action: "reorder_documents", docIds: ["doc_A", "doc_C", "doc_B"] },
+    "นิติกรทดสอบ",
+  );
+
+  assert.deepEqual(
+    updated.documents.map((d) => d.id),
+    ["doc_A", "doc_C", "doc_B"],
+  );
+  // Linked doc_section slots reorder to [blk_A, blk_C, blk_B], while blk_trans stays intact at index 1!
+  assert.deepEqual(
+    updated.draftBlocks.map((b) => b.id),
+    ["blk_A", "blk_trans", "blk_C", "blk_B"],
+  );
+  assert.equal(updated.draftBlocks[0].content, "MARKER_ALPHA_COMPLAINT_LOCKED_EDIT");
+  assert.equal(updated.draftBlocks[0].isLocked, true);
+  assert.equal(updated.draftBlocks[2].isLocked, true);
+  assert.equal(extra.reorderedBlockCount, 3);
+
+  // Verify exported Word (.docx) XML reflects the EXACT new order: ALPHA -> TRANSITION -> GAMMA -> BETA!
+  const docxRes = await buildOfficialDecisionDocxBuffer(updated);
+  const xml = new PizZip(docxRes.buffer).file("word/document.xml")?.asText() || "";
+  const idxAlpha = xml.indexOf("MARKER_ALPHA_COMPLAINT_LOCKED_EDIT");
+  const idxTrans = xml.indexOf("MARKER_MIDDLE_TRANSITION");
+  const idxGamma = xml.indexOf("MARKER_GAMMA_REBUTTAL");
+  const idxBeta = xml.indexOf("MARKER_BETA_RESPONSE");
+  assert.ok(idxAlpha > 0 && idxTrans > idxAlpha && idxGamma > idxTrans && idxBeta > idxGamma, "DOCX must preserve exact reordered sequence");
+});

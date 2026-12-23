@@ -18,6 +18,7 @@ import {
   Files,
   FileText,
   FolderOpen,
+  GripVertical,
   Home,
   KeyRound,
   LayoutDashboard,
@@ -155,7 +156,7 @@ export default function DrafterWorkspace() {
   const [actOfficerInput, setActOfficerInput] = useState("");
   const [actLoading, setActLoading] = useState(false);
   const [actError, setActError] = useState("");
-  const [appVersion, setAppVersion] = useState("1.10.0");
+  const [appVersion, setAppVersion] = useState("2.0.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -191,6 +192,9 @@ export default function DrafterWorkspace() {
   // Upload Panel State
   const [selectedSlot, setSelectedSlot] = useState<IntakeSlotType | null>(null);
   const [draggingSlot, setDraggingSlot] = useState<IntakeSlotType | null>(null);
+  const [draggingDocId, setDraggingDocId] = useState<string | null>(null);
+  const [dragOverDocId, setDragOverDocId] = useState<string | null>(null);
+  const [reorderingDocs, setReorderingDocs] = useState(false);
   const [showUploadAdvanced, setShowUploadAdvanced] = useState(false);
   const uploadFormRef = useRef<HTMLFormElement | null>(null);
   const [upFile, setUpFile] = useState<File | null>(null);
@@ -1079,6 +1083,50 @@ export default function DrafterWorkspace() {
       notify("ลบเอกสารแล้ว แต่ล้างภาพแคชในเบราว์เซอร์ไม่สำเร็จ", "info");
     }
     if (activeDocId === docId) selectDocForReview(null);
+  }
+
+  async function handleReorderDocuments(nextDocIds: string[]) {
+    if (!bundle || reorderingDocs) return;
+    const currentIds = bundle.case.documents.map((d) => d.id);
+    if (
+      nextDocIds.length === currentIds.length &&
+      nextDocIds.every((id, i) => id === currentIds[i])
+    ) {
+      return;
+    }
+    setReorderingDocs(true);
+    try {
+      await patchCase(
+        { action: "reorder_documents", docIds: nextDocIds },
+        "จัดลำดับเอกสารใหม่แล้ว (อัปเดตลำดับฉบับร่างและไฟล์ Word เรียบร้อย)",
+      );
+    } finally {
+      setReorderingDocs(false);
+    }
+  }
+
+  async function handleMoveDocument(idx: number, delta: number) {
+    if (!bundle || reorderingDocs) return;
+    const arr = [...bundle.case.documents];
+    const target = idx + delta;
+    if (target < 0 || target >= arr.length) return;
+    [arr[idx], arr[target]] = [arr[target], arr[idx]];
+    await handleReorderDocuments(arr.map((d) => d.id));
+  }
+
+  async function handleDropDocumentOn(targetDocId: string) {
+    const sourceDocId = draggingDocId;
+    setDraggingDocId(null);
+    setDragOverDocId(null);
+    if (!bundle || !sourceDocId || sourceDocId === targetDocId) return;
+    const ids = bundle.case.documents.map((d) => d.id);
+    const fromIdx = ids.indexOf(sourceDocId);
+    const toIdx = ids.indexOf(targetDocId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    const next = [...ids];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    await handleReorderDocuments(next);
   }
 
   async function handleMoveBlock(idx: number, delta: number) {
@@ -2962,12 +3010,17 @@ export default function DrafterWorkspace() {
                     </form>
                   )}
 
-                  {/* Chronological Document Timeline */}
+                  {/* Chronological Document Timeline (Drag-and-Drop Reorder Synced to Draft & Word) */}
                   <div className="rounded-2xl border border-stone-200 bg-white shadow-xs">
-                    <div className="border-b border-stone-200 px-5 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-3">
                       <h3 className="text-sm font-bold text-[#7b1120]">
                         รายการเอกสารในสำนวน
                       </h3>
+                      <span className="text-[11.5px] font-medium text-slate-500">
+                        {bundle.case.documents.length > 1
+                          ? "ลากย้ายหรือกดลูกศรขึ้น–ลง เพื่อจัดลำดับใหม่ (อัปเดตลำดับฉบับร่างและ Word อัตโนมัติ)"
+                          : "เมื่อมีเอกสาร ๒ ฉบับขึ้นไป สามารถลากย้ายจัดลำดับใหม่เพื่อจัดเรียง Word อัตโนมัติได้"}
+                      </span>
                     </div>
                     <div className="space-y-2.5 p-4">
                       {bundle.case.documents.length === 0 ? (
@@ -2981,55 +3034,123 @@ export default function DrafterWorkspace() {
                             (a) => !a.verified && (a.severity === "critical" || a.severity === "warning"),
                           ).length;
                           const verCnt = d.numericAudits.filter((a) => a.verified).length;
+                          const canReorder = bundle.case.documents.length > 1 && !reorderingDocs;
+                          const isDraggingThis = draggingDocId === d.id;
+                          const isDragTarget = dragOverDocId === d.id && draggingDocId !== d.id;
                           return (
                             <div
                               key={d.id}
-                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                              draggable={canReorder}
+                              onDragStart={(e) => {
+                                if (!canReorder) return;
+                                setDraggingDocId(d.id);
+                                e.dataTransfer.effectAllowed = "move";
+                                e.dataTransfer.setData("text/plain", d.id);
+                              }}
+                              onDragOver={(e) => {
+                                if (!draggingDocId || draggingDocId === d.id) return;
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                                if (dragOverDocId !== d.id) setDragOverDocId(d.id);
+                              }}
+                              onDragLeave={() => {
+                                if (dragOverDocId === d.id) setDragOverDocId(null);
+                              }}
+                              onDrop={(e) => {
+                                if (!draggingDocId) return;
+                                e.preventDefault();
+                                void handleDropDocumentOn(d.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingDocId(null);
+                                setDragOverDocId(null);
+                              }}
+                              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                                isDragTarget
+                                  ? "border-dashed border-[#b91c1c] bg-red-50/70 ring-2 ring-red-200"
+                                  : isDraggingThis
+                                    ? "border-slate-300 bg-slate-100 opacity-60"
+                                    : "border-slate-200 bg-slate-50"
+                              }`}
                             >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
-                                  <span>
-                                    {toThaiDigits(String(idx + 1))}. {slot?.short || d.slotType} (ครั้งที่{" "}
-                                    {toThaiDigits(String(d.roundNo))})
-                                  </span>
-                                  {d.isInDraft ? (
-                                    <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                                      ✓ นำลงฉบับร่างแล้ว
+                              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                                {bundle.case.documents.length > 1 && (
+                                  <div className="mt-0.5 flex shrink-0 items-center gap-1">
+                                    <span
+                                      title="ลากเพื่อย้ายลำดับเอกสาร"
+                                      className="cursor-grab rounded p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 active:cursor-grabbing"
+                                    >
+                                      <GripVertical className="h-4 w-4" />
                                     </span>
-                                  ) : (
-                                    <span className="whitespace-nowrap rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
-                                      รอตรวจและนำลงร่าง
+                                    <div className="flex flex-col gap-0.5">
+                                      <button
+                                        type="button"
+                                        disabled={idx === 0 || reorderingDocs}
+                                        onClick={() => void handleMoveDocument(idx, -1)}
+                                        aria-label={`ย้าย ${slot?.short || d.slotType} ขึ้นด้านบน`}
+                                        title="ย้ายขึ้น"
+                                        className="rounded border border-slate-200 bg-white p-0.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
+                                      >
+                                        <ChevronUp className="h-3 w-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={idx === bundle.case.documents.length - 1 || reorderingDocs}
+                                        onClick={() => void handleMoveDocument(idx, 1)}
+                                        aria-label={`ย้าย ${slot?.short || d.slotType} ลงด้านล่าง`}
+                                        title="ย้ายลง"
+                                        className="rounded border border-slate-200 bg-white p-0.5 text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
+                                      >
+                                        <ChevronDown className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
+                                    <span>
+                                      {toThaiDigits(String(idx + 1))}. {slot?.short || d.slotType} (ครั้งที่{" "}
+                                      {toThaiDigits(String(d.roundNo))})
                                     </span>
-                                  )}
-                                  {alertCnt > 0 ? (
-                                    <span className="whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-800">
-                                      เตือนตัวเลข {toThaiDigits(String(alertCnt))}
-                                    </span>
-                                  ) : (
-                                    <span className="whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                                      ตัวเลข {toThaiDigits(String(verCnt))}/{toThaiDigits(String(d.numericAudits.length))}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="mt-1 text-xs text-slate-600">
-                                  ไฟล์: <strong>{d.originalFilename}</strong> ({toThaiDigits(String(d.pageCount))} หน้า)
-                                  {d.respondentName ? ` · คู่กรณีที่ ${toThaiDigits(String(d.respondentIndex))}: ${d.respondentName}` : ""}
-                                  {d.docDateText ? ` · ลงวันที่ ${toThaiDigits(d.docDateText)}` : ""} ·{" "}
-                                  {d.ocrEngine} (
-                                  {d.confidenceUnknown || d.avgConfidence === null
-                                    ? "ไม่ทราบคะแนนความมั่นใจ"
-                                    : `${(d.avgConfidence * 100).toFixed(1)}%`}
-                                  )
-                                  {Boolean(d.droppedCount && d.droppedCount > 0) && (
-                                    <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
-                                      อ่านตก {toThaiDigits(String(d.droppedCount))} บรรทัด
-                                    </span>
-                                  )}
-                                  {Boolean(d.blankPageCount && d.blankPageCount > 0) && (
-                                    <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 font-bold text-red-800">
-                                      หน้าว่าง {toThaiDigits(String(d.blankPageCount))} หน้า
-                                    </span>
-                                  )}
+                                    {d.isInDraft ? (
+                                      <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                                        ✓ นำลงฉบับร่างแล้ว
+                                      </span>
+                                    ) : (
+                                      <span className="whitespace-nowrap rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                                        รอตรวจและนำลงร่าง
+                                      </span>
+                                    )}
+                                    {alertCnt > 0 ? (
+                                      <span className="whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-800">
+                                        เตือนตัวเลข {toThaiDigits(String(alertCnt))}
+                                      </span>
+                                    ) : (
+                                      <span className="whitespace-nowrap rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                                        ตัวเลข {toThaiDigits(String(verCnt))}/{toThaiDigits(String(d.numericAudits.length))}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-1 text-xs text-slate-600">
+                                    ไฟล์: <strong>{d.originalFilename}</strong> ({toThaiDigits(String(d.pageCount))} หน้า)
+                                    {d.respondentName ? ` · คู่กรณีที่ ${toThaiDigits(String(d.respondentIndex))}: ${d.respondentName}` : ""}
+                                    {d.docDateText ? ` · ลงวันที่ ${toThaiDigits(d.docDateText)}` : ""} ·{" "}
+                                    {d.ocrEngine} (
+                                    {d.confidenceUnknown || d.avgConfidence === null
+                                      ? "ไม่ทราบคะแนนความมั่นใจ"
+                                      : `${(d.avgConfidence * 100).toFixed(1)}%`}
+                                    )
+                                    {Boolean(d.droppedCount && d.droppedCount > 0) && (
+                                      <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                                        อ่านตก {toThaiDigits(String(d.droppedCount))} บรรทัด
+                                      </span>
+                                    )}
+                                    {Boolean(d.blankPageCount && d.blankPageCount > 0) && (
+                                      <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 font-bold text-red-800">
+                                        หน้าว่าง {toThaiDigits(String(d.blankPageCount))} หน้า
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                               <div className="flex shrink-0 flex-wrap gap-2">
