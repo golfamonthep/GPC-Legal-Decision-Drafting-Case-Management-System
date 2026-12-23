@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-23T09:32:13.714Z",
+  "updatedAt": "2026-12-23T09:39:11.864Z",
   "summary": {
-    "total": 227,
-    "complaint": 114,
+    "total": 228,
+    "complaint": 115,
     "appeal": 113,
     "completed": 172,
-    "pending": 55,
-    "withProceedingNotes": 206,
+    "pending": 56,
+    "withProceedingNotes": 207,
     "adminCourt": 16
   },
   "cases": [
@@ -6819,9 +6819,47 @@
       "adminCourtSource": null,
       "createdAt": "2026-12-23T09:26:57.703Z",
       "updatedAt": "2026-12-23T09:32:13.714Z"
+    },
+    {
+      "id": "case-complaint-180-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "180/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย  พลศิริ",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ป. สภ.ท่าอากาศยานสุวรรณภูมิ",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-23T09:39:11.864Z",
+      "updatedAt": "2026-12-23T09:39:11.864Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "180/69",
+      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย พลศิริ",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ป. สภ.ท่าอากาศยานสุวรรณภูมิ",
+      "updatedAt": "2026-12-23T09:39:11.864Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "173/69",
@@ -6970,14 +7008,6 @@
       "type": "อุทธรณ์",
       "blackNumber": "224/67",
       "petitionerName": "ร.ต.อ.รัฐพงษ์ มุขภักดี",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 22 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
-      "updatedAt": "2026-12-14T09:16:12.991Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "225/67",
-      "petitionerName": "ร.ต.อ.ประยูร พรมศักดิ์",
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 22 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
       "updatedAt": "2026-12-14T09:16:12.991Z"
