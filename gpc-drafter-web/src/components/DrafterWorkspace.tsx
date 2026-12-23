@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -39,6 +40,7 @@ import OfficerSettingsModal, {
   type LocalOfficerConfigView,
   type UpdateCheckResult,
 } from "./OfficerSettingsModal";
+import ProgramGuideView from "./ProgramGuideView";
 import SafetyGuardModal, { type SafetyGuardState } from "./SafetyGuardModal";
 import ThemeToggle from "./ThemeToggle";
 import type { UserRole } from "@/lib/types";
@@ -153,7 +155,7 @@ export default function DrafterWorkspace() {
   const [actOfficerInput, setActOfficerInput] = useState("");
   const [actLoading, setActLoading] = useState(false);
   const [actError, setActError] = useState("");
-  const [appVersion, setAppVersion] = useState("1.9.0");
+  const [appVersion, setAppVersion] = useState("1.10.0");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -180,7 +182,7 @@ export default function DrafterWorkspace() {
   // Cases State
   const [cases, setCases] = useState<IntakeCaseSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [homeView, setHomeView] = useState<"dashboard" | "registry">("dashboard");
+  const [homeView, setHomeView] = useState<"dashboard" | "registry" | "guide">("dashboard");
   const [registryFilter, setRegistryFilter] = useState<"all" | "alerts" | "undrafted" | "ready">("all");
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [bundle, setBundle] = useState<CaseBundle | null>(null);
@@ -1426,7 +1428,7 @@ export default function DrafterWorkspace() {
     return true;
   };
 
-  const navigateHome = (targetView: "dashboard" | "registry" = "dashboard") => {
+  const navigateHome = (targetView: "dashboard" | "registry" | "guide" = "dashboard") => {
     if (activeCaseId && !confirmDiscardUnsaved()) return;
     dirtyBlockIdsRef.current = new Set();
     setDirtyBlockIds([]);
@@ -1698,6 +1700,20 @@ export default function DrafterWorkspace() {
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => navigateHome("guide")}
+            aria-current={!activeCaseId && homeView === "guide" ? "page" : undefined}
+            className={`flex w-full items-center gap-2.5 rounded-full px-3.5 py-2.5 text-sm font-semibold transition ${
+              !activeCaseId && homeView === "guide"
+                ? "exec-red-pill"
+                : "text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span className="truncate">คู่มือการใช้งานและที่มา</span>
+          </button>
+
           {/* Active Case Step Sub-Menu */}
           {bundle && (
             <div className="mt-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
@@ -1820,7 +1836,12 @@ export default function DrafterWorkspace() {
         {/* Bottom Left: Theme Switcher + Compact High-Contrast Patron Card */}
         <div className="mt-3 hidden shrink-0 space-y-2.5 border-t border-slate-200/80 pt-3 lg:block">
           <ThemeToggle showLabel className="w-full justify-center" />
-          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => navigateHome("guide")}
+            title="ดูคู่มือการใช้งาน วัตถุประสงค์ และที่มาของโปรแกรม"
+            className="flex w-full items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5 text-left transition hover:border-slate-300"
+          >
             <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white shadow-xs">
               <img
                 src="/wichian-portrait.png"
@@ -1836,10 +1857,10 @@ export default function DrafterWorkspace() {
                 กรรมการ ก.พ.ค.ตร.
               </div>
               <div className="whitespace-nowrap text-[10px] font-medium leading-tight text-slate-700">
-                ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+                ผู้สนับสนุนและที่ปรึกษาการพัฒนาโปรแกรม
               </div>
             </div>
-          </div>
+          </button>
         </div>
       </aside>
 
@@ -2039,6 +2060,12 @@ export default function DrafterWorkspace() {
                       <span>กำลังโหลดสำนวน...</span>
                     </div>
                   </div>
+                ) : homeView === "guide" ? (
+                  <ProgramGuideView
+                    appVersion={appVersion}
+                    onBackDashboard={() => setHomeView("dashboard")}
+                    onOpenNewCase={openNewCaseModal}
+                  />
                 ) : homeView === "registry" ? (
                   <div className="space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -3875,7 +3902,7 @@ export default function DrafterWorkspace() {
             <div className="text-left leading-snug">
               <div className="text-xs font-bold text-[#09090b]">พล.ต.อ.วิเชียร พจน์โพธิ์ศรี</div>
               <div className="text-[11px] font-semibold text-slate-700">
-                กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์
+                กรรมการ ก.พ.ค.ตร. · ผู้สนับสนุนและที่ปรึกษาการพัฒนาโปรแกรม
               </div>
             </div>
           </div>

@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "ระบบจัดทำฉบับร่างคำวินิจฉัย ก.พ.ค.ตร.",
   icons: { icon: "/kpkt-logo.png" },
   description:
-    "ระบบสนับสนุนฝ่ายนิติกร ก.พ.ค.ตร. · พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร. ผู้สนับสนุนและที่ปรึกษาการพัฒนาเว็บไซต์",
+    "ระบบสนับสนุนฝ่ายนิติกร ก.พ.ค.ตร. · พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร. ผู้สนับสนุนและที่ปรึกษาการพัฒนาโปรแกรม",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('gpc-drafter-theme');if(t!=='dark'&&t!=='light')t='light';document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();`;
