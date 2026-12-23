@@ -100,17 +100,17 @@ def build_workbook(keys_path: Path, out_path: Path, app_version: str, portal_url
 
     # 4. Table Header (Row 5)
     headers = [
-        ("ลำดับ", 7),
-        ("รหัสสิทธิ์\n(Seat ID)", 14),
-        ("รหัส Access Key\n(สำหรับกรอกตอนติดตั้ง)", 26),
-        ("ยศ – ชื่อ – สกุล นิติกร\n(กรอกข้อมูล)", 28),
-        ("ตำแหน่ง / กลุ่มงาน\n(กรอกข้อมูล)", 23),
-        ("ชื่อเครื่อง / เลขครุภัณฑ์\n(กรอกข้อมูล)", 20),
-        ("วันที่มอบรหัส\n(วว/ดด/ปปปป)", 15),
-        ("สถานะสิทธิ์\n(เลือกจากรายการ)", 18),
+        ("ลำดับ", 8),
+        ("รหัสสิทธิ์\n(Seat ID)", 15),
+        ("รหัส Access Key\n(สำหรับกรอกตอนติดตั้ง)", 28),
+        ("ยศ – ชื่อ – สกุล นิติกร\n(กรอกข้อมูล)", 30),
+        ("ตำแหน่ง / กลุ่มงาน\n(กรอกข้อมูล)", 24),
+        ("ชื่อเครื่อง / เลขครุภัณฑ์\n(กรอกข้อมูล)", 24),
+        ("วันที่มอบรหัส\n(วว/ดด/ปปปป)", 18),
+        ("สถานะสิทธิ์\n(เลือกจากรายการ)", 20),
         ("หมายเหตุ\n(กรอกข้อมูล)", 24),
     ]
-    ws.row_dimensions[5].height = 34
+    ws.row_dimensions[5].height = 42
     for idx, (label, width) in enumerate(headers, start=1):
         c = ws.cell(row=5, column=idx, value=label)
         c.font = Font(name="Tahoma", size=10.5, bold=True, color="FFFFFF")
@@ -206,7 +206,7 @@ def build_workbook(keys_path: Path, out_path: Path, app_version: str, portal_url
     # 6. Auto-Generated REVOKED_ACCESS_KEYS Helper Box (Row last_row + 2)
     rev_row = last_row + 2
     ws.row_dimensions[rev_row - 1].height = 10
-    ws.row_dimensions[rev_row].height = 30
+    ws.row_dimensions[rev_row].height = 36
 
     ws.merge_cells(start_row=rev_row, start_column=1, end_row=rev_row, end_column=3)
     lbl = ws.cell(
