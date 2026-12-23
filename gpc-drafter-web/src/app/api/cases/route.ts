@@ -31,7 +31,10 @@ export async function GET(req: NextRequest) {
   ensureAutoSyncDaemonStarted();
   try {
     const { cases, storage } = await listCases(q);
-    return NextResponse.json({ cases, storage, slotCatalog: INTAKE_SLOT_CATALOG });
+    return NextResponse.json(
+      { cases, storage, slotCatalog: INTAKE_SLOT_CATALOG },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
     if (err instanceof PrimaryDatabaseError) {
       return NextResponse.json({ error: err.message, code: "PRIMARY_DB_UNAVAILABLE" }, { status: 503 });

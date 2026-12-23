@@ -156,7 +156,7 @@ export default function DrafterWorkspace() {
   const [actOfficerInput, setActOfficerInput] = useState("");
   const [actLoading, setActLoading] = useState(false);
   const [actError, setActError] = useState("");
-  const [appVersion, setAppVersion] = useState("2.0.0");
+  const [appVersion, setAppVersion] = useState("2.0.1");
   const [officerConfig, setOfficerConfig] = useState<LocalOfficerConfigView | null>(null);
   const [officerSettingsOpen, setOfficerSettingsOpen] = useState(false);
   const [syncingCase, setSyncingCase] = useState(false);
@@ -736,6 +736,10 @@ export default function DrafterWorkspace() {
     }
     const res = await fetch(`/api/cases/${activeCaseId}`, { method: "DELETE" });
     if (res.ok) {
+      const delData = (await res.json().catch(() => ({}))) as {
+        syncedDelete?: boolean;
+        pendingDeleteSync?: boolean;
+      };
       for (const did of docIdsToClean) {
         await deletePagePreviews(did);
       }
@@ -744,7 +748,30 @@ export default function DrafterWorkspace() {
       setBundle(null);
       selectDocForReview(null);
       await refreshCases(searchQuery);
-      notify("ลบงานสำนวนแล้ว");
+      if (localOfficerMode) {
+        fetch("/api/local/sync", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((st) => {
+            if (st && typeof st === "object") {
+              setAutoSyncStatus({
+                enabled: Boolean(st.enabled),
+                state: st.state || "idle",
+                pendingCount: Number(st.pendingCount || 0),
+                lastSuccessAt: st.lastSuccessAt || null,
+                lastError: st.lastError || null,
+              });
+            }
+          })
+          .catch(() => {});
+      }
+      notify(
+        delData.syncedDelete
+          ? "ลบงานสำนวนในเครื่องและบนเว็บท่านกรรมการเรียบร้อยแล้ว"
+          : delData.pendingDeleteSync
+            ? "ลบงานสำนวนในเครื่องแล้ว (ระบบจะลบบนเว็บให้อัตโนมัติทันทีที่ต่ออินเทอร์เน็ต)"
+            : "ลบงานสำนวนแล้ว",
+        "success",
+      );
     } else {
       const errData = await res.json().catch(() => ({}));
       notify(errData.error || "ลบงานสำนวนไม่สำเร็จ", "error");

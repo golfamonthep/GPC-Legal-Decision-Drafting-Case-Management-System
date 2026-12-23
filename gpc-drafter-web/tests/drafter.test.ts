@@ -1443,3 +1443,157 @@ test("Document Reordering Synced to Draft & Word (v2.0.0): reorder_documents upd
   const idxBeta = xml.indexOf("MARKER_BETA_RESPONSE");
   assert.ok(idxAlpha > 0 && idxTrans > idxAlpha && idxGamma > idxTrans && idxBeta > idxGamma, "DOCX must preserve exact reordered sequence");
 });
+
+test("Delete Sync & Offline Tombstones (v2.0.1): /api/sync/delete deletes idempotently, respects revocation 403, and flushes queued offline deletes", async () => {
+  const { NextRequest } = await import("next/server");
+  const { deriveSeatSyncToken } = await import("../src/lib/accessKey");
+  const { POST: syncDeletePost } = await import("../src/app/api/sync/delete/route");
+  const {
+    enqueueCaseDeleteSync,
+    readPendingDeletes,
+    syncAllPendingCases,
+  } = await import("../src/lib/autoSync");
+
+  const masterToken = "master-secret-v201-delete-sync";
+  const seat2Token = deriveSeatSyncToken(masterToken, "GPC-02");
+  const seat3Token = deriveSeatSyncToken(masterToken, "GPC-03");
+
+  const prevVercel = process.env.VERCEL;
+  const prevLocal = process.env.LOCAL_OFFICER_MODE;
+  const prevTok = process.env.PORTAL_SYNC_TOKEN;
+  const prevRevoked = process.env.REVOKED_ACCESS_KEYS;
+  const prevUrl = process.env.PORTAL_SYNC_URL;
+  const prevCfgPath = process.env.GPC_OFFICER_CONFIG_PATH;
+  const prevFetch = globalThis.fetch;
+
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "gpc-v201-del-"));
+  const tmpCfgFile = path.join(tmpDir, "officer-config.json");
+
+  try {
+    process.env.PORTAL_SYNC_TOKEN = masterToken;
+    process.env.REVOKED_ACCESS_KEYS = "GPC-03";
+
+    // 1. Server /api/sync/delete rejects bad token (401), revoked seat (403), unsafe caseId (400)
+    const badTokRes = await syncDeletePost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": "wrong-token" },
+        body: JSON.stringify({ caseId: "case_del_1" }),
+      }),
+    );
+    assert.equal(badTokRes.status, 401);
+
+    const revokedRes = await syncDeletePost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": seat3Token },
+        body: JSON.stringify({ caseId: "case_del_1" }),
+      }),
+    );
+    assert.equal(revokedRes.status, 403);
+    assert.equal((await revokedRes.json()).code, "ACCESS_KEY_REVOKED");
+
+    const badIdRes = await syncDeletePost(
+      new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sync-token": seat2Token },
+        body: JSON.stringify({ caseId: "../evil" }),
+      }),
+    );
+    assert.equal(badIdRes.status, 400);
+
+    // 2. Server /api/sync/delete deletes existing case AND returns idempotent 200 if already deleted
+    await withIsolatedStore(async () => {
+      await saveCase(makeSampleCase("case_del_sync_1"));
+      assert.ok(await getCaseById("case_del_sync_1"));
+
+      const delRes = await syncDeletePost(
+        new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-sync-token": seat2Token },
+          body: JSON.stringify({ caseId: "case_del_sync_1", officerName: "พ.ต.ท. ทดสอบ" }),
+        }),
+      );
+      assert.equal(delRes.status, 200);
+      const delJson = await delRes.json();
+      assert.equal(delJson.ok, true);
+      assert.equal(delJson.deleted, true);
+      assert.equal(delJson.syncedByKeyId, "GPC-02");
+      assert.equal(await getCaseById("case_del_sync_1"), null);
+
+      const repeatRes = await syncDeletePost(
+        new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-sync-token": seat2Token },
+          body: JSON.stringify({ caseId: "case_del_sync_1" }),
+        }),
+      );
+      assert.equal(repeatRes.status, 200);
+      assert.equal((await repeatRes.json()).alreadyAbsent, true);
+    });
+
+    // 3. Offline tombstone persistence + automatic flush when internet reconnects!
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    process.env.GPC_OFFICER_CONFIG_PATH = tmpCfgFile;
+    await fs.promises.writeFile(
+      tmpCfgFile,
+      JSON.stringify({
+        officerName: "นิติกรทดสอบ",
+        portalUrl: "https://gpc-drafter-web.vercel.app",
+        syncToken: seat2Token,
+        accessKeyId: "GPC-02",
+        autoSyncOnDraft: true,
+      }),
+      "utf8",
+    );
+
+    await withIsolatedStore(async () => {
+      await enqueueCaseDeleteSync("case_offline_del_9", "ผู้ร้องทดสอบ");
+      assert.equal((await readPendingDeletes()).length, 1);
+
+      // Simulate offline -> tombstone MUST stay queued!
+      globalThis.fetch = (async () => {
+        const err = new Error("fetch failed") as Error & { code?: string };
+        err.code = "ENOTFOUND";
+        throw err;
+      }) as typeof fetch;
+
+      const offlineStatus = await syncAllPendingCases({ timeoutMs: 2000 });
+      assert.equal(offlineStatus.state, "offline");
+      assert.equal(offlineStatus.pendingCount, 1);
+      assert.equal((await readPendingDeletes()).length, 1);
+
+      // Simulate online reconnect -> tombstone flushes to /api/sync/delete and clears to 0!
+      const calledUrls: string[] = [];
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        calledUrls.push(String(input));
+        return new Response(
+          JSON.stringify({ ok: true, caseId: "case_offline_del_9", deleted: true, deletedAt: new Date().toISOString() }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch;
+
+      const onlineStatus = await syncAllPendingCases({ timeoutMs: 2000 });
+      assert.equal(onlineStatus.state, "synced");
+      assert.equal(onlineStatus.pendingCount, 0);
+      assert.equal((await readPendingDeletes()).length, 0);
+      assert.ok(calledUrls.some((u) => u.endsWith("/api/sync/delete")));
+    });
+  } finally {
+    globalThis.fetch = prevFetch;
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevLocal === undefined) delete process.env.LOCAL_OFFICER_MODE;
+    else process.env.LOCAL_OFFICER_MODE = prevLocal;
+    if (prevTok === undefined) delete process.env.PORTAL_SYNC_TOKEN;
+    else process.env.PORTAL_SYNC_TOKEN = prevTok;
+    if (prevRevoked === undefined) delete process.env.REVOKED_ACCESS_KEYS;
+    else process.env.REVOKED_ACCESS_KEYS = prevRevoked;
+    if (prevUrl === undefined) delete process.env.PORTAL_SYNC_URL;
+    else process.env.PORTAL_SYNC_URL = prevUrl;
+    if (prevCfgPath === undefined) delete process.env.GPC_OFFICER_CONFIG_PATH;
+    else process.env.GPC_OFFICER_CONFIG_PATH = prevCfgPath;
+  }
+});

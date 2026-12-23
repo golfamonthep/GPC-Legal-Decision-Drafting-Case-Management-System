@@ -1,5 +1,149 @@
+import fs from "fs/promises";
+import path from "path";
 import { compactCaseForStorage, getCaseById, listCases, mutateCase, recordAudit } from "./db";
 import { isLocalOfficerMode, MAX_SYNC_PAYLOAD_BYTES, readLocalOfficerConfig } from "./localMode";
+
+export interface PendingDeleteTombstone {
+  caseId: string;
+  petitionerName?: string;
+  deletedAt: string;
+}
+
+function getPendingDeletesPath(): string {
+  const override = (process.env.GPC_DRAFTER_STORE_PATH || "").trim();
+  const baseDir = override ? path.dirname(path.resolve(override)) : path.join(process.cwd(), "data");
+  return path.join(baseDir, "pending-deletes.json");
+}
+
+let deleteQueueLock: Promise<unknown> = Promise.resolve();
+
+function withDeleteQueueLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = deleteQueueLock.then(fn, fn);
+  deleteQueueLock = next.catch(() => {});
+  return next;
+}
+
+export async function readPendingDeletes(): Promise<PendingDeleteTombstone[]> {
+  if (!isLocalOfficerMode()) return [];
+  try {
+    const raw = await fs.readFile(getPendingDeletesPath(), "utf8");
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, "")) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is PendingDeleteTombstone =>
+        Boolean(item) && typeof item === "object" && typeof (item as PendingDeleteTombstone).caseId === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function writePendingDeletes(items: PendingDeleteTombstone[]): Promise<void> {
+  const p = getPendingDeletesPath();
+  await fs.mkdir(path.dirname(p), { recursive: true });
+  const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(items, null, 2), "utf8");
+  await fs.rename(tmp, p);
+}
+
+export async function enqueueCaseDeleteSync(
+  caseId: string,
+  petitionerName?: string,
+): Promise<void> {
+  if (!isLocalOfficerMode()) return;
+  const cleanId = String(caseId || "").trim();
+  if (!cleanId) return;
+  await withDeleteQueueLock(async () => {
+    const current = await readPendingDeletes();
+    const filtered = current.filter((d) => d.caseId !== cleanId);
+    filtered.push({
+      caseId: cleanId,
+      petitionerName: petitionerName ? String(petitionerName).trim().slice(0, 160) : undefined,
+      deletedAt: new Date().toISOString(),
+    });
+    await writePendingDeletes(filtered);
+  });
+  getState().blockedVersions.delete(cleanId);
+}
+
+export async function clearPendingCaseDelete(caseId: string): Promise<void> {
+  if (!isLocalOfficerMode()) return;
+  const cleanId = String(caseId || "").trim();
+  if (!cleanId) return;
+  await withDeleteQueueLock(async () => {
+    const current = await readPendingDeletes();
+    const next = current.filter((d) => d.caseId !== cleanId);
+    if (next.length !== current.length) {
+      await writePendingDeletes(next);
+    }
+  });
+}
+
+export async function pushCaseDeleteToPortal(
+  caseId: string,
+  options: { petitionerName?: string; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; status: number; code?: string; error?: string; offline?: boolean }> {
+  const cfg = await readLocalOfficerConfig();
+  if (!cfg.syncToken) {
+    return { ok: false, status: 400, code: "NO_SYNC_TOKEN", error: "ยังไม่ได้ตั้งค่ารหัสซิงค์" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 12_000);
+  try {
+    const res = await fetch(`${cfg.portalUrl}/api/sync/delete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-sync-token": cfg.syncToken,
+      },
+      body: JSON.stringify({
+        caseId,
+        officerName: cfg.officerName,
+        petitionerName: options.petitionerName,
+      }),
+      signal: controller.signal,
+    });
+
+    const data = await parseStrictJsonResponse(res);
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        code: typeof data?.code === "string" ? data.code : undefined,
+        error: String(data?.error || `ลบสำนวนบนเว็บไม่สำเร็จ (HTTP ${res.status})`),
+      };
+    }
+
+    if (!data || data.ok !== true || data.caseId !== caseId) {
+      return {
+        ok: false,
+        status: 502,
+        code: "UNVERIFIED_RECEIPT",
+        error: "ไม่ได้รับใบยืนยันการลบสำนวนจากเว็บปลายทาง",
+      };
+    }
+
+    await clearPendingCaseDelete(caseId);
+    getState().blockedVersions.delete(`del:${caseId}`);
+    return { ok: true, status: 200 };
+  } catch (err) {
+    const offline = isNetworkOfflineError(err);
+    return {
+      ok: false,
+      status: offline ? 503 : 502,
+      code: offline ? "OFFLINE" : "NETWORK_ERROR",
+      offline,
+      error: offline
+        ? "ยังไม่ได้เชื่อมต่ออินเทอร์เน็ต — ระบบจะลบสำนวนออกจากเว็บอัตโนมัติเมื่อมีสัญญาณเน็ต"
+        : err instanceof Error
+          ? err.message
+          : "เชื่อมต่อเว็บท่านกรรมการไม่สำเร็จ",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export type AutoSyncState = "idle" | "syncing" | "synced" | "offline" | "conflict" | "error";
 
@@ -300,20 +444,21 @@ async function listPendingCases(): Promise<Array<{ id: string; version: number }
 export async function getAutoSyncStatus(): Promise<AutoSyncStatus> {
   const st = getState();
   const cfg = await readLocalOfficerConfig();
-  const pending = await listPendingCases();
+  const [pending, pendingDeletes] = await Promise.all([listPendingCases(), readPendingDeletes()]);
+  const totalPending = pending.length + pendingDeletes.length;
   const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
   st.status = {
     ...st.status,
     enabled,
     hasSyncToken: Boolean(cfg.syncToken),
     portalUrl: cfg.portalUrl,
-    pendingCount: pending.length,
+    pendingCount: totalPending,
     state:
       st.inFlight
         ? "syncing"
         : !enabled
           ? "idle"
-          : pending.length === 0 && st.status.state !== "offline"
+          : totalPending === 0 && st.status.state !== "offline"
             ? "synced"
             : st.status.state,
   };
@@ -321,7 +466,8 @@ export async function getAutoSyncStatus(): Promise<AutoSyncStatus> {
 }
 
 /**
- * Scans all locally modified cases (version > syncedLocalVersion) and pushes them silently.
+ * Scans all locally modified cases (version > syncedLocalVersion) AND queued deletions,
+ * pushing them silently to the web portal whenever internet is available.
  * Safe to invoke repeatedly — deduplicated via in-memory mutex, skips permanent version-level
  * conflicts/oversized payloads until edited, and stops early when offline.
  */
@@ -331,7 +477,8 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
 
   const run = async (): Promise<AutoSyncStatus> => {
     const cfg = await readLocalOfficerConfig();
-    const pending = await listPendingCases();
+    const [pending, pendingDeletes] = await Promise.all([listPendingCases(), readPendingDeletes()]);
+    const totalPending = pending.length + pendingDeletes.length;
     const enabled = Boolean(isLocalOfficerMode() && cfg.autoSyncOnDraft && cfg.syncToken);
 
     if (!enabled) {
@@ -340,13 +487,13 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
         enabled: false,
         hasSyncToken: Boolean(cfg.syncToken),
         portalUrl: cfg.portalUrl,
-        pendingCount: pending.length,
+        pendingCount: totalPending,
         state: "idle",
       };
       return { ...st.status };
     }
 
-    if (pending.length === 0) {
+    if (totalPending === 0) {
       st.blockedVersions.clear();
       st.status = {
         ...st.status,
@@ -365,7 +512,7 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
       enabled: true,
       hasSyncToken: true,
       portalUrl: cfg.portalUrl,
-      pendingCount: pending.length,
+      pendingCount: totalPending,
       state: "syncing",
       lastAttemptAt: new Date().toISOString(),
     };
@@ -375,70 +522,108 @@ export async function syncAllPendingCases(options: { timeoutMs?: number } = {}):
     let conflictHit = false;
     let lastError: string | null = null;
 
-    for (const item of pending) {
-      // Do not hammer the portal every 45s for a permanent conflict/4MB error on the same unchanged version
-      const blocked = st.blockedVersions.get(item.id);
-      if (blocked && blocked.version === item.version) {
-        if (blocked.code === "PORTAL_CONFLICT") conflictHit = true;
+    // 1. Flush queued deletions first so deleted cases disappear from the web promptly
+    for (const delItem of pendingDeletes) {
+      const delKey = `del:${delItem.caseId}`;
+      const blocked = st.blockedVersions.get(delKey);
+      if (blocked) {
         lastError = blocked.error;
         continue;
       }
 
-      const res = await pushSingleCaseToPortal(item.id, {
-        forceOverwrite: false,
+      const delRes = await pushCaseDeleteToPortal(delItem.caseId, {
+        petitionerName: delItem.petitionerName,
         timeoutMs: options.timeoutMs ?? 12_000,
-        silentAuditLabel: "LOCAL_AUTO_SYNC",
       });
-      if (res.ok) {
+      if (delRes.ok) {
         syncedNow += 1;
-        st.blockedVersions.delete(item.id);
         continue;
       }
-      if (res.offline) {
+      if (delRes.offline) {
         offlineHit = true;
-        lastError = res.error || "ออฟไลน์";
-        break; // Stop immediately on offline — wait for next online sweep
+        lastError = delRes.error || "ออฟไลน์";
+        break;
       }
-      if (res.code === "PORTAL_CONFLICT") {
-        conflictHit = true;
-        lastError = res.error || "พบรุ่นใหม่กว่าบนเว็บ";
-        st.blockedVersions.set(item.id, { version: item.version, code: "PORTAL_CONFLICT", error: lastError });
-        continue;
-      }
-      if (
-        res.code === "PAYLOAD_TOO_LARGE" ||
-        res.code === "ACCESS_KEY_REVOKED" ||
-        res.status === 401 ||
-        res.status === 403 ||
-        res.status === 413
-      ) {
-        lastError = res.error || "ซิงค์ไม่สำเร็จ";
-        st.blockedVersions.set(item.id, {
-          version: item.version,
-          code: res.code || `HTTP_${res.status}`,
+      if (delRes.code === "ACCESS_KEY_REVOKED" || delRes.status === 401 || delRes.status === 403) {
+        lastError = delRes.error || "ซิงค์การลบไม่สำเร็จ";
+        st.blockedVersions.set(delKey, {
+          version: 1,
+          code: delRes.code || `HTTP_${delRes.status}`,
           error: lastError,
         });
         continue;
       }
-      lastError = res.error || "ซิงค์ไม่สำเร็จ";
+      lastError = delRes.error || "ซิงค์การลบไม่สำเร็จ";
     }
 
-    const remaining = await listPendingCases();
+    // 2. Push modified/new cases
+    if (!offlineHit) {
+      for (const item of pending) {
+        // Do not hammer the portal every 45s for a permanent conflict/4MB error on the same unchanged version
+        const blocked = st.blockedVersions.get(item.id);
+        if (blocked && blocked.version === item.version) {
+          if (blocked.code === "PORTAL_CONFLICT") conflictHit = true;
+          lastError = blocked.error;
+          continue;
+        }
+
+        const res = await pushSingleCaseToPortal(item.id, {
+          forceOverwrite: false,
+          timeoutMs: options.timeoutMs ?? 12_000,
+          silentAuditLabel: "LOCAL_AUTO_SYNC",
+        });
+        if (res.ok) {
+          syncedNow += 1;
+          st.blockedVersions.delete(item.id);
+          continue;
+        }
+        if (res.offline) {
+          offlineHit = true;
+          lastError = res.error || "ออฟไลน์";
+          break; // Stop immediately on offline — wait for next online sweep
+        }
+        if (res.code === "PORTAL_CONFLICT") {
+          conflictHit = true;
+          lastError = res.error || "พบรุ่นใหม่กว่าบนเว็บ";
+          st.blockedVersions.set(item.id, { version: item.version, code: "PORTAL_CONFLICT", error: lastError });
+          continue;
+        }
+        if (
+          res.code === "PAYLOAD_TOO_LARGE" ||
+          res.code === "ACCESS_KEY_REVOKED" ||
+          res.status === 401 ||
+          res.status === 403 ||
+          res.status === 413
+        ) {
+          lastError = res.error || "ซิงค์ไม่สำเร็จ";
+          st.blockedVersions.set(item.id, {
+            version: item.version,
+            code: res.code || `HTTP_${res.status}`,
+            error: lastError,
+          });
+          continue;
+        }
+        lastError = res.error || "ซิงค์ไม่สำเร็จ";
+      }
+    }
+
+    const [remCases, remDeletes] = await Promise.all([listPendingCases(), readPendingDeletes()]);
+    const remainingTotal = remCases.length + remDeletes.length;
     const now = new Date().toISOString();
     st.status = {
       enabled: true,
       hasSyncToken: true,
       portalUrl: cfg.portalUrl,
-      pendingCount: remaining.length,
+      pendingCount: remainingTotal,
       lastAttemptAt: now,
       lastSuccessAt: syncedNow > 0 ? now : st.status.lastSuccessAt,
       lastSyncedCount: syncedNow,
-      lastError: remaining.length === 0 ? null : lastError,
+      lastError: remainingTotal === 0 ? null : lastError,
       state: offlineHit
         ? "offline"
         : conflictHit
           ? "conflict"
-          : remaining.length === 0
+          : remainingTotal === 0
             ? "synced"
             : lastError
               ? "error"

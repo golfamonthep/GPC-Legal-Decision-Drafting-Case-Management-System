@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { scheduleCaseAutoSync } from "@/lib/autoSync";
+import {
+  enqueueCaseDeleteSync,
+  pushCaseDeleteToPortal,
+  scheduleCaseAutoSync,
+} from "@/lib/autoSync";
 import { applyCaseAction, buildCaseBundle, CaseActionError } from "@/lib/caseActions";
 import {
   CloudDbOfflineError,
@@ -11,7 +15,11 @@ import {
   StoreCorruptError,
   VersionConflictError,
 } from "@/lib/db";
-import { ensureLocalMachineActivated } from "@/lib/localMode";
+import {
+  ensureLocalMachineActivated,
+  isLocalOfficerMode,
+  readLocalOfficerConfig,
+} from "@/lib/localMode";
 import { getActiveSession } from "@/lib/sessionServer";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +63,7 @@ export async function GET(
   try {
     const found = await getCaseById(id);
     if (!found) return NextResponse.json({ error: "ไม่พบงานสำนวนนี้" }, { status: 404 });
-    return NextResponse.json(buildCaseBundle(found));
+    return NextResponse.json(buildCaseBundle(found), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return mapDbError(err, "โหลดสำนวนไม่สำเร็จ");
   }
@@ -75,6 +83,8 @@ export async function DELETE(
   try {
     const existing = await getCaseById(id);
     const ok = await deleteCaseById(id);
+    let syncedDelete = false;
+    let pendingDeleteSync = false;
     if (ok) {
       await recordAudit({
         username: session.username,
@@ -83,8 +93,29 @@ export async function DELETE(
         targetId: id,
         detail: `ลบงานสำนวน ${existing?.petitionerName || id}`,
       });
+      if (isLocalOfficerMode()) {
+        await enqueueCaseDeleteSync(id, existing?.petitionerName);
+        const cfg = await readLocalOfficerConfig();
+        if (cfg.autoSyncOnDraft && cfg.syncToken && process.env.GPC_DRAFTER_DISABLE_CLOUD !== "1") {
+          const delSync = await pushCaseDeleteToPortal(id, {
+            petitionerName: existing?.petitionerName,
+            timeoutMs: 3500,
+          });
+          if (delSync.ok) {
+            syncedDelete = true;
+          } else {
+            pendingDeleteSync = true;
+            scheduleCaseAutoSync(id, 4000);
+          }
+        } else {
+          pendingDeleteSync = true;
+        }
+      }
     }
-    return NextResponse.json({ deleted: ok }, { status: ok ? 200 : 404 });
+    return NextResponse.json(
+      { deleted: ok, syncedDelete, pendingDeleteSync },
+      { status: ok ? 200 : 404, headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
     return mapDbError(err, "ลบสำนวนไม่สำเร็จ");
   }

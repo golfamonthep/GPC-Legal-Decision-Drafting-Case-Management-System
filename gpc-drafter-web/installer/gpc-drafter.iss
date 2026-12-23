@@ -2,7 +2,7 @@
 ; Bundles: Node.js 22 LTS + Python 3.11 + OCR wheels + OpenThai 2.2.1 + Pre-built Next.js App + Encrypted Access Vault
 
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.0.1"
 #endif
 #ifndef StagingDir
   #define StagingDir "staging"
