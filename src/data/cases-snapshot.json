@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-23T09:39:11.864Z",
+  "updatedAt": "2026-12-23T09:43:16.133Z",
   "summary": {
-    "total": 228,
-    "complaint": 115,
+    "total": 229,
+    "complaint": 116,
     "appeal": 113,
     "completed": 172,
-    "pending": 56,
-    "withProceedingNotes": 207,
+    "pending": 57,
+    "withProceedingNotes": 208,
     "adminCourt": 16
   },
   "cases": [
@@ -6832,7 +6832,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ป. สภ.ท่าอากาศยานสุวรรณภูมิ",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6848,7 +6848,37 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-23T09:39:11.864Z",
-      "updatedAt": "2026-12-23T09:39:11.864Z"
+      "updatedAt": "2026-12-23T09:43:16.133Z"
+    },
+    {
+      "id": "case-complaint-189-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "189/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย  พลศิริ",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-23T09:43:16.133Z",
+      "updatedAt": "2026-12-23T09:43:16.133Z"
     }
   ],
   "recentChanges": [
@@ -6856,9 +6886,17 @@
       "type": "ร้องทุกข์",
       "blackNumber": "180/69",
       "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย พลศิริ",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
+      "updatedAt": "2026-12-23T09:43:16.133Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "189/69",
+      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย พลศิริ",
       "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ป. สภ.ท่าอากาศยานสุวรรณภูมิ",
-      "updatedAt": "2026-12-23T09:39:11.864Z"
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
+      "updatedAt": "2026-12-23T09:43:16.133Z"
     },
     {
       "type": "ร้องทุกข์",
@@ -7003,14 +7041,6 @@
       "changeLabel": "เรื่องแดง: แดงแล้ว",
       "proceedingSnippet": "8 ธค 69 ร่างคำวินิจฉัย",
       "updatedAt": "2026-12-18T04:54:50.408Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "224/67",
-      "petitionerName": "ร.ต.อ.รัฐพงษ์ มุขภักดี",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 22 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
-      "updatedAt": "2026-12-14T09:16:12.991Z"
     }
   ]
 }
