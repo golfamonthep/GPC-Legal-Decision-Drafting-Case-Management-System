@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T09:43:16.133Z",
+  "updatedAt": "2026-12-23T09:47:57.644Z",
   "summary": {
     "total": 229,
     "complaint": 116,
@@ -6828,7 +6828,7 @@
       "registryRedText": null,
       "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย  พลศิริ",
       "respondentName": "ผบช.ภ.1",
-      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(แต่งตั้งไม่ตรงสายงาน ระดับ สว.)",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
@@ -6856,13 +6856,13 @@
       "blackNumber": "189/69",
       "redNumber": null,
       "registryRedText": null,
-      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย  พลศิริ",
-      "respondentName": "ผบช.ภ.1",
+      "petitionerName": "พ.ต.ท.รัชเศรษฐ์ สิงห์สถิตย์",
+      "respondentName": "ผบช.ภ.๖",
       "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก..สส.สภ.วัดโบสถ์ จ.พิษณุโลก",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6878,23 +6878,23 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-23T09:43:16.133Z",
-      "updatedAt": "2026-12-23T09:43:16.133Z"
+      "updatedAt": "2026-12-23T09:47:57.644Z"
     }
   ],
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "180/69",
-      "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย พลศิริ",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
-      "updatedAt": "2026-12-23T09:43:16.133Z"
+      "blackNumber": "189/69",
+      "petitionerName": "พ.ต.ท.รัชเศรษฐ์ สิงห์สถิตย์",
+      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก..สส.สภ.วัดโบสถ์ จ.พิษณุโลก",
+      "updatedAt": "2026-12-23T09:47:57.644Z"
     },
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "189/69",
+      "blackNumber": "180/69",
       "petitionerName": "ว่าที่ พ.ต.ต.สรรพิชัย พลศิริ",
-      "changeLabel": "เพิ่มคดีใหม่",
+      "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
       "updatedAt": "2026-12-23T09:43:16.133Z"
     },
