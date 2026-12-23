@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-23T09:23:49.682Z",
+  "updatedAt": "2026-12-23T09:26:57.703Z",
   "summary": {
-    "total": 226,
-    "complaint": 113,
+    "total": 227,
+    "complaint": 114,
     "appeal": 113,
     "completed": 172,
-    "pending": 54,
-    "withProceedingNotes": 205,
+    "pending": 55,
+    "withProceedingNotes": 206,
     "adminCourt": 16
   },
   "cases": [
@@ -6766,13 +6766,13 @@
       "blackNumber": "166/69",
       "redNumber": null,
       "registryRedText": null,
-      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
-      "respondentName": "ผบช.ภ.1",
+      "petitionerName": "พ.ต.ท.หญิง ทิพวรรณ ญาณประสิทธิ์",
+      "respondentName": "ผบช.สตม.",
       "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6788,21 +6788,59 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-23T09:23:49.682Z",
-      "updatedAt": "2026-12-23T09:23:49.682Z"
+      "updatedAt": "2026-12-23T09:26:57.703Z"
+    },
+    {
+      "id": "case-complaint-173-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "173/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "พ.ต.ท.วีระศักดิ์ เมืองสุวรรณ",
+      "respondentName": "ผบช.สตม.",
+      "subject": "ไม่ได้รับความเป็นธรรมในการแต่งตั้งเลื่อนสูงขึ้น วาระ 2569\n(ขึ้น  ผกก.)",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-23T09:26:57.703Z",
+      "updatedAt": "2026-12-23T09:26:57.703Z"
     }
   ],
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "162/69",
-      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
-      "updatedAt": "2026-12-23T09:23:49.682Z"
+      "blackNumber": "166/69",
+      "petitionerName": "พ.ต.ท.หญิง ทิพวรรณ ญาณประสิทธิ์",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
+      "updatedAt": "2026-12-23T09:26:57.703Z"
     },
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "166/69",
+      "blackNumber": "173/69",
+      "petitionerName": "พ.ต.ท.วีระศักดิ์ เมืองสุวรรณ",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
+      "updatedAt": "2026-12-23T09:26:57.703Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "162/69",
       "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
       "changeLabel": "เพิ่มคดีใหม่",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
@@ -6940,14 +6978,6 @@
       "type": "อุทธรณ์",
       "blackNumber": "226/67",
       "petitionerName": "ร.ต.ท.ธนู ศีรี",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 22 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
-      "updatedAt": "2026-12-14T09:16:12.991Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "227/67",
-      "petitionerName": "ด.ต.ศุภกานต์ พิมพา",
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "14 ธ.ค.69 กำหนดให้ 22 ม.ค.๗๐ เป็นวันสิ้นสุดแสวงหาข้อเท็จจริง",
       "updatedAt": "2026-12-14T09:16:12.991Z"
