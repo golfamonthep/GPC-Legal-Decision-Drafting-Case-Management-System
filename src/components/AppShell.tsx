@@ -67,7 +67,7 @@ export function AppShell({ children, user, showInsecureModeBanner, initialCaseRe
             )}
           >
             <LayoutDashboard className="h-5 w-5" />
-            <span>หน้าหลัก</span>
+            <span>ภาพรวม</span>
           </Link>
           <Link
             href="/cases"
@@ -79,7 +79,7 @@ export function AppShell({ children, user, showInsecureModeBanner, initialCaseRe
             )}
           >
             <Files className="h-5 w-5" />
-            <span>รายการคดี</span>
+            <span>ทะเบียนคดี</span>
           </Link>
           {(!user || hasPermission(user.role, "USE_ANALYSIS")) && (
             <Link
@@ -92,7 +92,7 @@ export function AppShell({ children, user, showInsecureModeBanner, initialCaseRe
               )}
             >
               <Scale className="h-5 w-5" />
-              <span>วิเคราะห์</span>
+              <span>วิเคราะห์ AI</span>
             </Link>
           )}
           <Link

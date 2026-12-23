@@ -24,7 +24,9 @@ import {
   Zap,
   ChevronsRight,
   Settings,
+  ExternalLink,
 } from "lucide-react";
+import { GPC_DRAFTER_PORTAL_URL } from "@/components/Sidebar";
 
 const number = new Intl.NumberFormat("th-TH");
 const pctFormat = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 1 });
@@ -162,9 +164,18 @@ export default async function DashboardPage({
                   href="/analysis"
                   className="hidden lg:inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
                 >
-                  <span>วิเคราะห์สำนวน</span>
+                  <span>วิเคราะห์ AI</span>
                 </Link>
               )}
+              <a
+                href={GPC_DRAFTER_PORTAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden xl:inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white"
+              >
+                <span>ฉบับร่างนิติกร (Word)</span>
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
             </nav>
 
             {/* Right: Filter Form + Circular Action Icons + Person-Only Cutout Avatar on Police Red */}

@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/generated/prisma/**",
+    "gpc-drafter-web/**",
+    "decision-intake-app/**",
   ]),
 ]);
 

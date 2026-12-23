@@ -1,8 +1,9 @@
-import { Search, Menu, Scale } from "lucide-react";
+import { Search, Menu, Scale, FileCheck2, ExternalLink } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { UserMenu } from "./UserMenu";
 import { ThemeToggle } from "./ThemeToggle";
+import { GPC_DRAFTER_PORTAL_URL } from "./Sidebar";
 import type { SessionUser } from "@/lib/auth/currentUser";
 import { OWNER_NAME, OWNER_PHOTO, OWNER_ROLE } from "@/lib/owner";
 
@@ -63,12 +64,23 @@ export function TopHeader({
           />
         </form>
         <div className="flex items-center gap-x-2.5 lg:gap-x-3.5">
+          <a
+            href={GPC_DRAFTER_PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="เปิดระบบตรวจรับฉบับร่างคำวินิจฉัยนิติกร (PDF → Word)"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#121215] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-[#c81e2b]/60 hover:bg-white/[0.04]"
+          >
+            <FileCheck2 className="h-3.5 w-3.5 text-[#c81e2b]" aria-hidden="true" />
+            <span>ฉบับร่างนิติกร (Word)</span>
+            <ExternalLink className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+          </a>
           <Link
             href="/analysis"
             className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#d62839] to-[#991b1b] px-4 py-1.5 text-xs font-bold text-white shadow-[0_4px_14px_rgba(185,28,28,0.4)] transition hover:brightness-110"
           >
             <Scale className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-            <span>ระบบวิเคราะห์</span>
+            <span>วิเคราะห์สำนวน AI</span>
           </Link>
           <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-white/[0.08]" aria-hidden="true" />
           <UserMenu user={user} />

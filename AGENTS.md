@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **จัดระเบียบเมนูเว็บมาสเตอร์ `pmspc-pol-gen-wichean.vercel.app` เป็น 4 หมวดชัดเจน + เชื่อมลิงก์ `https://gpc-drafter-web.vercel.app/` (2026-12-23)**:
+  - ปรับ `Sidebar.tsx`, `TopHeader.tsx`, `dashboard/page.tsx`, `AppShell.tsx`: แบ่ง 4 หมวดพร้อมคำอธิบายย่อย แยกชัดระหว่าง `ตรวจรับฉบับร่างนิติกร (PDF → Word)` (`https://gpc-drafter-web.vercel.app/`) กับ `วิเคราะห์สำนวนและร่างคำวินิจฉัย (AI)` (`/analysis`)
+
 - **รุ่น `v2.0.0` (`GPC-Drafter-Setup-v2.0.0.exe`): ภาพจริง ร.ต.ท.อมรเทพ การ์ดเล็กกว่าอยู่ใต้ พล.ต.อ.วิเชียร + ลากย้ายลำดับเอกสารซิงค์เข้า Word อัตโนมัติ (2026-12-23)**:
   - เพิ่ม `public/amonthep-portrait.jpg` + จัดลำดับชั้นการ์ดแนวตั้งใน `ProgramGuideView.tsx`; เพิ่ม `reorder_documents` (`caseActions.ts` + Drag-and-Drop/ปุ่มขึ้น–ลงใน `DrafterWorkspace.tsx`) จัดลำดับเอกสาร พรีวิว A4 และไฟล์ Word `.docx` อัตโนมัติ (`npm test` 16/16), คอมไพล์ `GPC-Drafter-Setup-v2.0.0.exe`
 
