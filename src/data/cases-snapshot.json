@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T08:42:09.277Z",
+  "updatedAt": "2026-12-25T09:50:11.619Z",
   "summary": {
     "total": 229,
     "complaint": 116,
@@ -3082,7 +3082,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ต.หญิง มัชณิมา ร่มรุกข์",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.บก.ตม.5 เลื่อนขึ้น ผบก.บก.อก.ภ.5 \n12 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผบก.บก.ตม.5 เลื่อนขึ้น ผบก.บก.อก.ภ.5 \n12 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์\n25 ธ.ค.69 ก.ตร. ส่งคำชี้แจง จึงส่งให้ผู้ร้องทุกข์ทราบ",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -3098,7 +3098,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-11-04T10:04:54.594Z",
-      "updatedAt": "2026-12-25T08:42:09.277Z"
+      "updatedAt": "2026-12-25T09:50:11.619Z"
     },
     {
       "id": "case-complaint-69-69",
@@ -6742,7 +6742,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี\n25 ธ.ค.69 ให้คู่กรณ๊ทำคำแก้",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6758,7 +6758,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-23T09:23:49.682Z",
-      "updatedAt": "2026-12-23T09:23:49.682Z"
+      "updatedAt": "2026-12-25T09:50:11.619Z"
     },
     {
       "id": "case-complaint-166-69",
@@ -6887,8 +6887,16 @@
       "blackNumber": "61/69",
       "petitionerName": "พ.ต.อ.เอกกร บุษบาบดินทร์",
       "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "12 ต.ค.69 ให้คู่กรณีส่งคำแก้คำร้องทุกข์",
-      "updatedAt": "2026-12-25T08:42:09.277Z"
+      "proceedingSnippet": "25 ธ.ค.69 ก.ตร. ส่งคำชี้แจง จึงส่งให้ผู้ร้องทุกข์ทราบ",
+      "updatedAt": "2026-12-25T09:50:11.619Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "162/69",
+      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "25 ธ.ค.69 ให้คู่กรณ๊ทำคำแก้",
+      "updatedAt": "2026-12-25T09:50:11.619Z"
     },
     {
       "type": "ร้องทุกข์",
@@ -6953,14 +6961,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
       "updatedAt": "2026-12-23T09:26:57.703Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "162/69",
-      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
-      "updatedAt": "2026-12-23T09:23:49.682Z"
     },
     {
       "type": "ร้องทุกข์",
