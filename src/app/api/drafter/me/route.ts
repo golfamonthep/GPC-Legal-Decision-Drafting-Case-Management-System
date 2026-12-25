@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth/currentUser";
+import { hasPermission } from "@/lib/auth/permissions";
 import { MAX_USERS_LIMIT } from "@/lib/drafter/auth";
 import { getStorageBackend } from "@/lib/drafter/db";
+import { getFreeAiCapabilities } from "@/lib/drafter/grievanceSynthesizer";
 import { isLocalOfficerMode } from "@/lib/drafter/localMode";
 import { getOcrCapabilities } from "@/lib/drafter/ocrClient";
 import { DRAFTER_APP_VERSION } from "@/lib/drafter/otaRelease";
@@ -9,8 +12,20 @@ import { getActiveDrafterSession } from "@/lib/drafter/sessionServer";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const session = await getActiveDrafterSession(req);
-  const [storage, ocr] = await Promise.all([getStorageBackend(), getOcrCapabilities()]);
+  const [session, storage, ocr, masterUser] = await Promise.all([
+    getActiveDrafterSession(req),
+    getStorageBackend(),
+    getOcrCapabilities(),
+    getCurrentUser().catch(() => null),
+  ]);
+
+  const canUseAdminSynthesis = Boolean(
+    masterUser &&
+      (masterUser.role === "ADMIN" ||
+        masterUser.role === "COMMISSIONER" ||
+        hasPermission(masterUser.role, "USE_ANALYSIS")),
+  );
+
   return NextResponse.json(
     {
       user: {
@@ -19,6 +34,9 @@ export async function GET(req: NextRequest) {
         displayName: session.displayName,
         role: session.role,
       },
+      canUseAdminSynthesis,
+      masterRole: masterUser?.role || null,
+      freeAi: getFreeAiCapabilities(),
       localOfficerMode: isLocalOfficerMode(),
       activationRequired: false,
       activated: true,

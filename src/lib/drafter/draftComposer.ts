@@ -1,7 +1,9 @@
 import {
+  DECISION_STAGE_ORDER,
   DEFAULT_COMMITTEE_MEMBERS,
   INTAKE_SLOT_CATALOG,
   type CommitteeMemberEntry,
+  type DecisionStageBlockType,
   type DraftBlock,
   type IntakeCase,
   type IntakeDocument,
@@ -333,6 +335,22 @@ export function appendDocumentToDraftPure(
   };
 }
 
+const DECISION_STAGE_SET = new Set<string>(DECISION_STAGE_ORDER);
+
+export function isDecisionStageBlock(blockType: DraftBlock["blockType"]): blockType is DecisionStageBlockType {
+  return DECISION_STAGE_SET.has(blockType);
+}
+
+export interface PreviewBlockItem {
+  id: string;
+  blockType: DraftBlock["blockType"];
+  title: string;
+  isLocked: boolean;
+  pendingConfirmation: boolean;
+  synthesizedByEngine?: boolean;
+  paragraphs: string[];
+}
+
 export interface OfficialPreviewModel {
   header: {
     heading: string;
@@ -345,18 +363,16 @@ export interface OfficialPreviewModel {
     respondents: Array<{ name: string; orderLabel: string; role: string }>;
     subject: string;
   };
-  narrativeBlocks: Array<{
-    id: string;
-    blockType: DraftBlock["blockType"];
-    title: string;
-    isLocked: boolean;
-    pendingConfirmation: boolean;
-    paragraphs: string[];
-  }>;
+  narrativeBlocks: PreviewBlockItem[];
+  /** Stage 2: real `ข้อเท็จจริงรับฟังได้ว่า` block(s) placed right before the meeting line */
+  establishedFactsBlocks: PreviewBlockItem[];
+  /** Stages 4–7: real decision analysis & verdict blocks placed after the meeting line */
+  decisionStageBlocks: PreviewBlockItem[];
   closingSkeleton: {
     establishedFactsPlaceholder: string;
     meetingConfirmed: boolean;
     meetingLine: string;
+    issuesLeadIn: string;
     issuesPlaceholder: string;
     lawPlaceholder: string;
     factPlaceholder: string;
@@ -410,14 +426,30 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
     ? `คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ (ก.พ.ค.ตร.) ได้พิจารณาวินิจฉัยเรื่องร้องทุกข์นี้ ในการประชุมครั้งที่ ${meetingNo} เมื่อวันที่ ${meetingDate}`
     : "[เว้นไว้ให้นิติกรระบุครั้งที่ประชุมและวันที่ประชุม ก.พ.ค.ตร. ในหน้าแก้ไขหัวเรื่อง]";
 
-  const narrativeBlocks = (caseData.draftBlocks || []).map((b) => ({
+  const mapBlock = (b: DraftBlock): PreviewBlockItem => ({
     id: b.id,
     blockType: b.blockType,
     title: b.title,
     isLocked: b.isLocked,
     pendingConfirmation: Boolean(b.pendingConfirmation),
+    synthesizedByEngine: Boolean(b.synthesizedByEngine),
     paragraphs: splitParagraphs(b.content).map((p) => toThaiDigits(p)),
-  }));
+  });
+
+  const allBlocks = caseData.draftBlocks || [];
+  const narrativeBlocks = allBlocks.filter((b) => !isDecisionStageBlock(b.blockType)).map(mapBlock);
+  const establishedFactsBlocks = allBlocks
+    .filter((b) => b.blockType === "established_facts")
+    .map(mapBlock);
+  const postMeetingOrder: DecisionStageBlockType[] = [
+    "admissibility",
+    "merit_procedure",
+    "merit_discretion",
+    "verdict",
+  ];
+  const decisionStageBlocks = postMeetingOrder.flatMap((stage) =>
+    allBlocks.filter((b) => b.blockType === stage).map(mapBlock),
+  );
 
   return {
     header: {
@@ -432,11 +464,15 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
       subject: toThaiDigits((caseData.subject || "[ระบุเรื่องที่ร้องทุกข์]").trim()),
     },
     narrativeBlocks,
+    establishedFactsBlocks,
+    decisionStageBlocks,
     closingSkeleton: {
       establishedFactsPlaceholder:
         "ข้อเท็จจริงรับฟังได้ว่า [เว้นไว้ให้นิติกรสรุปข้อเท็จจริงยุติเรียงตามลำดับเวลา จากคำร้องทุกข์ คำแก้คำร้องทุกข์ และคำชี้แจงของต้นสังกัด]",
       meetingConfirmed: hasMeetingInfo,
       meetingLine,
+      issuesLeadIn:
+        "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
       issuesPlaceholder:
         "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ (มาตรา ๔, มาตรา ๘๗ วรรคหนึ่ง, กฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง และข้อ ๔๘) และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ (๑. ความชอบด้วยขั้นตอนกฎหมาย และ ๒. การใช้ดุลพินิจและความเหมาะสมตามระบบคุณธรรม) ตามลำดับ ดังนี้",
       lawPlaceholder:

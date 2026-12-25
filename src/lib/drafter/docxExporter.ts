@@ -395,6 +395,42 @@ export async function buildOfficialDecisionDocxBuffer(
     }
   }
 
+  const establishedFactsParagraphs: Paragraph[] =
+    model.establishedFactsBlocks.length > 0
+      ? model.establishedFactsBlocks.flatMap((blk) =>
+          blk.paragraphs.map((pTxt, idx) =>
+            makeBodyParagraph(pTxt, { beforePt: idx === 0 ? 10 : 2, afterPt: 6 }),
+          ),
+        )
+      : [
+          makeBodyParagraph(closing.establishedFactsPlaceholder, {
+            beforePt: 10,
+            afterPt: 6,
+            italics: true,
+          }),
+        ];
+
+  const decisionStageParagraphs: Paragraph[] =
+    model.decisionStageBlocks.length > 0
+      ? [
+          makeBodyParagraph(closing.issuesLeadIn, { beforePt: 6, afterPt: 6 }),
+          ...model.decisionStageBlocks.flatMap((blk) =>
+            blk.paragraphs.map((pTxt, idx) =>
+              makeBodyParagraph(pTxt, {
+                beforePt: idx === 0 ? 8 : 2,
+                afterPt: blk.blockType === "verdict" ? 8 : 6,
+                bold: blk.blockType === "verdict" && idx === 0 && pTxt.startsWith("จึงวินิจฉัย"),
+              }),
+            ),
+          ),
+        ]
+      : [
+          makeBodyParagraph(closing.issuesPlaceholder, { beforePt: 4, afterPt: 6 }),
+          makeBodyParagraph(closing.lawPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
+          makeBodyParagraph(closing.factPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
+          makeBodyParagraph(closing.verdictPlaceholder, { beforePt: 6, afterPt: 8, bold: true }),
+        ];
+
   // Official 7-Commissioner Signature Table:
   // LEFT-ALIGNED printed name & role on the left, clean open space on the right for handwritten signatures
   const sigTable = new Table({
@@ -516,20 +552,13 @@ export async function buildOfficialDecisionDocxBuffer(
             ],
           }),
           ...narrativeParagraphs,
-          makeBodyParagraph(closing.establishedFactsPlaceholder, {
-            beforePt: 10,
-            afterPt: 6,
-            italics: true,
-          }),
+          ...establishedFactsParagraphs,
           makeBodyParagraph(closing.meetingLine, {
             beforePt: 8,
             afterPt: 6,
             italics: !closing.meetingConfirmed,
           }),
-          makeBodyParagraph(closing.issuesPlaceholder, { beforePt: 4, afterPt: 6 }),
-          makeBodyParagraph(closing.lawPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
-          makeBodyParagraph(closing.factPlaceholder, { beforePt: 4, afterPt: 6, italics: true }),
-          makeBodyParagraph(closing.verdictPlaceholder, { beforePt: 6, afterPt: 8, bold: true }),
+          ...decisionStageParagraphs,
           makeBodyParagraph(closing.courtRight, { beforePt: 4, afterPt: 18 }),
           sigTable,
         ],

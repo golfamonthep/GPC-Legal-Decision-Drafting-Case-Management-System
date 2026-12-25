@@ -22,13 +22,19 @@ import {
   toArabicDigits,
 } from "./proofreader";
 import {
+  DECISION_STAGE_LABELS,
+  DECISION_STAGE_ORDER,
   INTAKE_SLOT_CATALOG,
   type CrossDocDiscrepancy,
+  type DecisionStageBlockType,
   type IntakeCase,
   type IntakeDocument,
   type IntakePageRecord,
   type IntakeSlotType,
   type RespondentEntry,
+  type SynthesisMode,
+  type SynthesisSummaryMetadata,
+  type VerdictDirection,
 } from "./types";
 import type { OfficialPreviewModel } from "./draftComposer";
 
@@ -506,6 +512,85 @@ export function applyCaseAction(
     };
     extra = { reorderedDocCount: nextDocs.length, reorderedBlockCount: sortedLinkedBlocks.length };
     auditDetail = `จัดลำดับเอกสารในสำนวนใหม่ (${nextDocs.length} ฉบับ · อัปเดตลำดับฉบับร่างและ Word ${sortedLinkedBlocks.length} ส่วน)`;
+  } else if (action === "apply_synthesis_blocks") {
+    const incomingStages = Array.isArray(body.stages)
+      ? (body.stages as Array<{
+          blockType: DecisionStageBlockType;
+          title?: string;
+          content: string;
+        }>)
+      : [];
+    if (!incomingStages.length) {
+      throw new CaseActionError("ไม่พบข้อมูลส่วนคำวินิจฉัยที่จะบันทึก", 400);
+    }
+    const mode = (body.mode as SynthesisMode) || "rule_free";
+    const verdictDirection = body.verdictDirection as VerdictDirection | undefined;
+    const summary = body.summary as SynthesisSummaryMetadata | undefined;
+
+    const stageSet = new Set<string>(DECISION_STAGE_ORDER);
+    const nextBlocks = [...current.draftBlocks];
+    const skippedLocked: string[] = [];
+    let appliedCount = 0;
+
+    for (const item of incomingStages) {
+      if (!stageSet.has(item.blockType)) continue;
+      const content = String(item.content || "").trim();
+      if (!content) continue;
+      const title =
+        String(item.title || "").trim() || DECISION_STAGE_LABELS[item.blockType] || item.blockType;
+
+      const existingIdx = nextBlocks.findIndex((b) => b.blockType === item.blockType);
+      if (existingIdx >= 0) {
+        const existing = nextBlocks[existingIdx];
+        if (existing.isLocked) {
+          skippedLocked.push(title);
+          continue;
+        }
+        nextBlocks[existingIdx] = {
+          ...existing,
+          title,
+          previousContent: existing.content,
+          previousUpdatedAt: existing.updatedAt,
+          content,
+          synthesizedByEngine: true,
+          synthesisMode: mode,
+          updatedBy: actor,
+          updatedAt: now,
+        };
+        appliedCount += 1;
+      } else {
+        nextBlocks.push({
+          id: makeId("blk"),
+          documentId: null,
+          blockType: item.blockType,
+          title,
+          content,
+          isLocked: false,
+          synthesizedByEngine: true,
+          synthesisMode: mode,
+          updatedBy: actor,
+          createdAt: now,
+          updatedAt: now,
+        });
+        appliedCount += 1;
+      }
+    }
+
+    // Keep decision stage blocks neatly grouped after narrative blocks in canonical 8-stage order
+    const narrative = nextBlocks.filter((b) => !stageSet.has(b.blockType));
+    const orderedDecision = DECISION_STAGE_ORDER.flatMap((st) =>
+      nextBlocks.filter((b) => b.blockType === st),
+    );
+
+    updated = {
+      ...current,
+      draftBlocks: [...narrative, ...orderedDecision],
+      verdictDirection: verdictDirection || current.verdictDirection,
+      lastSynthesisSummary: summary || current.lastSynthesisSummary,
+      updatedBy: actor,
+    };
+    extra = { appliedCount, skippedLocked };
+    auditDetail = `สังเคราะห์ร่างคำวินิจฉัย ๘ ขั้นตอน (${appliedCount} ส่วน${skippedLocked.length ? ` · ข้ามบล็อกที่ล็อกไว้ ${skippedLocked.length} ส่วน` : ""})`;
   } else if (action === "reorder_blocks") {
     const ids: string[] = Array.isArray(body.blockIds) ? body.blockIds.map(String) : [];
     const byId = new Map(current.draftBlocks.map((b) => [b.id, b]));

@@ -169,15 +169,31 @@ export function buildInitialFlowItems(preview: OfficialPreviewModel): A4FlowItem
     }
   }
 
-  items.push({
-    kind: "paragraph",
-    key: "closing-established-facts",
-    text: preview.closingSkeleton.establishedFactsPlaceholder,
-    continued: false,
-    splitAfter: false,
-    marginTopPx: 14,
-    marginBottomPx: 6,
-  });
+  if (preview.establishedFactsBlocks.length > 0) {
+    for (const blk of preview.establishedFactsBlocks) {
+      blk.paragraphs.forEach((p, i) => {
+        items.push({
+          kind: "paragraph",
+          key: `${blk.id}_p_${i}`,
+          text: p,
+          continued: false,
+          splitAfter: false,
+          marginTopPx: i === 0 ? 14 : 0,
+          marginBottomPx: 6,
+        });
+      });
+    }
+  } else {
+    items.push({
+      kind: "paragraph",
+      key: "closing-established-facts",
+      text: preview.closingSkeleton.establishedFactsPlaceholder,
+      continued: false,
+      splitAfter: false,
+      marginTopPx: 14,
+      marginBottomPx: 6,
+    });
+  }
 
   items.push({
     kind: "paragraph",
@@ -189,12 +205,37 @@ export function buildInitialFlowItems(preview: OfficialPreviewModel): A4FlowItem
     marginBottomPx: 6,
   });
 
-  items.push({
-    kind: "verdictBox",
-    key: "closing-verdict",
-    marginTopPx: 12,
-    marginBottomPx: 12,
-  });
+  if (preview.decisionStageBlocks.length > 0) {
+    items.push({
+      kind: "paragraph",
+      key: "closing-issues-lead",
+      text: preview.closingSkeleton.issuesLeadIn,
+      continued: false,
+      splitAfter: false,
+      marginTopPx: 6,
+      marginBottomPx: 6,
+    });
+    for (const blk of preview.decisionStageBlocks) {
+      blk.paragraphs.forEach((p, i) => {
+        items.push({
+          kind: "paragraph",
+          key: `${blk.id}_p_${i}`,
+          text: p,
+          continued: false,
+          splitAfter: false,
+          marginTopPx: i === 0 ? 8 : 0,
+          marginBottomPx: 6,
+        });
+      });
+    }
+  } else {
+    items.push({
+      kind: "verdictBox",
+      key: "closing-verdict",
+      marginTopPx: 12,
+      marginBottomPx: 12,
+    });
+  }
 
   items.push({
     kind: "paragraph",

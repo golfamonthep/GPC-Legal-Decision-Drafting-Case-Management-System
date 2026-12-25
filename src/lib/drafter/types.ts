@@ -221,15 +221,59 @@ export interface IntakeDocument {
   updatedAt: string;
 }
 
+export type DecisionStageBlockType =
+  | "established_facts"
+  | "admissibility"
+  | "merit_procedure"
+  | "merit_discretion"
+  | "verdict";
+
+export type VerdictDirection = "neutral" | "remedy" | "dismiss" | "inadmissible";
+
+export type SynthesisMode = "rule_free" | "gemini_free" | "ollama_free";
+
+export const DECISION_STAGE_ORDER: readonly DecisionStageBlockType[] = [
+  "established_facts",
+  "admissibility",
+  "merit_procedure",
+  "merit_discretion",
+  "verdict",
+] as const;
+
+export const DECISION_STAGE_LABELS: Record<DecisionStageBlockType, string> = {
+  established_facts: "ข้อเท็จจริงรับฟังได้ว่า",
+  admissibility: "ประเด็นเงื่อนไขการรับคำร้องทุกข์",
+  merit_procedure: "ประเด็นที่ ๑ ความชอบด้วยขั้นตอนกฎหมาย",
+  merit_discretion: "ประเด็นที่ ๒ ดุลพินิจและความเหมาะสมตามระบบคุณธรรม",
+  verdict: "จึงวินิจฉัย",
+};
+
+export interface SynthesisSummaryMetadata {
+  mode: SynthesisMode;
+  verdictDirection: VerdictDirection;
+  nearRetirement: boolean;
+  matchedDoctrines: Array<{ code: string; title: string }>;
+  admissibilityStatus: "pass" | "fail_late" | "fail_scope" | "needs_dates";
+  dayDelta: number | null;
+  gaps: string[];
+  toneWarningCount: number;
+  customGuidance?: string;
+  generatedBy: string;
+  generatedAt: string;
+}
+
 export interface DraftBlock {
   id: string;
   documentId: string | null;
-  blockType: "doc_section" | "transition" | "multi_respondent_intro";
+  blockType: "doc_section" | "transition" | "multi_respondent_intro" | DecisionStageBlockType;
   title: string;
   content: string;
   isLocked: boolean;
   /** True when system suggested a procedural transition that must be confirmed by officer before Word export (GPC-13) */
   pendingConfirmation?: boolean;
+  /** True when synthesized by Admin/Commissioner End-to-End engine (marked for review until edited/locked) */
+  synthesizedByEngine?: boolean;
+  synthesisMode?: SynthesisMode;
   /** Previous content preserved when a block is replaced after explicit unlock (GPC-04) */
   previousContent?: string;
   previousUpdatedAt?: string;
@@ -278,7 +322,9 @@ export interface IntakeCase {
   /** Optional link to Master AI Analysis Workspace (`prisma.analysisWorkspace.id`) */
   analysisJobId?: string;
   /** Optional verdict direction chosen for Zero-to-Hero 8-stage synthesis */
-  verdictDirection?: "neutral" | "remedy" | "dismiss" | "inadmissible";
+  verdictDirection?: VerdictDirection;
+  /** Latest Admin/Commissioner End-to-End synthesis report (matched doctrines, 30-day check, gaps, tone audit) */
+  lastSynthesisSummary?: SynthesisSummaryMetadata;
   createdAt: string;
   updatedAt: string;
 }

@@ -36,6 +36,7 @@ import {
   ZoomOut,
   RefreshCw,
 } from "lucide-react";
+import AdminSynthesisPanel from "./AdminSynthesisPanel";
 import CaseMetaModal from "./CaseMetaModal";
 import CondensePreviewModal from "./CondensePreviewModal";
 import DraftA4Preview from "./DraftA4Preview";
@@ -167,6 +168,13 @@ export default function DrafterWorkspace({
 }: DrafterWorkspaceProps = {}) {
   // Authenticated Legal Officer Session State
   const [me, setMe] = useState<MeUser | null>(null);
+  const [canUseAdminSynthesis, setCanUseAdminSynthesis] = useState(false);
+  const [freeAiCaps, setFreeAiCaps] = useState({
+    geminiEnvConfigured: false,
+    ollamaConfigured: false,
+    geminiModel: "gemini-2.5-flash",
+    ollamaModel: "qwen2.5:7b",
+  });
   const [localOfficerMode, setLocalOfficerMode] = useState(false);
   const [activationRequired, setActivationRequired] = useState(false);
   const [machineActivated, setMachineActivated] = useState(true);
@@ -430,6 +438,15 @@ export default function DrafterWorkspace({
           return;
         }
         setMe(d.user as MeUser);
+        setCanUseAdminSynthesis(Boolean(d.canUseAdminSynthesis));
+        if (d.freeAi) {
+          setFreeAiCaps({
+            geminiEnvConfigured: Boolean(d.freeAi.geminiEnvConfigured),
+            ollamaConfigured: Boolean(d.freeAi.ollamaConfigured),
+            geminiModel: String(d.freeAi.geminiModel || "gemini-2.5-flash"),
+            ollamaModel: String(d.freeAi.ollamaModel || "qwen2.5:7b"),
+          });
+        }
         const isLocal = Boolean(d.localOfficerMode);
         const needsAct = Boolean(d.activationRequired);
         const isAct = d.activated !== undefined ? Boolean(d.activated) : true;
@@ -3715,6 +3732,24 @@ export default function DrafterWorkspace({
                     </div>
                   </div>
 
+                  {/* Admin / Commissioner-Only End-to-End 8-Stage Synthesis Panel (0-Baht Free-First) */}
+                  {canUseAdminSynthesis && storageBackend !== "browser_local" && (
+                    <AdminSynthesisPanel
+                      caseData={bundle.case}
+                      freeAi={freeAiCaps}
+                      disabled={loadingCase}
+                      onSynthesized={({ bundle: nextBundle }) => {
+                        if (nextBundle && typeof nextBundle === "object") {
+                          const typed = nextBundle as CaseBundle;
+                          setBundle(typed);
+                          syncBlockDrafts(typed.case);
+                          void refreshCases(searchQuery);
+                        }
+                      }}
+                      onNotify={notify}
+                    />
+                  )}
+
                   {showProcPanel && (
                     <div className="space-y-2.5 rounded-xl border border-[#7b1120]/25 bg-white p-4 shadow-xs">
                       <div className="flex items-center justify-between">
@@ -3816,10 +3851,18 @@ export default function DrafterWorkspace({
                                       className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
                                         b.isLocked
                                           ? "bg-amber-100 text-amber-800"
-                                          : "bg-slate-200 text-slate-700"
+                                          : b.synthesizedByEngine
+                                            ? "bg-red-50 text-[#991b1b]"
+                                            : "bg-slate-200 text-slate-700"
                                       }`}
                                     >
-                                      {b.isLocked ? "🔒 แก้ไขแล้ว (ไม่ถูกทับ)" : "จาก OCR"}
+                                      {b.isLocked
+                                        ? "🔒 แก้ไขแล้ว (ไม่ถูกทับ)"
+                                        : b.synthesizedByEngine
+                                          ? b.synthesisMode === "gemini_free"
+                                            ? "✨ สังเคราะห์ ๘ ขั้นตอน (Gemini ฟรี)"
+                                            : "✨ สังเคราะห์ ๘ ขั้นตอน (ฐานคิด ๐ บาท)"
+                                          : "จาก OCR"}
                                     </span>
                                   )}
                                 </div>

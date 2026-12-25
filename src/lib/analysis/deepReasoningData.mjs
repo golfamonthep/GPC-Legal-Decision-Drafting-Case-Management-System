@@ -229,6 +229,28 @@ export function matchDeepReasoningDoctrines(textOrJob) {
     haystack.includes(norm('มาตรา 83')) ||
     haystack.includes(norm('กลุ่มความรู้ความสามารถ'));
 
+  const hasSubGeneralSignal =
+    haystack.includes(norm('รอง ผบก.')) ||
+    haystack.includes(norm('รองผู้บังคับการ')) ||
+    haystack.includes(norm('ผกก.')) ||
+    haystack.includes(norm('ผู้กำกับการ')) ||
+    haystack.includes(norm('รอง ผกก.')) ||
+    haystack.includes(norm('สว.')) ||
+    haystack.includes(norm('สารวัตร')) ||
+    haystack.includes(norm('ร้อยละ 33')) ||
+    haystack.includes(norm('33%')) ||
+    haystack.includes(norm('มาตรา 80')) ||
+    haystack.includes(norm('ว 2456'));
+
+  const hasAdmissibilitySignal =
+    haystack.includes(norm('เงื่อนไขในการร้องทุกข์')) ||
+    haystack.includes(norm('เงื่อนไขการรับคำร้องทุกข์')) ||
+    haystack.includes(norm('พ้นกำหนด')) ||
+    haystack.includes(norm('เกินกำหนด')) ||
+    haystack.includes(norm('ไม่รับคำร้องทุกข์')) ||
+    haystack.includes(norm('ข้อ 48')) ||
+    haystack.includes(norm('ข้อ 63'));
+
   const matched = [];
   for (const doctrine of DEEP_REASONING_KB.doctrines || []) {
     const hits = (doctrine.keywords || []).filter((kw) => haystack.includes(norm(kw)));
@@ -239,6 +261,12 @@ export function matchDeepReasoningDoctrines(textOrJob) {
       isMatched = doctrineSignal && hits.length >= 1;
     } else if (doctrine.id === 'gpc-deep-002') {
       doctrineSignal = hasAuditOrWaiverSignal;
+      isMatched = doctrineSignal && hits.length >= 1;
+    } else if (doctrine.id === 'gpc-deep-003') {
+      doctrineSignal = hasSubGeneralSignal;
+      isMatched = doctrineSignal && hits.length >= 1;
+    } else if (doctrine.id === 'gpc-deep-004') {
+      doctrineSignal = hasAdmissibilitySignal;
       isMatched = doctrineSignal && hits.length >= 1;
     } else {
       doctrineSignal = hits.length >= 2;

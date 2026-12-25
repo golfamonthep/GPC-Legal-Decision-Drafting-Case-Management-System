@@ -15,6 +15,10 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-25)
 
+- **เฟส 2 — ระบบสังเคราะห์คำวินิจฉัยเรื่องร้องทุกข์ End-to-End ๘ ขั้นตอน (เฉพาะแอดมิน/ท่านกรรมการ · ฟรี ๐ บาท) + ฐานคิด `DEEP-APPT-003`/`004` + `judicialPhrasebook` (2026-12-25)**:
+  - เพิ่ม `DEEP-APPT-003` (รอง ผบก.–สว. ม.๘๐/๘๑/๘๒ ๓๓%/๖๗% ว ๒๔๕๖), `DEEP-APPT-004` (เงื่อนไขรับคำร้อง ๓๐ วัน ข้อ ๔๘/๖๓–๖๗) และ `judicialPhrasebook` ใน `deep-reasoning-kb.json`/`deepReasoningData.mjs`
+  - อัปเกรด `types.ts`/`draftComposer.ts`/`a4Pagination.ts`/`docxExporter.ts`/`caseActions.ts` รองรับบล็อกคำวินิจฉัยจริง ๕ ส่วนแทน Placeholder ใน A4 & Word โดยเคารพ `isLocked`; สร้าง `grievanceSynthesizer.ts` (โหมด ๐ บาทออฟไลน์ + ตัวเลือกเกลา Gemini ฟรี/Ollama พร้อมปิดบัง PII ทั้งเลขไทย-อารบิก ไม่ใช้ API เสียเงิน), `POST /api/drafter/cases/[id]/synthesize` (เฉพาะแอดมิน/กรรมการที่ล็อกอินมาสเตอร์) และ `AdminSynthesisPanel.tsx` ในแท็บ ๓ ของ `/drafter` (ฝั่งนิติกรไม่เห็น คงเดิมเรียบง่าย; 14/14 tests, `typecheck`/`eslint` 0, `next build` ผ่าน)
+
 - **รวมระบบจัดทำร่างคำวินิจฉัย (`gpc-drafter-web`) เข้าในเว็บมาสเตอร์ (`pmspc-pol-gen-wichean.vercel.app/drafter`) เบ็ดเสร็จในเว็บเดียว (เฟส 1) + สะพานซิงค์ `.exe` เดิมไม่สะดุด (2026-12-25)**:
   - รวม `src/lib/drafter/*` (ใช้ `src/lib/export/thaiDocxPolish.ts` ร่วมกัน, แยก `DRAFTER_DATABASE_URL` ไม่ชน Prisma `DATABASE_URL`), `src/components/drafter/*` + `src/app/drafter-workspace.css` (ฝังใน `AppShell` ไร้ Sidebar ซ้อน), `src/app/drafter/page.tsx`, `/api/drafter/*`, `/api/sync/*`, `/api/health` และเปิดเข้า `/drafter` ตรงไม่ติดล็อกอินใน `src/proxy.ts`
   - เชื่อม Private Vercel Blob เดิม (`store_pf0n6xVL4Hx4nhVe`) + `PORTAL_SYNC_TOKEN` แบบ Sensitive Secret เข้า Master (`prj_1464JqMMCxcK9krNehrJBXMh71hB`) เพื่อให้เห็นสำนวนเดิมทั้งหมดทันที; ปรับ `gpc-drafter-web/src/proxy.ts` ให้เบราว์เซอร์ Redirect `307` ไป `https://pmspc-pol-gen-wichean.vercel.app/drafter` แต่คง `/api/*` ไว้ให้ `.exe` `v1.9`–`v2.1.0` ซิงค์ได้ไม่ขาดตอน
