@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **รวม `gpc-drafter-web` เข้าในเว็บมาสเตอร์ (`pmspc-pol-gen-wichean.vercel.app/drafter`) เบ็ดเสร็จในเว็บเดียว (เฟส 1) + สะพานซิงค์ `.exe` เดิมไม่สะดุด (2026-12-25)**:
+  - เพิ่ม `src/lib/drafter/*`, `src/components/drafter/*`, `src/app/drafter/page.tsx`, `src/app/drafter-workspace.css`, `/api/drafter/*`, `/api/sync/*`, `/api/health`, เปิด `/drafter` เข้าตรงใน `src/proxy.ts`, เชื่อม Vercel Blob เดิม (`store_pf0n6xVL4Hx4nhVe`) + `PORTAL_SYNC_TOKEN` เข้า Master (`DRAFTER_DATABASE_URL` opt-in ไม่ชน Prisma), ตั้ง `gpc-drafter-web/src/proxy.ts` Redirect `307` เฉพาะเบราว์เซอร์ไป `/drafter` โดยคง `/api/*` ให้ `.exe` รุ่นเดิมซิงค์ต่อได้, ปรับ `Sidebar.tsx`/`AppShell.tsx`/`/decision-intake`/`/cases/[id]` (`drafterIntegration.test.ts` 3/3, `gpc-drafter-web` 19/19, `next build` ผ่านทั้งคู่)
+
 - **มาตรฐานถ้อยคำทางศาลและความเป็นกลาง (Judicial Neutrality Standard) ทั้งระบบวิเคราะห์ AI และระบบช่วยนิติกร (`gpc-drafter-web`) (2026-12-25)**:
   - เพิ่ม `judicialStyleRules` + chunk `gpc-judicial-style-rules` ใน `deep-reasoning-kb.json`/`deepReasoningData.mjs`/`DeepReasoningKnowledgeBase.tsx`, กฎข้อ `๗.` ใน `ai.mjs` + อัปเดต `draftSection.ts`/`legalWordingReviewer.ts` ห้ามใช้ถ้อยคำไม่เป็นทางการหรือเชิงโต้แย้ง/กล่าวหา (`ด่างพร้อย`, `หักล้างได้ดังนี้`, `โดยอำเภอใจ`, `เอื้อประโยชน์แก่พวกพ้อง`, `ข้ออ้างลอย ๆ`, `แต่กลับ`), และเพิ่มตัวตรวจ **`JUDICIAL_TONE_RULES`** (`judicial_tone`) ใน `gpc-drafter-web` (`proofreader.ts`/`types.ts`/`DrafterWorkspace.tsx`/`draftComposer.ts`)
 

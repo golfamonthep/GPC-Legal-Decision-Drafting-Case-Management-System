@@ -1,7 +1,7 @@
-import DecisionIntakeClient from "@/components/decision-intake/DecisionIntakeClient";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default function DecisionIntakePage() {
-  return <DecisionIntakeClient />;
+export default function DecisionIntakeRedirectPage() {
+  redirect("/drafter");
 }

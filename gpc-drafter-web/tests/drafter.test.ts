@@ -1088,19 +1088,37 @@ test("Direct Open Access (v1.8.0): /login redirects to /, passwordless OFFICER s
   try {
     process.env.PORTAL_SYNC_TOKEN = "super-secret-v180-sync-token";
 
-    // 1. Web Portal Mode (VERCEL=1, LOCAL_OFFICER_MODE=0): no login gate, /login -> / (302)
+    // 1. Legacy Vercel Portal Mode (VERCEL=1, LOCAL_OFFICER_MODE=0): browser routes redirect 307 to unified Master /drafter,
+    //    while /api/* stays live (200) so already-distributed officer desktop `.exe` keep syncing uninterrupted!
     process.env.VERCEL = "1";
     process.env.LOCAL_OFFICER_MODE = "0";
 
     const loginRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/login?expired=1"));
-    assert.equal(loginRes.status, 302);
-    assert.equal(new URL(loginRes.headers.get("location") || "").pathname, "/");
+    assert.equal(loginRes.status, 307);
+    assert.equal(loginRes.headers.get("location"), "https://pmspc-pol-gen-wichean.vercel.app/drafter");
 
     const homeRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/"));
-    assert.equal(homeRes.status, 200);
+    assert.equal(homeRes.status, 307);
+    assert.equal(homeRes.headers.get("location"), "https://pmspc-pol-gen-wichean.vercel.app/drafter");
 
     const apiCasesRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/api/cases"));
     assert.equal(apiCasesRes.status, 200);
+
+    const apiSyncRes = proxy(new NextRequest("https://gpc-drafter-web.vercel.app/api/sync/push"));
+    assert.equal(apiSyncRes.status, 200);
+
+    // 1b. Local Officer Desktop Mode (non-Vercel): /login -> / (302) and / stays local (200)
+    delete process.env.VERCEL;
+    process.env.LOCAL_OFFICER_MODE = "1";
+    const localLoginRes = proxy(new NextRequest("http://127.0.0.1:3010/login"));
+    assert.equal(localLoginRes.status, 302);
+    assert.equal(new URL(localLoginRes.headers.get("location") || "").pathname, "/");
+    const localHomeRes = proxy(new NextRequest("http://127.0.0.1:3010/"));
+    assert.equal(localHomeRes.status, 200);
+
+    // Restore Vercel mode for subsequent web security assertions
+    process.env.VERCEL = "1";
+    process.env.LOCAL_OFFICER_MODE = "0";
 
     const webSession = await getActiveSession(new NextRequest("https://gpc-drafter-web.vercel.app/"));
     assert.equal(webSession.role, "OFFICER", "Web portal open session must be non-ADMIN");

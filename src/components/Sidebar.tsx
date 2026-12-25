@@ -23,7 +23,7 @@ import type { SessionUser } from "@/lib/auth/currentUser";
 import { hasPermission } from "@/lib/auth/permissions";
 import { OWNER_PHOTO } from "@/lib/owner";
 
-export const GPC_DRAFTER_PORTAL_URL = "https://gpc-drafter-web.vercel.app/";
+export const GPC_DRAFTER_PORTAL_URL = "/drafter";
 
 interface NavSubItem {
   name: string;
@@ -81,11 +81,14 @@ const navigationGroups: NavGroup[] = [
         ],
       },
       {
-        name: "ตรวจร่างนิติกร",
-        tooltip: "เปิดเว็บแยกตรวจรับฉบับร่างนิติกร (PDF → Word)",
-        href: GPC_DRAFTER_PORTAL_URL,
+        name: "จัดทำร่างคำวินิจฉัย",
+        tooltip: "เตรียมสำนวน PDF → OCR ตรวจคำผิด-ตัวเลข พรีวิว A4 และส่งออก Word (.docx) ในเว็บเดียว",
+        href: "/drafter",
         icon: FileCheck2,
-        external: true,
+        subItems: [
+          { name: "ทะเบียนงานร่าง", href: "/drafter?view=registry" },
+          { name: "คู่มือและที่มา", href: "/drafter?view=guide" },
+        ],
       },
     ],
   },

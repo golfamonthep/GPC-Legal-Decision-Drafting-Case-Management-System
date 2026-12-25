@@ -3,6 +3,7 @@ import "./globals.css";
 import "./tabler-scoped.css";
 import "./case-workspace.css";
 import "./theme-bentos.css";
+import "./drafter-workspace.css";
 import { AppShell } from "@/components/AppShell";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { getAuthMode } from "@/lib/auth/mvp-auth";

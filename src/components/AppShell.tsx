@@ -6,7 +6,7 @@ import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
 import type { SessionUser } from '@/lib/auth/currentUser';
 import { useRef, useState } from 'react';
-import { X, LayoutDashboard, Files, Scale, Library, Menu } from 'lucide-react';
+import { X, LayoutDashboard, Files, FileCheck2, Scale, Menu } from 'lucide-react';
 import { CaseDataRefresh } from './CaseDataRefresh';
 import { cn } from '@/lib/utils';
 import { hasPermission } from '@/lib/auth/permissions';
@@ -96,16 +96,16 @@ export function AppShell({ children, user, showInsecureModeBanner, initialCaseRe
             </Link>
           )}
           <Link
-            href="/library"
+            href="/drafter"
             className={cn(
               "flex flex-col items-center justify-center gap-0.5 py-1 px-2 text-[11px] font-medium transition-colors",
-              pathname?.startsWith("/library")
+              pathname?.startsWith("/drafter")
                 ? "text-[#c81e2b] dark:text-[#f87171] font-bold"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
             )}
           >
-            <Library className="h-5 w-5" />
-            <span>คลังกฎหมาย</span>
+            <FileCheck2 className="h-5 w-5" />
+            <span>ร่าง Word</span>
           </Link>
           <button
             type="button"

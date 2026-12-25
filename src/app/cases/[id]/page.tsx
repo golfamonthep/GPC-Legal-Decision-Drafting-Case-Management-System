@@ -202,9 +202,15 @@ export default async function CaseDetailPage({
           {hasPermission(user.role, 'EDIT_CASE') && <CaseDetailActions caseData={caseData} />}
           {hasPermission(user.role, 'USE_ANALYSIS') && (
             <Link href={'/analysis?case=' + encodeURIComponent(caseId)} className="inline-flex items-center rounded-md border border-teal-700 bg-white px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50">
-              ส่งเข้าวิเคราะห์และร่าง
+              ส่งเข้าวิเคราะห์ AI
             </Link>
           )}
+          <Link
+            href={'/drafter?fromCase=' + encodeURIComponent(caseId)}
+            className="inline-flex items-center rounded-md border border-[#991b1b] bg-red-50 px-3 py-2 text-sm font-semibold text-[#991b1b] hover:bg-red-100"
+          >
+            จัดทำร่าง (PDF → Word)
+          </Link>
           {caseData.oneDriveUrl && (
             <a
               href={caseData.oneDriveUrl}

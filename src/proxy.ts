@@ -19,10 +19,21 @@ function unauthorizedApiResponse() {
   );
 }
 
+function isPublicDrafterOrSyncPath(pathname: string): boolean {
+  return (
+    pathname === "/drafter" ||
+    pathname.startsWith("/drafter/") ||
+    pathname === "/decision-intake" ||
+    pathname.startsWith("/api/drafter/") ||
+    pathname.startsWith("/api/sync/") ||
+    pathname === "/api/health"
+  );
+}
+
 export default async function middleware(req: NextRequest, event: unknown) {
   const authMode = getAuthMode();
   const pathname = req.nextUrl.pathname;
-  if (pathname === "/api/registry/auto-sync") {
+  if (pathname === "/api/registry/auto-sync" || isPublicDrafterOrSyncPath(pathname)) {
     return NextResponse.next();
   }
   const isLoginPath = pathname.startsWith("/login");
@@ -78,7 +89,7 @@ export default async function middleware(req: NextRequest, event: unknown) {
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/health|api/registry/auto-sync|_next/static|_next/image|owner/|documents/|pdfjs/|favicon.ico).*)",
+    "/((?!api/auth|api/health|api/registry/auto-sync|api/drafter|api/sync|_next/static|_next/image|owner/|documents/|logo/|pdfjs/|garuda\\.png|brace-left\\.png|circle-mark\\.png|kpkt-logo\\.png|wichian-portrait\\.png|amonthep-portrait\\.jpg|favicon\\.ico|icon\\.png|apple-icon\\.png).*)",
   ],
 };
 

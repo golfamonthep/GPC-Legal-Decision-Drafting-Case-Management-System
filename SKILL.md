@@ -15,6 +15,11 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-25)
 
+- **รวมระบบจัดทำร่างคำวินิจฉัย (`gpc-drafter-web`) เข้าในเว็บมาสเตอร์ (`pmspc-pol-gen-wichean.vercel.app/drafter`) เบ็ดเสร็จในเว็บเดียว (เฟส 1) + สะพานซิงค์ `.exe` เดิมไม่สะดุด (2026-12-25)**:
+  - รวม `src/lib/drafter/*` (ใช้ `src/lib/export/thaiDocxPolish.ts` ร่วมกัน, แยก `DRAFTER_DATABASE_URL` ไม่ชน Prisma `DATABASE_URL`), `src/components/drafter/*` + `src/app/drafter-workspace.css` (ฝังใน `AppShell` ไร้ Sidebar ซ้อน), `src/app/drafter/page.tsx`, `/api/drafter/*`, `/api/sync/*`, `/api/health` และเปิดเข้า `/drafter` ตรงไม่ติดล็อกอินใน `src/proxy.ts`
+  - เชื่อม Private Vercel Blob เดิม (`store_pf0n6xVL4Hx4nhVe`) + `PORTAL_SYNC_TOKEN` แบบ Sensitive Secret เข้า Master (`prj_1464JqMMCxcK9krNehrJBXMh71hB`) เพื่อให้เห็นสำนวนเดิมทั้งหมดทันที; ปรับ `gpc-drafter-web/src/proxy.ts` ให้เบราว์เซอร์ Redirect `307` ไป `https://pmspc-pol-gen-wichean.vercel.app/drafter` แต่คง `/api/*` ไว้ให้ `.exe` `v1.9`–`v2.1.0` ซิงค์ได้ไม่ขาดตอน
+  - ปรับ `Sidebar.tsx` (`จัดทำร่างคำวินิจฉัย` → `/drafter`), `AppShell.tsx`, `/decision-intake` (redirect → `/drafter`), `/cases/[id]` (`จัดทำร่าง (PDF → Word)` → `/drafter?fromCase=<id>`) พร้อมฟิลด์เตรียมเฟส 2 (`masterCaseId`, `analysisJobId`, `verdictDirection`) (`drafterIntegration.test.ts` 3/3, `gpc-drafter-web` 19/19, `typecheck`/`eslint` 0, `next build` ผ่านทั้งคู่)
+
 - **มาตรฐานถ้อยคำทางศาลและความเป็นกลาง (Judicial Neutrality Standard) ครบทั้งระบบวิเคราะห์เชิงลึก AI และระบบช่วยนิติกร (`gpc-drafter-web`) (2026-12-25)**:
   - เพิ่ม `judicialStyleRules` + chunk `gpc-judicial-style-rules` ใน `deep-reasoning-kb.json`, `deepReasoningData.mjs`, `DeepReasoningKnowledgeBase.tsx` พร้อมปรับแม่แบบ `DEEP-APPT-001`–`002` และเพิ่มกฎข้อ `๗.` ใน `ai.mjs`, `draftSection.ts`, `legalWordingReviewer.ts` ใช้ภาษาราชการทางศาลที่เป็นกลาง ปราศจากคำไม่เป็นทางการ/เชิงโต้แย้ง/กล่าวหา (`ด่างพร้อย`, `หักล้างได้ดังนี้`, `หักล้างข้อต่อสู้`, `โดยอำเภอใจ`, `เอื้อประโยชน์แก่พวกพ้อง`, `ข้ออ้างลอย ๆ`, `แต่กลับ`)
   - เพิ่มตัวตรวจจับถ้อยคำไม่เป็นกลางทางศาล **`JUDICIAL_TONE_RULES`** (`type: "judicial_tone"`) ใน `gpc-drafter-web/src/lib/proofreader.ts`, `types.ts`, `DrafterWorkspace.tsx` และปรับโครงร่าง `draftComposer.ts` ให้นิติกรตรวจแก้ได้ทันทีและแก้งานน้อยที่สุด

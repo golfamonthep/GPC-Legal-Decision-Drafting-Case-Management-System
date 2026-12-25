@@ -1,0 +1,342 @@
+/* ==========================================================================
+   GPC Unified Drafter Workspace Styles (Scoped to .gpc-drafter-root)
+   Harmonizes cleanly with Master App Light/Dark Theme (data-theme) while
+   strictly preserving authentic white A4 paper ([data-a4-paper-sheet="true"]).
+   ========================================================================== */
+
+:root,
+html[data-theme="light"] {
+  --exec-canvas: #f8fafc;
+  --exec-surface: #ffffff;
+  --exec-surface-muted: #f1f5f9;
+  --exec-border: #e2e8f0;
+  --exec-border-strong: #cbd5e1;
+  --exec-ink: #09090b;
+  --exec-ink-secondary: #334155;
+  --exec-ink-muted: #64748b;
+  --exec-red-top: #d62839;
+  --exec-red-bottom: #991b1b;
+  --exec-red-deep: #7f1d1d;
+}
+
+html[data-theme="dark"] {
+  --exec-canvas: #0a0a0c;
+  --exec-surface: #121215;
+  --exec-surface-muted: #18181d;
+  --exec-border: rgba(255, 255, 255, 0.1);
+  --exec-border-strong: rgba(255, 255, 255, 0.16);
+  --exec-ink: #f8fafc;
+  --exec-ink-secondary: #cbd5e1;
+  --exec-ink-muted: #94a3b8;
+  --exec-red-top: #dc2626;
+  --exec-red-bottom: #991b1b;
+  --exec-red-deep: #7f1d1d;
+}
+
+.gpc-drafter-root .font-thai-doc {
+  font-family: "TH SarabunPSK", "TH Sarabun New", "TH SarabunIT๙", "Sarabun", serif;
+}
+
+/* Executive Soft White / Dark Obsidian Bento Card */
+.gpc-drafter-root .exec-card {
+  background-color: var(--exec-surface);
+  border: 1px solid var(--exec-border);
+  border-radius: 1.5rem;
+  box-shadow:
+    0 4px 20px -2px rgba(15, 23, 42, 0.05),
+    0 2px 6px -1px rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="dark"] .gpc-drafter-root .exec-card {
+  box-shadow:
+    0 10px 30px -4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Selected / Drag-Over 6-Slot Document Card */
+.gpc-drafter-root .exec-slot-active {
+  background-color: #fef2f2 !important;
+  border-color: #b91c1c !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .exec-slot-active {
+  background:
+    linear-gradient(180deg, rgba(185, 28, 28, 0.22) 0%, rgba(18, 18, 21, 0.96) 100%) !important;
+  border-color: rgba(248, 113, 113, 0.65) !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(248, 113, 113, 0.25) !important;
+}
+
+/* Signature Police Red Gradient Pill */
+.gpc-drafter-root .exec-red-pill {
+  background-image: linear-gradient(180deg, #d62839 0%, #991b1b 100%);
+  color: #ffffff !important;
+  box-shadow: 0 5px 16px rgba(185, 28, 28, 0.34);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gpc-drafter-root .exec-red-pill:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 7px 20px rgba(185, 28, 28, 0.44);
+}
+
+.gpc-drafter-root .exec-red-pill:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Floating Capsule Navigation Container */
+.gpc-drafter-root .exec-capsule {
+  background-color: var(--exec-surface);
+  border: 1px solid var(--exec-border);
+  border-radius: 9999px;
+  padding: 0.35rem;
+  box-shadow:
+    0 8px 28px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="dark"] .gpc-drafter-root .exec-capsule {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+/* 3D Fanned Executive Insight Cards */
+.gpc-drafter-root .exec-insight-front {
+  background:
+    radial-gradient(65% 55% at 50% 100%, rgba(185, 28, 28, 0.08) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    -8px 16px 34px rgba(15, 23, 42, 0.08),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.gpc-drafter-root .exec-insight-back {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="dark"] .gpc-drafter-root .exec-insight-front {
+  background:
+    radial-gradient(65% 55% at 50% 100%, rgba(185, 28, 28, 0.32) 0%, rgba(18, 18, 21, 0) 100%),
+    linear-gradient(180deg, #17171c 0%, #111115 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    -12px 18px 38px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="dark"] .gpc-drafter-root .exec-insight-back {
+  background:
+    radial-gradient(60% 50% at 50% 100%, rgba(185, 28, 28, 0.16) 0%, rgba(18, 18, 21, 0) 100%),
+    linear-gradient(180deg, #141418 0%, #0e0e11 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* Responsive Review 3-Pane Auditor */
+.gpc-drafter-root .review-panes > div {
+  min-width: 0;
+}
+@media (min-width: 80rem) and (max-width: 95.999rem) {
+  .gpc-drafter-root .review-panes > :last-child {
+    grid-column: 1 / -1;
+    height: auto;
+    min-height: 14rem;
+    max-height: 55vh;
+  }
+}
+
+/* Elevated Modal Polish inside Drafter */
+.gpc-drafter-root [role="dialog"] > div:first-child {
+  border-radius: 1.5rem;
+  border: 1px solid var(--exec-border);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme="dark"] .gpc-drafter-root [role="dialog"] > div:first-child {
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* ==========================================================================
+   Scoped Dark Mode Harmonization (Strict A4 White Paper Preservation)
+   ========================================================================== */
+
+html[data-theme="dark"] .gpc-drafter-root,
+html[data-theme="dark"] .gpc-drafter-root .bg-\[\#f8fafc\] {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-white:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-white\/95:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-white\/90:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: #121215 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-50\/60:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-50\/70:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-50\/80:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-50\/90:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-stone-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-\[\#faf8f8\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: #17171c !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-stone-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-stone-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: #202028 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-red-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-red-50\/40:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-red-50\/70:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-red-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-\[\#fbf2f3\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-\[\#fbf5f6\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-\[\#f6e3e6\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: rgba(185, 28, 28, 0.16) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-emerald-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-emerald-50\/40:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-emerald-50\/80:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-emerald-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-50\/60:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-50\/70:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-50\/80:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-amber-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-sky-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-blue-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-blue-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .bg-indigo-50:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  background-color: rgba(56, 189, 248, 0.15) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .bg-slate-600 {
+  background-color: #16181f !important;
+}
+
+/* High-Contrast Typography in Dark Mode (never touches A4 white paper!) */
+html[data-theme="dark"] .gpc-drafter-root .text-\[\#09090b\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-slate-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-stone-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-slate-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-stone-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-slate-700:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-stone-700:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-slate-600:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-stone-600:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-slate-500:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-stone-500:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #a1a1aa !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-\[\#7b1120\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-\[\#991b1b\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-\[\#7f1d1d\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-\[\#b91c1c\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-red-700:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-red-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-red-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-emerald-700:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-emerald-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-emerald-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-emerald-950:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-amber-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-amber-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-amber-950:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .text-sky-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-sky-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-blue-800:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .text-indigo-900:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .border-slate-100:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-slate-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-slate-200\/80:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-slate-200\/90:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-slate-300:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-stone-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-stone-300:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  border-color: rgba(255, 255, 255, 0.11) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .border-red-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-red-200\/80:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-red-300:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-\[\#7b1120\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-\[\#b91c1c\]:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  border-color: rgba(248, 113, 113, 0.36) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .border-emerald-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  border-color: rgba(52, 211, 153, 0.3) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .border-amber-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-amber-300:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  border-color: rgba(251, 191, 36, 0.32) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .border-sky-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *),
+html[data-theme="dark"] .gpc-drafter-root .border-indigo-200:not([data-a4-paper-sheet="true"]):not([data-a4-paper-sheet="true"] *) {
+  border-color: rgba(96, 165, 250, 0.3) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.bg-transparent),
+html[data-theme="dark"] .gpc-drafter-root select,
+html[data-theme="dark"] .gpc-drafter-root textarea {
+  background-color: #17171c !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root input.bg-transparent {
+  background-color: transparent !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .hover\:bg-slate-50:hover,
+html[data-theme="dark"] .gpc-drafter-root .hover\:bg-slate-100:hover,
+html[data-theme="dark"] .gpc-drafter-root .hover\:bg-stone-50:hover,
+html[data-theme="dark"] .gpc-drafter-root .hover\:bg-stone-100:hover {
+  background-color: #202028 !important;
+}
+
+html[data-theme="dark"] .gpc-drafter-root .hover\:bg-red-50:hover {
+  background-color: rgba(185, 28, 28, 0.24) !important;
+}
+
+/* Strictly protect A4 official paper sheet even in Master Dark Mode */
+[data-a4-paper-sheet="true"] {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+}
