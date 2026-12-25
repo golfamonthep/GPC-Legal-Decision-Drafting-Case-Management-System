@@ -1,7 +1,6 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-import Image from "next/image";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth/requirePermission";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -9,24 +8,9 @@ import { getUnifiedDashboardData } from "@/lib/dashboard/data";
 import { parseDashboardFilters } from "@/lib/dashboard/metrics";
 import { RegistryOverview } from "@/components/dashboard/RegistryOverview";
 import { DashboardInteractiveHub } from "@/components/dashboard/DashboardInteractiveHub";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { DashboardRefreshButton } from "@/components/dashboard/DashboardRefreshButton";
-import {
-  OWNER_EMBLEM,
-  OWNER_NAME,
-  OWNER_ORG_TH,
-  OWNER_PHOTO,
-  OWNER_ROLE,
-} from "@/lib/owner";
-import {
-  RefreshCw,
-  Scale,
-  Zap,
-  ChevronsRight,
-  Settings,
-  ExternalLink,
-} from "lucide-react";
-import { GPC_DRAFTER_PORTAL_URL } from "@/components/Sidebar";
+import { OWNER_NAME, OWNER_ROLE } from "@/lib/owner";
+import { Zap, ChevronsRight } from "lucide-react";
 
 const number = new Intl.NumberFormat("th-TH");
 const pctFormat = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 1 });
@@ -96,39 +80,16 @@ export default async function DashboardPage({
   return (
     <div className="min-h-full bg-[#0a0a0c] px-3 py-5 text-white sm:px-6 sm:py-6 xl:px-8">
       <div className="mx-auto max-w-[1560px] space-y-7">
-        {/* CYBER Header: Top Capsule Bar + Clean Hero Row */}
-        <header className="space-y-7 pt-1">
-          {/* Top Row: Brand Left + Capsule Nav Center + Circular Icons & Cutout Avatar Right */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            {/* Left Brand: Official GPC Emblem + Owner Name & Role */}
-            <Link href="/dashboard" className="flex items-center gap-3 group transition-opacity hover:opacity-95">
-              <div className="relative h-11 w-11 shrink-0">
-                <Image
-                  src={OWNER_EMBLEM}
-                  alt="ตราสัญลักษณ์ ก.พ.ค.ตร."
-                  fill
-                  sizes="44px"
-                  className="object-contain"
-                  priority
-                />
-              </div>
-              <div>
-                <p className="text-sm font-bold leading-tight text-white sm:text-base">
-                  {OWNER_NAME}
-                </p>
-                <p className="mt-0.5 text-xs font-medium text-zinc-400">
-                  {OWNER_ROLE}
-                </p>
-              </div>
-            </Link>
-
-            {/* Center Floating Capsule Navigation (Only active pill in Police Red) */}
+        {/* Clean Dashboard Header: Single Filter Capsule + Refresh + Hero Row */}
+        <header className="space-y-6 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Single Purpose Filter Capsule (No duplicated nav links or dropdowns) */}
             <nav
-              aria-label="ไปยังทะเบียน"
-              className="flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-[#121215] p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+              aria-label="กรองประเภทสำนวน"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-[#121215] p-1 shadow-[0_6px_22px_rgba(0,0,0,0.45)]"
             >
               {[
-                { key: "all", label: "Dashboard" },
+                { key: "all", label: "ทั้งหมด" },
                 { key: "complaint", label: "เรื่องร้องทุกข์" },
                 { key: "appeal", label: "เรื่องอุทธรณ์" },
               ].map((pill) => {
@@ -147,81 +108,10 @@ export default async function DashboardPage({
                   </Link>
                 );
               })}
-              {sections.map((section) => (
-                <a
-                  key={section.title}
-                  href={section.accent === "teal" ? "#registry-complaint" : "#registry-appeal"}
-                  className="hidden md:inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
-                >
-                  <span>สารบบ{section.title}</span>
-                  <span className="text-[11px] font-semibold tabular-nums text-zinc-300">
-                    ({number.format(section.snapshot.kpis.active)})
-                  </span>
-                </a>
-              ))}
-              {canUseAnalysis && (
-                <Link
-                  href="/analysis"
-                  className="hidden lg:inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
-                >
-                  <span>วิเคราะห์ AI</span>
-                </Link>
-              )}
-              <a
-                href={GPC_DRAFTER_PORTAL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden xl:inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white"
-              >
-                <span>ฉบับร่างนิติกร (Word)</span>
-                <ExternalLink size={12} aria-hidden="true" />
-              </a>
             </nav>
 
-            {/* Right: Filter Form + Circular Action Icons + Person-Only Cutout Avatar on Police Red */}
-            <div className="flex items-center gap-2.5">
-              <form action="/dashboard" className="hidden sm:flex items-center gap-1.5">
-                <label className="sr-only" htmlFor="dashboard-type-select">
-                  ประเภททะเบียน
-                </label>
-                <select
-                  id="dashboard-type-select"
-                  name="type"
-                  defaultValue={filters.type}
-                  aria-label="ประเภททะเบียน"
-                  className="rounded-full border border-white/10 bg-[#121215] px-3 py-1.5 text-xs font-medium text-zinc-300 focus-visible:outline-2 focus-visible:outline-[#c81e2b]"
-                >
-                  <option value="all">ร้องทุกข์และอุทธรณ์</option>
-                  <option value="complaint">ร้องทุกข์</option>
-                  <option value="appeal">อุทธรณ์</option>
-                </select>
-                <button className="rounded-full border border-white/10 bg-[#18181d] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#222228]">
-                  แสดงผล
-                </button>
-              </form>
-              <ThemeToggle />
+            <div className="flex items-center gap-2">
               <DashboardRefreshButton />
-              {canUseAnalysis && (
-                <Link
-                  href="/analysis"
-                  title="ระบบวิเคราะห์และร่างคำวินิจฉัย"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#121215] text-zinc-300 transition hover:border-white/20 hover:text-white"
-                >
-                  <Settings size={15} aria-hidden="true" />
-                </Link>
-              )}
-              <div
-                title={`${OWNER_NAME} ${OWNER_ROLE}`}
-                className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white/20"
-              >
-                <Image
-                  src={OWNER_PHOTO}
-                  alt={OWNER_NAME}
-                  fill
-                  sizes="48px"
-                  className="rounded-full object-cover object-[50%_15%]"
-                />
-              </div>
             </div>
           </div>
 

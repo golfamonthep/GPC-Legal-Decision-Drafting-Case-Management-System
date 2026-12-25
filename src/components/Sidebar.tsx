@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,12 +16,12 @@ import {
   Users,
   FileCheck2,
   ExternalLink,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/currentUser";
 import { hasPermission } from "@/lib/auth/permissions";
 import { OWNER_PHOTO } from "@/lib/owner";
-import { ThemeToggle } from "./ThemeToggle";
 
 export const GPC_DRAFTER_PORTAL_URL = "https://gpc-drafter-web.vercel.app/";
 
@@ -31,7 +32,7 @@ interface NavSubItem {
 
 interface NavItem {
   name: string;
-  subtitle?: string;
+  tooltip: string;
   href: string;
   icon: LucideIcon;
   external?: boolean;
@@ -46,87 +47,77 @@ interface NavGroup {
 
 const navigationGroups: NavGroup[] = [
   {
-    label: "ภาพรวมและทะเบียนคุมสำนวน",
+    label: "งานพิจารณาสำนวน",
     items: [
       {
-        name: "ภาพรวมแดชบอร์ด",
-        subtitle: "สถิติและสถานะสำนวนทั้งหมด",
+        name: "แดชบอร์ด",
+        tooltip: "สถิติและภาพรวมสถานะสำนวนทั้งหมด",
         href: "/dashboard",
         icon: LayoutDashboard,
       },
       {
-        name: "ทะเบียนสำนวนคดีทั้งหมด",
-        subtitle: "ค้นหาและดูรายละเอียดเรื่องร้องทุกข์–อุทธรณ์",
+        name: "ทะเบียนสำนวน",
+        tooltip: "ค้นหาและดูรายละเอียดเรื่องร้องทุกข์–อุทธรณ์ทั้งหมด",
         href: "/cases",
         icon: Files,
       },
       {
-        name: "ค้นหารายชื่อและประวัติคดี",
-        subtitle: "ตรวจสอบชื่อบุคคลและข้อมูลเบื้องต้น",
+        name: "ค้นหาบุคคล",
+        tooltip: "ตรวจสอบชื่อบุคคลและประวัติคดีเบื้องต้น",
         href: "/person-search",
         icon: UserSearch,
         permission: "USE_ANALYSIS",
       },
-    ],
-  },
-  {
-    label: "จัดทำร่างและวิเคราะห์คำวินิจฉัย",
-    items: [
       {
-        name: "ตรวจรับฉบับร่างนิติกร (PDF → Word)",
-        subtitle: "เปิดเว็บแยก · รับร่างจากเครื่องนิติกร · โหลด Word",
-        href: GPC_DRAFTER_PORTAL_URL,
-        icon: FileCheck2,
-        external: true,
-      },
-      {
-        name: "วิเคราะห์สำนวนและร่างคำวินิจฉัย (AI)",
-        subtitle: "ช่วยวิเคราะห์ข้อเท็จจริงและข้อกฎหมาย",
+        name: "วิเคราะห์ AI",
+        tooltip: "วิเคราะห์สำนวนและร่างคำวินิจฉัยด้วย AI",
         href: "/analysis",
         icon: Scale,
         permission: "USE_ANALYSIS",
         subItems: [
-          { name: "๑. ร้องทุกข์ — ระดับนายพล (ผบก. ขึ้นไป)", href: "/analysis?tier=general" },
-          { name: "๒. ร้องทุกข์ — ระดับ รอง ผบก.–สว.", href: "/analysis?tier=sub_general" },
-          { name: "๓. อุทธรณ์ — วินัย / ออกจากราชการ", href: "/analysis?tier=discipline_appeal" },
+          { name: "ร้องทุกข์ · ระดับนายพล", href: "/analysis?tier=general" },
+          { name: "ร้องทุกข์ · รอง ผบก.–สว.", href: "/analysis?tier=sub_general" },
+          { name: "อุทธรณ์ · วินัย / ออกราชการ", href: "/analysis?tier=discipline_appeal" },
         ],
+      },
+      {
+        name: "ตรวจร่างนิติกร",
+        tooltip: "เปิดเว็บแยกตรวจรับฉบับร่างนิติกร (PDF → Word)",
+        href: GPC_DRAFTER_PORTAL_URL,
+        icon: FileCheck2,
+        external: true,
       },
     ],
   },
   {
-    label: "คลังกฎหมายและนำเข้าข้อมูล",
+    label: "ข้อมูลและระบบ",
     items: [
       {
-        name: "คลังกฎหมายและระเบียบ ก.พ.ค.ตร.",
-        subtitle: "พ.ร.บ.ตำรวจ กฎ ก.ตร. และฐานคิดวิเคราะห์เชิงลึก",
+        name: "คลังกฎหมาย",
+        tooltip: "พ.ร.บ.ตำรวจ กฎ ก.ตร. และฐานคิดวิเคราะห์เชิงลึก",
         href: "/library",
         icon: Library,
         subItems: [
-          { name: "ฐานคิดวิเคราะห์เชิงลึก (Deep Learning)", href: "/library?tab=deep-reasoning" },
+          { name: "ฐานคิดวิเคราะห์เชิงลึก", href: "/library?tab=deep-reasoning" },
         ],
       },
       {
-        name: "นำเข้าทะเบียนคดี (Excel)",
-        subtitle: "อัปโหลดไฟล์ทะเบียนคุมเพื่ออัปเดตข้อมูล",
+        name: "นำเข้า Excel",
+        tooltip: "อัปโหลดไฟล์ทะเบียนคุมคดีเพื่ออัปเดตข้อมูล",
         href: "/registry/import",
         icon: Upload,
         permission: "IMPORT_REGISTRY",
       },
-    ],
-  },
-  {
-    label: "จัดการระบบ",
-    items: [
       {
-        name: "จัดการบัญชีผู้ใช้งาน",
-        subtitle: "เพิ่ม–แก้ไขสิทธิ์ผู้เข้าใช้งานระบบ",
+        name: "ผู้ใช้งาน",
+        tooltip: "จัดการบัญชีและสิทธิ์ผู้เข้าใช้งานระบบ",
         href: "/admin/users",
         icon: Users,
         permission: "MANAGE_USERS",
       },
       {
-        name: "ตั้งค่าและสถานะระบบ",
-        subtitle: "ตรวจสอบการเชื่อมต่อและระบบหลังบ้าน",
+        name: "ตั้งค่าระบบ",
+        tooltip: "ตรวจสอบสถานะการเชื่อมต่อและระบบหลังบ้าน",
         href: "/admin/system",
         icon: Settings,
         permission: "VIEW_ADMIN_CONSOLE",
@@ -138,30 +129,31 @@ const navigationGroups: NavGroup[] = [
 export function Sidebar({ user, onNavigate }: { user: SessionUser | null; onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [openSubs, setOpenSubs] = useState<Record<string, boolean>>({});
 
   return (
-    <div className="flex grow flex-col gap-y-4 overflow-y-auto border-r border-white/[0.08] bg-[#0a0a0c] px-4 pb-4 pt-5 text-white">
+    <div className="flex grow flex-col gap-y-5 overflow-y-auto border-r border-white/[0.08] bg-[#0a0a0c] px-3.5 pb-4 pt-5 text-white">
       <Link
         href="/dashboard"
         prefetch={true}
         onMouseEnter={() => router.prefetch("/dashboard")}
         onClick={onNavigate}
-        className="group relative flex shrink-0 items-center gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215] p-3 transition-colors hover:border-white/20"
+        className="group relative flex shrink-0 items-center gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215] p-2.5 transition-colors hover:border-white/20"
       >
-        <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white/20">
-          <Image src={OWNER_PHOTO} alt="" fill sizes="96px" className="rounded-full object-cover object-[50%_15%]" />
+        <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[#991b1b] ring-2 ring-white/20">
+          <Image src={OWNER_PHOTO} alt="" fill sizes="80px" className="rounded-full object-cover object-[50%_15%]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block whitespace-nowrap text-sm font-bold leading-5 text-white" style={{ whiteSpace: "nowrap" }}>
+          <span className="block whitespace-nowrap text-[13px] font-bold leading-5 text-white">
             พล.ต.อ.วิเชียร พจน์โพธิ์ศรี
           </span>
-          <span className="mt-0.5 block whitespace-nowrap text-xs font-medium text-zinc-400">
+          <span className="block whitespace-nowrap text-[11px] font-medium text-zinc-400">
             กรรมการ ก.พ.ค.ตร.
           </span>
         </span>
       </Link>
 
-      <nav aria-label="เมนูหลัก" className="mt-0.5 flex flex-1 flex-col">
+      <nav aria-label="เมนูหลัก" className="flex flex-1 flex-col">
         <div className="flex flex-1 flex-col gap-y-5">
           {navigationGroups.map((group) => {
             const visibleItems = group.items.filter(
@@ -171,7 +163,7 @@ export function Sidebar({ user, onNavigate }: { user: SessionUser | null; onNavi
 
             return (
               <div key={group.label}>
-                <div className="mb-1.5 px-2.5 text-[11px] font-bold tracking-wide text-zinc-500">
+                <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-zinc-500">
                   {group.label}
                 </div>
                 <ul role="list" className="space-y-1">
@@ -190,85 +182,90 @@ export function Sidebar({ user, onNavigate }: { user: SessionUser | null; onNavi
                             href={item.href}
                             target="_blank"
                             rel="noopener noreferrer"
+                            title={item.tooltip}
                             onClick={onNavigate}
-                            className="group flex items-start gap-x-2.5 rounded-2xl border border-white/[0.08] bg-[#121215] px-3 py-2.5 text-sm font-semibold text-white transition-all hover:border-[#c81e2b]/60 hover:bg-white/[0.04]"
+                            className="group flex h-10 items-center gap-x-2.5 rounded-xl px-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-white/[0.05] hover:text-white"
                           >
                             <item.icon
-                              className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#c81e2b]"
+                              className="h-4 w-4 shrink-0 text-[#c81e2b]"
                               aria-hidden="true"
                             />
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-center justify-between gap-1.5 leading-snug">
-                                <span className="truncate">{item.name}</span>
-                                <ExternalLink
-                                  className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                                  aria-hidden="true"
-                                />
-                              </span>
-                              {item.subtitle ? (
-                                <span className="mt-0.5 block text-[11px] font-normal leading-tight text-zinc-400">
-                                  {item.subtitle}
-                                </span>
-                              ) : null}
-                            </span>
+                            <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                            <ExternalLink
+                              className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-zinc-300"
+                              aria-hidden="true"
+                            />
                           </a>
                         </li>
                       );
                     }
 
+                    const hasSubItems = Boolean(item.subItems && item.subItems.length > 0);
+                    const isSubOpen = hasSubItems && (isActive || Boolean(openSubs[item.href]));
+
                     return (
                       <li key={item.name}>
-                        <Link
-                          href={item.href}
-                          prefetch={true}
-                          onMouseEnter={() => router.prefetch(item.href)}
-                          onClick={onNavigate}
-                          aria-current={isActive ? "page" : undefined}
-                          className={cn(
-                            isActive
-                              ? "bg-gradient-to-b from-[#d62839] to-[#991b1b] text-white shadow-[0_4px_14px_rgba(185,28,28,0.4)]"
-                              : "text-zinc-400 hover:bg-white/[0.04] hover:text-white",
-                            "group flex items-start gap-x-2.5 rounded-2xl px-3 py-2 text-sm leading-5 font-medium transition-all",
-                          )}
-                        >
-                          <item.icon
+                        <div className="flex items-center gap-1">
+                          <Link
+                            href={item.href}
+                            prefetch={true}
+                            title={item.tooltip}
+                            onMouseEnter={() => router.prefetch(item.href)}
+                            onClick={onNavigate}
+                            aria-current={isActive ? "page" : undefined}
                             className={cn(
-                              isActive ? "text-white text-on-accent" : "text-zinc-500 group-hover:text-zinc-200",
-                              "mt-0.5 h-4.5 w-4.5 shrink-0",
+                              isActive
+                                ? "bg-gradient-to-b from-[#d62839] to-[#991b1b] text-white shadow-[0_4px_14px_rgba(185,28,28,0.4)]"
+                                : "text-zinc-400 hover:bg-white/[0.05] hover:text-white",
+                              "group flex h-10 min-w-0 flex-1 items-center gap-x-2.5 rounded-xl px-3 text-sm font-medium transition-all",
                             )}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1">
+                          >
+                            <item.icon
+                              className={cn(
+                                isActive ? "text-white text-on-accent" : "text-zinc-500 group-hover:text-zinc-200",
+                                "h-4 w-4 shrink-0",
+                              )}
+                              aria-hidden="true"
+                            />
                             <span
                               className={cn(
-                                "block leading-snug font-semibold",
-                                isActive ? "text-white text-on-accent" : "",
+                                "min-w-0 flex-1 truncate",
+                                isActive ? "font-semibold text-white text-on-accent" : "",
                               )}
                             >
                               {item.name}
                             </span>
-                            {item.subtitle ? (
-                              <span
+                          </Link>
+                          {hasSubItems ? (
+                            <button
+                              type="button"
+                              aria-label={isSubOpen ? `ซ่อนหมวดย่อย${item.name}` : `แสดงหมวดย่อย${item.name}`}
+                              aria-expanded={isSubOpen}
+                              onClick={() =>
+                                setOpenSubs((prev) => ({ ...prev, [item.href]: !isSubOpen }))
+                              }
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+                            >
+                              <ChevronDown
                                 className={cn(
-                                  "mt-0.5 block text-[11px] font-normal leading-tight",
-                                  isActive ? "text-white/85 text-on-accent" : "text-zinc-400",
+                                  "h-4 w-4 transition-transform duration-150",
+                                  isSubOpen ? "rotate-180" : "",
                                 )}
-                              >
-                                {item.subtitle}
-                              </span>
-                            ) : null}
-                          </span>
-                        </Link>
-                        {item.subItems && item.subItems.length > 0 ? (
-                          <ul role="list" className="mt-1 ml-6 space-y-0.5 border-l border-white/[0.12] pl-2.5">
-                            {item.subItems.map((sub) => (
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : null}
+                        </div>
+                        {hasSubItems && isSubOpen ? (
+                          <ul role="list" className="mt-1 ml-5 space-y-0.5 border-l border-white/[0.12] pl-2.5">
+                            {item.subItems!.map((sub) => (
                               <li key={sub.href}>
                                 <Link
                                   href={sub.href}
                                   prefetch={true}
                                   onMouseEnter={() => router.prefetch(sub.href)}
                                   onClick={onNavigate}
-                                  className="block rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+                                  className="block truncate rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
                                 >
                                   {sub.name}
                                 </Link>
@@ -286,12 +283,8 @@ export function Sidebar({ user, onNavigate }: { user: SessionUser | null; onNavi
         </div>
       </nav>
 
-      <div className="mt-auto border-t border-white/[0.08] pt-3.5 text-center text-xs leading-5 text-zinc-500">
-        <div className="mb-2.5 flex items-center justify-center">
-          <ThemeToggle showLabel className="w-full justify-center" />
-        </div>
-        <p className="font-semibold text-white">พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.</p>
-        <p className="text-zinc-400">ระบบบริหารสำนวนและวิเคราะห์คำวินิจฉัย</p>
+      <div className="mt-auto border-t border-white/[0.08] pt-3 text-center text-[11px] text-zinc-500">
+        ระบบบริหารสำนวน ก.พ.ค.ตร.
       </div>
     </div>
   );
