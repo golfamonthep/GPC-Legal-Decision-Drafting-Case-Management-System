@@ -227,4 +227,20 @@ test('Deep Reasoning KB includes DEEP-APPT-002 (Internal Audit / CGIA / Sec 90 w
   // Search retrieval for DEEP-APPT-002 legal concepts
   const cgiaHits = searchDeepReasoningKnowledge('CGIA วินัยการเงินการคลัง มาตรา 79 ตรวจสอบภายใน', 5);
   assert.ok(cgiaHits.some((h) => h.id === 'deep-law-fiscal-discipline-2561-sec-79' || h.id === 'deep-law-cgd-v104-2569-sec-4-3' || h.document_id === 'gpc-deep-002'));
+
+  // Judicial neutrality standard: KB rules, searchable chunk, and ZERO non-neutral terms inside decision templates
+  assert.ok(DEEP_REASONING_KB.methodology.judicialStyleRules);
+  assert.ok(DEEP_REASONING_KB.methodology.judicialStyleRules.avoidTerms.length >= 4);
+  const styleHits = searchDeepReasoningKnowledge('ด่างพร้อย หักล้าง ถ้อยคำทางศาล ความเป็นกลาง', 5);
+  assert.ok(styleHits.some((h) => h.id === 'gpc-judicial-style-rules'));
+  for (const d of DEEP_REASONING_KB.doctrines) {
+    const templateAll = `${d.decisionTemplates.paragraph1_law} ${d.decisionTemplates.paragraph2_analysis}`;
+    for (const banned of ['ด่างพร้อย', 'หักล้าง', 'อำเภอใจ', 'พวกพ้อง', 'เพียงลอย', 'แต่กลับ']) {
+      assert.equal(
+        templateAll.includes(banned),
+        false,
+        `Non-neutral judicial wording "${banned}" found in template ${d.code}`,
+      );
+    }
+  }
 });

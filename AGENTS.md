@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **มาตรฐานถ้อยคำทางศาลและความเป็นกลาง (Judicial Neutrality Standard) ทั้งระบบวิเคราะห์ AI และระบบช่วยนิติกร (`gpc-drafter-web`) (2026-12-25)**:
+  - เพิ่ม `judicialStyleRules` + chunk `gpc-judicial-style-rules` ใน `deep-reasoning-kb.json`/`deepReasoningData.mjs`/`DeepReasoningKnowledgeBase.tsx`, กฎข้อ `๗.` ใน `ai.mjs` + อัปเดต `draftSection.ts`/`legalWordingReviewer.ts` ห้ามใช้ถ้อยคำไม่เป็นทางการหรือเชิงโต้แย้ง/กล่าวหา (`ด่างพร้อย`, `หักล้างได้ดังนี้`, `โดยอำเภอใจ`, `เอื้อประโยชน์แก่พวกพ้อง`, `ข้ออ้างลอย ๆ`, `แต่กลับ`), และเพิ่มตัวตรวจ **`JUDICIAL_TONE_RULES`** (`judicial_tone`) ใน `gpc-drafter-web` (`proofreader.ts`/`types.ts`/`DrafterWorkspace.tsx`/`draftComposer.ts`)
+
 - **ยกระดับระบบวิเคราะห์ (`DEEP-APPT-002` + โครงสร้าง ๘ ขั้นตอน) + ระบบช่วยนิติกร (`gpc-drafter-web`) + อัปเกรด Word Thai OOXML แท้ทั้งสองระบบ (2026-12-25)**:
   - เพิ่ม `src/lib/export/thaiDocxPolish.ts` + `gpc-drafter-web/src/lib/thaiDocxPolish.ts` (Native Word `w:bidi="th-TH"`, `<w:cs/>`, `<w:applyBreakingRules/>`, `enableOpenTypeFeatures=1`, Thai/Latin split, ECMA-376 `widowControl`, atomic NBSP) เชื่อมเข้า `decisionDocxExport.ts`, `service.mjs`, `docxExporter.ts`; เพิ่ม `DEEP-APPT-002` (Zero-PII: พ.ร.บ.วินัยการเงินการคลังฯ ม.๗๙ + หลักเกณฑ์ กค. ฉ.๔ + ว ๑๐๔ CGIA + ยกเว้น ม.๙๐/ม.๘๓ + ม.๗๘(๓) vs ม.๗๘(๔) + ความเสมอภาค) เข้า `deep-reasoning-kb.json`/`deepReasoningData.mjs`/`engine.mjs`/`ai.mjs`/`DeepReasoningKnowledgeBase.tsx`/`Knowledge.jsx`; เพิ่ม `ข้อเท็จจริงรับฟังได้ว่า` และโครงร่าง ๘ ขั้นตอน + กฎตรวจคำผิด `ดุลพินิจ`/`เจตนารมณ์`/`ประสิทธิภาพ`/`กฎบัตร` ใน `gpc-drafter-web` (Main App 31/31 tests, `typecheck`/`eslint` 0, `next build` ผ่าน; `gpc-drafter-web` 19/19 tests, `typecheck` 0, `next build` ผ่าน)
 

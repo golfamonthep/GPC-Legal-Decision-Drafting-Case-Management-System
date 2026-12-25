@@ -3462,6 +3462,18 @@ export default function DrafterWorkspace() {
                             type="button"
                             onClick={() => setAuditSubTab("spelling")}
                             className={`rounded-full px-2.5 py-0.5 font-bold ${
+                              liveProofread.summary.judicial_tone > 0
+                                ? "bg-rose-100 text-rose-900"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            ถ้อยคำไม่เป็นกลางทางศาล{" "}
+                            {toThaiDigits(String(liveProofread.summary.judicial_tone))}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAuditSubTab("spelling")}
+                            className={`rounded-full px-2.5 py-0.5 font-bold ${
                               liveProofread.summary.digits > 0
                                 ? "bg-amber-100 text-amber-900"
                                 : "bg-emerald-100 text-emerald-800"
@@ -3833,6 +3845,7 @@ export default function DrafterWorkspace() {
                                       orthography: "อักขระ/สระ-วรรณยุกต์",
                                       ocr_noise: "อักขระปน OCR",
                                       typo: "คำสะกดผิด",
+                                      judicial_tone: "ถ้อยคำทางศาล/ความเป็นกลาง",
                                       sara_am: "สระอำแยกส่วน",
                                       duplicate: "คำซ้ำ",
                                       digits: "เลขอารบิก",

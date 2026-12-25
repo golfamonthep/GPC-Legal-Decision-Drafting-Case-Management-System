@@ -15,6 +15,10 @@ description: >-
 
 ### สรุปสถานะระบบล่าสุด (2026-12-25)
 
+- **มาตรฐานถ้อยคำทางศาลและความเป็นกลาง (Judicial Neutrality Standard) ครบทั้งระบบวิเคราะห์เชิงลึก AI และระบบช่วยนิติกร (`gpc-drafter-web`) (2026-12-25)**:
+  - เพิ่ม `judicialStyleRules` + chunk `gpc-judicial-style-rules` ใน `deep-reasoning-kb.json`, `deepReasoningData.mjs`, `DeepReasoningKnowledgeBase.tsx` พร้อมปรับแม่แบบ `DEEP-APPT-001`–`002` และเพิ่มกฎข้อ `๗.` ใน `ai.mjs`, `draftSection.ts`, `legalWordingReviewer.ts` ใช้ภาษาราชการทางศาลที่เป็นกลาง ปราศจากคำไม่เป็นทางการ/เชิงโต้แย้ง/กล่าวหา (`ด่างพร้อย`, `หักล้างได้ดังนี้`, `หักล้างข้อต่อสู้`, `โดยอำเภอใจ`, `เอื้อประโยชน์แก่พวกพ้อง`, `ข้ออ้างลอย ๆ`, `แต่กลับ`)
+  - เพิ่มตัวตรวจจับถ้อยคำไม่เป็นกลางทางศาล **`JUDICIAL_TONE_RULES`** (`type: "judicial_tone"`) ใน `gpc-drafter-web/src/lib/proofreader.ts`, `types.ts`, `DrafterWorkspace.tsx` และปรับโครงร่าง `draftComposer.ts` ให้นิติกรตรวจแก้ได้ทันทีและแก้งานน้อยที่สุด
+
 - **ยกระดับระบบวิเคราะห์เชิงลึก (`DEEP-APPT-002` + โครงสร้าง ๘ ขั้นตอน) + ระบบช่วยนิติกร (`gpc-drafter-web`) + อัปเกรด Word Native Thai OOXML ทั้งสองระบบ (2026-12-25)**:
   - เพิ่ม `src/lib/export/thaiDocxPolish.ts` และ `gpc-drafter-web/src/lib/thaiDocxPolish.ts` อัปเกรดการส่งออก Word `.docx` ทั้งหมด (`decisionDocxExport.ts`, `service.mjs`, `gpc-drafter-web/src/lib/docxExporter.ts`) ให้รองรับ Thai Complex Script แท้ของ Microsoft Word (`w:bidi="th-TH"`, `<w:cs/>`, `w:hint="cs"`, `<w:applyBreakingRules/>`, `enableOpenTypeFeatures=1`, แยก Thai/Latin run, จัดลำดับ `<w:widowControl/>` ตาม ECMA-376, และ atomic NBSP) แก้ปัญหาตัวอักษรยืดห่าง/สระลอย/เส้นหยักแดงเมื่อเปิดด้วย Word
   - เพิ่มฐานคิด **`DEEP-APPT-002`** (Zero-PII) และโครงสร้างคำวินิจฉัย ๘ ขั้นตอนลงใน `deep-reasoning-kb.json`, `deepReasoningData.mjs`, `engine.mjs`, `ai.mjs`, `DeepReasoningKnowledgeBase.tsx`, `Knowledge.jsx` ครอบคลุมการแต่งตั้งระดับ ผบช. หน่วยงานเฉพาะด้านตรวจสอบภายใน (พ.ร.บ.วินัยการเงินการคลังฯ ม.๗๙ + หลักเกณฑ์กระทรวงการคลัง ฉ.๔ ข้อ ๔/๕/๙/๑๓(๗) + หนังสือกรมบัญชีกลาง ว ๑๐๔ CGIA + ขอบเขตการขอยกเว้นคุณสมบัติ ม.๙๐/ม.๘๓ + ความต่าง ม.๗๘(๓) กับ ม.๗๘(๔) + ความเสมอภาคกลุ่มความรู้ความสามารถ) พร้อมแยกตรรกะจับคู่ไม่ให้ชนกับ `DEEP-APPT-001`

@@ -95,6 +95,11 @@ export interface DeepReasoningKb {
     citationFirewall?: string;
     stages: DeepReasoningStage[];
     decisionStructure8Stages?: string[];
+    judicialStyleRules?: {
+      principle: string;
+      avoidTerms: string[];
+      preferredTransitions: string[];
+    };
   };
   doctrines: DeepReasoningDoctrine[];
 }

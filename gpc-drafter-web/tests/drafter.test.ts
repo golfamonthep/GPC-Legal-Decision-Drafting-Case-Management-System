@@ -1808,6 +1808,20 @@ test("Native Thai Word OOXML, 8-Stage Official Decision Skeleton & Legal Proofre
   const fixed = applySafeFixes(typoSample, false);
   assert.equal(fixed.text, "การใช้ดุลพินิจขัดเจตนารมณ์และประสิทธิภาพตามกฎบัตรในคำวินิจฉัยและคำวินิจฉัย");
 
+  // 1b. Judicial neutrality & court-grade tone proofreader flags colloquial/adversarial wording without mutating verbatim quotes
+  const nonNeutralSample =
+    "ไม่มีประวัติด่างพร้อย มีเหตุผลหักล้างได้ดังนี้ การใช้ดุลพินิจโดยอำเภอใจเพื่อเอื้อประโยชน์แก่พวกพ้อง";
+  const tonePr = proofreadText(nonNeutralSample);
+  assert.equal(tonePr.summary.judicial_tone, 4);
+  assert.ok(tonePr.issues.some((i) => i.type === "judicial_tone" && i.found === "ด่างพร้อย"));
+  assert.ok(tonePr.issues.some((i) => i.type === "judicial_tone" && i.found === "หักล้างได้ดังนี้"));
+  assert.ok(tonePr.issues.some((i) => i.type === "judicial_tone" && i.found === "โดยอำเภอใจ"));
+  assert.ok(
+    tonePr.issues.some((i) => i.type === "judicial_tone" && i.found === "เอื้อประโยชน์แก่พวกพ้อง"),
+  );
+  // applySafeFixes must NOT silently rewrite quoted party allegations
+  assert.equal(applySafeFixes(nonNeutralSample, false).text, nonNeutralSample);
+
   // 2. Official 8-stage closing skeleton includes ข้อเท็จจริงรับฟังได้ว่า before meetingLine
   const sampleCase = makeSampleCase("case_native_thai_ooxml", {
     draftBlocks: [

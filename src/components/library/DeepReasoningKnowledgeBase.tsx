@@ -314,7 +314,7 @@ export default function DeepReasoningKnowledgeBase() {
                 </div>
                 <div className="pt-4 border-t border-slate-100 dark:border-white/10">
                   <div className="text-xs font-bold text-[#7B1120] dark:text-red-300 mb-1.5">
-                    พารากราฟที่ ๒ · วิเคราะห์ประเด็นปรับข้อเท็จจริงและหักล้างข้อกล่าวอ้าง
+                    พารากราฟที่ ๒ · วิเคราะห์ประเด็นปรับข้อเท็จจริงและอธิบายเหตุผลทางศาลอย่างเป็นกลาง
                   </div>
                   <p className="text-sm text-slate-800 dark:text-slate-200 leading-7 indent-8 whitespace-pre-wrap">
                     {doctrine.decisionTemplates.paragraph2_analysis}
@@ -492,6 +492,39 @@ export default function DeepReasoningKnowledgeBase() {
                   {step}
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {kb.methodology.judicialStyleRules && (
+          <div className="mt-3 rounded-xl bg-[#7B1120]/[0.03] dark:bg-red-950/20 border border-[#7B1120]/20 dark:border-red-900/40 p-3.5">
+            <div className="text-xs font-bold text-[#7B1120] dark:text-red-300">
+              มาตรฐานถ้อยคำทางศาลและความเป็นกลาง (Judicial Neutrality Standard)
+            </div>
+            <p className="mt-1 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+              {kb.methodology.judicialStyleRules.principle}
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+              <div className="rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10 p-2.5">
+                <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300 mb-1">
+                  ถ้อยคำที่ควรหลีกเลี่ยงและแนวทางปรับแก้
+                </div>
+                <ul className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed list-disc pl-4">
+                  {kb.methodology.judicialStyleRules.avoidTerms.map((term) => (
+                    <li key={term}>{term}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-lg bg-white dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10 p-2.5">
+                <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 mb-1">
+                  รูปแบบเชื่อมความและอธิบายเหตุผลทางศาลที่แนะนำ
+                </div>
+                <ul className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed list-disc pl-4">
+                  {kb.methodology.judicialStyleRules.preferredTransitions.map((tr) => (
+                    <li key={tr}>{tr}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         )}

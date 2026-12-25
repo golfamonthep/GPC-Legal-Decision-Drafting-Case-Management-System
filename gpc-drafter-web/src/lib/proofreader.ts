@@ -88,6 +88,90 @@ export const LEGAL_TYPO_RULES: Array<[string, string, string]> = [
   ["คำวิจฉัย", "คำวินิจฉัย", "ตก น หนู (คำวินิจฉัย)"],
 ];
 
+/**
+ * Advisory judicial-tone rules for ก.พ.ค.ตร. decision drafting:
+ * Flags colloquial, personal-opinion, adversarial, or accusatory wording so legal officers
+ * can replace them with dignified, neutral administrative-court language without altering
+ * verbatim OCR quotes automatically.
+ */
+export const JUDICIAL_TONE_RULES: Array<[string, string, string]> = [
+  [
+    "ด่างพร้อย",
+    "ไม่ปรากฏประวัติการกระทำผิดทางวินัยหรือข้อบกพร่องในการปฏิบัติหน้าที่",
+    "ถ้อยคำไม่เป็นทางการ ไม่เหมาะกับสำนวนคำวินิจฉัยทางศาล ควรระบุข้อเท็จจริงทางราชการโดยตรง",
+  ],
+  [
+    "หักล้างได้ดังนี้",
+    "เมื่อพิจารณาแล้วเห็นว่า (หรือนำความอธิบายเหตุผลโดยตรง)",
+    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้การอธิบายเหตุผลตามข้อเท็จจริงและข้อกฎหมายอย่างเป็นกลาง",
+  ],
+  [
+    "หักล้างข้อต่อสู้",
+    "พิจารณาอธิบายเหตุผลประกอบข้อชี้แจง",
+    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
+  ],
+  [
+    "หักล้างข้อกล่าวอ้าง",
+    "พิจารณาอธิบายเหตุผลประกอบข้อกล่าวอ้าง",
+    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
+  ],
+  [
+    "วินิจฉัยหักล้าง",
+    "พิจารณาวินิจฉัย",
+    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
+  ],
+  [
+    "โดยอำเภอใจ",
+    "โดยมิได้คำนึงถึงหลักเกณฑ์และเหตุผลอันสมควรตามกฎหมาย",
+    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุความไม่สอดคล้องกับหลักเกณฑ์อย่างเป็นกลาง",
+  ],
+  [
+    "ตามอำเภอใจ",
+    "โดยมิได้คำนึงถึงหลักเกณฑ์และเหตุผลอันสมควรตามกฎหมาย",
+    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุความไม่สอดคล้องกับหลักเกณฑ์อย่างเป็นกลาง",
+  ],
+  [
+    "โดยพลการ",
+    "โดยมิได้เป็นไปตามหลักเกณฑ์และขั้นตอนที่กฎหมายกำหนด",
+    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุข้อเท็จจริงและข้อกฎหมายอย่างเป็นกลาง",
+  ],
+  [
+    "เอื้อประโยชน์แก่พวกพ้อง",
+    "ไม่สอดคล้องกับหลักความเสมอภาคและระบบคุณธรรม",
+    "หลีกเลี่ยงถ้อยคำเชิงกล่าวหาที่เกินข้อเท็จจริงและพยานหลักฐานในสำนวน",
+  ],
+  [
+    "ข้ออ้างเพียงลอย ๆ",
+    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
+    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
+  ],
+  [
+    "ข้ออ้างลอย ๆ",
+    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
+    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
+  ],
+  [
+    "ข้ออ้างลอยๆ",
+    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
+    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
+  ],
+  [
+    "เพิกเฉยละเลย",
+    "ยังมิได้นำมาพิจารณาประกอบตามหลักเกณฑ์",
+    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือแสดงความเห็นส่วนตัวในคำวินิจฉัย",
+  ],
+  [
+    "ไม่นำพา",
+    "ยังมิได้คำนึงถึงหลักเกณฑ์ดังกล่าวอย่างครบถ้วน",
+    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือไม่เป็นทางการในคำวินิจฉัยทางศาล",
+  ],
+  [
+    "สะท้อนให้เห็นเป็นประจักษ์",
+    "แสดงให้เห็นว่า",
+    "ปรับระดับภาษาให้สุขุมเป็นกลางตามแบบแผนคำวินิจฉัยทางศาล",
+  ],
+];
+
 export function toThaiDigits(text: string): string {
   return String(text || "").replace(/[0-9]/g, (d) => THAI_DIGITS[Number(d)] || d);
 }
@@ -358,6 +442,7 @@ export function proofreadText(text: string): {
     ocr_noise: number;
     digits: number;
     duplicate: number;
+    judicial_tone: number;
   };
 } {
   const issues: ProofreadIssue[] = [];
@@ -373,6 +458,7 @@ export function proofreadText(text: string): {
         ocr_noise: 0,
         digits: 0,
         duplicate: 0,
+        judicial_tone: 0,
       },
     };
   }
@@ -511,6 +597,30 @@ export function proofreadText(text: string): {
     }
   }
 
+  // 2b. Judicial neutrality & court-grade tone advisory checks
+  const seenToneSpans = new Set<string>();
+  for (const [phrase, suggestion, reason] of JUDICIAL_TONE_RULES) {
+    let start = 0;
+    while (true) {
+      const idx = text.indexOf(phrase, start);
+      if (idx === -1) break;
+      const key = `${idx}:${idx + phrase.length}`;
+      if (!seenToneSpans.has(key)) {
+        seenToneSpans.add(key);
+        issues.push({
+          type: "judicial_tone",
+          severity: "warning",
+          found: phrase,
+          suggestion,
+          reason,
+          offset: idx,
+          context: text.slice(Math.max(0, idx - 22), Math.min(text.length, idx + phrase.length + 22)),
+        });
+      }
+      start = idx + phrase.length;
+    }
+  }
+
   // 3. Consecutive duplicated Thai words (excluding Thai digits)
   for (const m of text.matchAll(THAI_WORD_DUP_RE)) {
     const idx = m.index ?? 0;
@@ -548,10 +658,11 @@ export function proofreadText(text: string): {
   const orthoCount = issues.filter((i) => i.type === "orthography").length;
   const noiseCount = issues.filter((i) => i.type === "ocr_noise").length;
   const dupCount = issues.filter((i) => i.type === "duplicate").length;
+  const toneCount = issues.filter((i) => i.type === "judicial_tone").length;
   return {
     issues,
     summary: {
-      total: typoCount + saraCount + orthoCount + noiseCount + dupCount + totalArabic,
+      total: typoCount + saraCount + orthoCount + noiseCount + dupCount + toneCount + totalArabic,
       charCount: text.replace(/\s+/g, "").length,
       typo: typoCount,
       sara_am: saraCount,
@@ -559,6 +670,7 @@ export function proofreadText(text: string): {
       ocr_noise: noiseCount,
       digits: totalArabic,
       duplicate: dupCount,
+      judicial_tone: toneCount,
     },
   };
 }

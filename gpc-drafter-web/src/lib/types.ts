@@ -171,7 +171,7 @@ export interface NumericAuditItem {
 }
 
 export interface ProofreadIssue {
-  type: "sara_am" | "typo" | "duplicate" | "digits" | "orthography" | "ocr_noise";
+  type: "sara_am" | "typo" | "duplicate" | "digits" | "orthography" | "ocr_noise" | "judicial_tone";
   severity: "critical" | "warning";
   found: string;
   suggestion: string;
