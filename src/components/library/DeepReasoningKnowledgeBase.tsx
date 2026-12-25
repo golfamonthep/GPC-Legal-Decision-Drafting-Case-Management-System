@@ -85,17 +85,22 @@ export default function DeepReasoningKnowledgeBase() {
               </span>
             </div>
 
-            <a
-              href={doctrine.combinedPdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="รวมกฎหมายทั่วไป ๔ ฉบับ (แยก พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ และ กฎ ก.ตร. แต่งตั้งฯ พ.ศ. ๒๕๖๗ ออกเป็นไฟล์รายฉบับด้านล่าง)"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#7B1120] hover:bg-[#610d19] text-white shadow-sm transition-colors"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>เปิด PDF รวมกฎหมายทั่วไป ๔ ฉบับ ({doctrine.combinedPdfPages} หน้า)</span>
-              <ExternalLink className="h-3 w-3 opacity-80" />
-            </a>
+            {doctrine.combinedPdfUrl ? (
+              <a
+                href={doctrine.combinedPdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="รวมกฎหมายทั่วไป ๔ ฉบับ (แยก พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ และ กฎ ก.ตร. แต่งตั้งฯ พ.ศ. ๒๕๖๗ ออกเป็นไฟล์รายฉบับด้านล่าง)"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#7B1120] hover:bg-[#610d19] text-white shadow-sm transition-colors"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>
+                  {doctrine.combinedPdfLabel ||
+                    `เปิด PDF รวมกฎหมายทั่วไป ๔ ฉบับ (${doctrine.combinedPdfPages || 0} หน้า)`}
+                </span>
+                <ExternalLink className="h-3 w-3 opacity-80" />
+              </a>
+            ) : null}
           </div>
 
           <h2 className="mt-3 text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
@@ -207,16 +212,22 @@ export default function DeepReasoningKnowledgeBase() {
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
                           {law.extractedPages}
                         </span>
-                        <a
-                          href={law.pdfUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[#7B1120] dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                        >
-                          <FileText className="h-3.5 w-3.5" />
-                          <span>PDF ฉบับจริง</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {law.pdfUrl ? (
+                          <a
+                            href={law.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[#7B1120] dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span>PDF ฉบับจริง</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                            อ้างอิงราชกิจจาฯ / กค.
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -445,7 +456,7 @@ export default function DeepReasoningKnowledgeBase() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นแนวคิด, มาตรา (เช่น ม.๗๘, ม.๑๘๖, ม.๑๖)..."
+              placeholder="ค้นแนวคิด, มาตรา (เช่น ม.๗๘, ม.๙๐, ม.๗๙, CGIA)..."
               className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7B1120]/30"
             />
           </div>
@@ -466,6 +477,24 @@ export default function DeepReasoningKnowledgeBase() {
             </div>
           ))}
         </div>
+
+        {kb.methodology.decisionStructure8Stages && kb.methodology.decisionStructure8Stages.length > 0 && (
+          <div className="mt-3 rounded-xl bg-slate-50/80 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/10 p-3.5">
+            <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
+              โครงสร้างการจัดทำคำวินิจฉัยทางการ ก.พ.ค.ตร. (๘ ขั้นตอนมาตรฐาน)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {kb.methodology.decisionStructure8Stages.map((step) => (
+                <div
+                  key={step}
+                  className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 bg-white dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/10 rounded-lg p-2"
+                >
+                  {step}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Doctrines List */}

@@ -171,11 +171,21 @@ export function buildInitialFlowItems(preview: OfficialPreviewModel): A4FlowItem
 
   items.push({
     kind: "paragraph",
+    key: "closing-established-facts",
+    text: preview.closingSkeleton.establishedFactsPlaceholder,
+    continued: false,
+    splitAfter: false,
+    marginTopPx: 14,
+    marginBottomPx: 6,
+  });
+
+  items.push({
+    kind: "paragraph",
     key: "closing-meeting",
     text: preview.closingSkeleton.meetingLine,
     continued: false,
     splitAfter: false,
-    marginTopPx: 16,
+    marginTopPx: 8,
     marginBottomPx: 6,
   });
 

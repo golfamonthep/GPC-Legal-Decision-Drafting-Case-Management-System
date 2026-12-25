@@ -80,25 +80,37 @@ export const DEEP_REASONING_SOURCES = [
     title: 'พ.ร.ฎ.ว่าด้วยหลักเกณฑ์และวิธีการบริหารกิจการบ้านเมืองที่ดี พ.ศ. ๒๕๔๖ (กฤษฎีกา · หน้าแรก, ม.๖, ๙)',
     public_url: '/documents/laws/deep-reasoning/05-good-gov-2546-extract.pdf',
   },
+  {
+    filename: 'deep-reasoning-kb-2569.json',
+    sha256: 'deep-reasoning-kb-2569-v3',
+    page_count: 99,
+    role: 'active_source',
+    title: 'ฐานข้อมูลการคิดและการวิเคราะห์เชิงลึก ก.พ.ค.ตร. (รวมหลักกฎหมายวินัยการเงินการคลังฯ ม.๗๙, หลักเกณฑ์กระทรวงการคลังฯ ฉ.๔, ว ๑๐๔/๒๕๖๙ และแม่แบบคำวินิจฉัย)',
+  },
 ];
 
 function buildChunksFromKb(kb) {
   const chunks = [];
-  const skipCatalogDuplicates = new Set(['police-act-2565', 'ktr-appointment-2567']);
+  const skipCatalogDuplicates = new Set([
+    'police-act-2565',
+    'ktr-appointment-2567',
+    'kpkt-grievance-2567',
+  ]);
 
   for (const doctrine of kb.doctrines || []) {
-    // 1. Add verified statutory chunks for statutes NOT already in police-laws.json (Constitution, Admin Org, Admin Proc, Good Gov)
+    // 1. Add verified statutory chunks for statutes NOT already in police-laws.json (Constitution, Admin Org, Admin Proc, Good Gov, Fiscal Discipline, MOF IA Criteria, CGD Circular)
     for (const law of doctrine.statutoryHierarchy || []) {
       if (skipCatalogDuplicates.has(law.actId)) continue;
       for (const sec of law.sections || []) {
         const cleanSecId = String(sec.sectionArabic || '0').replace(/[^0-9a-zA-Z]+/g, '-');
+        const sourcePdf = law.pdfUrl ? path.basename(law.pdfUrl) : 'deep-reasoning-kb-2569.json';
         chunks.push({
           id: `deep-law-${law.actId}-sec-${cleanSecId}`,
           kind: 'law',
           role: 'law',
           document_id: law.actId,
-          source_pdf: path.basename(law.pdfUrl || '00-deep-001-combined-4-general-laws.pdf'),
-          public_url: law.pdfUrl,
+          source_pdf: sourcePdf,
+          public_url: law.pdfUrl || undefined,
           page: 1,
           section_num: sec.section,
           section_num_arabic: sec.sectionArabic,
@@ -116,14 +128,17 @@ function buildChunksFromKb(kb) {
     const risksText = (doctrine.riskChecks || [])
       .map((r, i) => `${i + 1}. [${r.severity}] ${r.title}: ${r.detail}`)
       .join('\n');
+    const doctrineSourcePdf = doctrine.combinedPdfUrl
+      ? path.basename(doctrine.combinedPdfUrl)
+      : 'deep-reasoning-kb-2569.json';
 
     chunks.push({
       id: `${doctrine.id}-reasoning-playbook`,
       kind: 'precedent',
       role: 'reference_only',
       document_id: doctrine.id,
-      source_pdf: '00-deep-001-combined-4-general-laws.pdf',
-      public_url: doctrine.combinedPdfUrl,
+      source_pdf: doctrineSourcePdf,
+      public_url: doctrine.combinedPdfUrl || undefined,
       page: 1,
       section_num: doctrine.code,
       section_num_arabic: '1',
@@ -138,8 +153,8 @@ function buildChunksFromKb(kb) {
         kind: 'precedent',
         role: 'reference_only',
         document_id: doctrine.id,
-        source_pdf: '00-deep-001-combined-4-general-laws.pdf',
-        public_url: doctrine.combinedPdfUrl,
+        source_pdf: doctrineSourcePdf,
+        public_url: doctrine.combinedPdfUrl || undefined,
         page: 1,
         section_num: `${doctrine.code}-TEMPLATE`,
         section_num_arabic: '2',
@@ -162,6 +177,8 @@ export function matchDeepReasoningDoctrines(textOrJob) {
           textOrJob?.title,
           textOrJob?.level,
           textOrJob?.rank_position,
+          textOrJob?.unit_name,
+          textOrJob?.account,
           textOrJob?.claim,
           textOrJob?.response,
           textOrJob?.issues,
@@ -171,21 +188,47 @@ export function matchDeepReasoningDoctrines(textOrJob) {
   const haystack = norm(raw);
   if (!haystack) return [];
 
+  const hasTopChiefSignal =
+    haystack.includes(norm('ผบ.ตร.')) ||
+    haystack.includes(norm('ผู้บัญชาการตำรวจแห่งชาติ')) ||
+    (haystack.includes(norm('รอง ผบ.ตร.')) && haystack.includes(norm('นายกรัฐมนตรี'))) ||
+    haystack.includes(norm('สนิทสนม')) ||
+    haystack.includes(norm('คุ้นเคย')) ||
+    haystack.includes(norm('ไม่เป็นกลาง')) ||
+    haystack.includes(norm('มาตรา 186')) ||
+    haystack.includes(norm('มาตรา 16'));
+
+  const hasAuditOrWaiverSignal =
+    haystack.includes(norm('ตรวจสอบภายใน')) ||
+    haystack.includes(norm('สตส.')) ||
+    haystack.includes(norm('cgia')) ||
+    haystack.includes(norm('คตส.ตร.')) ||
+    haystack.includes(norm('วินัยการเงินการคลัง')) ||
+    haystack.includes(norm('หลักเกณฑ์กระทรวงการคลัง')) ||
+    haystack.includes(norm('กรมบัญชีกลาง')) ||
+    haystack.includes(norm('ยกเว้นคุณสมบัติ')) ||
+    haystack.includes(norm('มาตรา 90')) ||
+    haystack.includes(norm('มาตรา 83')) ||
+    haystack.includes(norm('กลุ่มความรู้ความสามารถ'));
+
   const matched = [];
   for (const doctrine of DEEP_REASONING_KB.doctrines || []) {
     const hits = (doctrine.keywords || []).filter((kw) => haystack.includes(norm(kw)));
-    const hasTopChiefSignal =
-      haystack.includes(norm('ผบ.ตร.')) ||
-      haystack.includes(norm('ผู้บัญชาการตำรวจแห่งชาติ')) ||
-      (haystack.includes(norm('รอง ผบ.ตร.')) && haystack.includes(norm('นายกรัฐมนตรี'))) ||
-      haystack.includes(norm('สนิทสนม')) ||
-      haystack.includes(norm('คุ้นเคย')) ||
-      haystack.includes(norm('ไม่เป็นกลาง')) ||
-      haystack.includes(norm('มาตรา 78')) ||
-      haystack.includes(norm('มาตรา 186')) ||
-      haystack.includes(norm('มาตรา 16'));
-    if (hits.length >= 2 || (hits.length >= 1 && hasTopChiefSignal)) {
-      matched.push({ doctrine, score: hits.length, matchedKeywords: hits });
+    let doctrineSignal = false;
+    let isMatched = false;
+    if (doctrine.id === 'gpc-deep-001') {
+      doctrineSignal = hasTopChiefSignal;
+      isMatched = doctrineSignal && hits.length >= 1;
+    } else if (doctrine.id === 'gpc-deep-002') {
+      doctrineSignal = hasAuditOrWaiverSignal;
+      isMatched = doctrineSignal && hits.length >= 1;
+    } else {
+      doctrineSignal = hits.length >= 2;
+      isMatched = hits.length >= 2;
+    }
+
+    if (isMatched) {
+      matched.push({ doctrine, score: hits.length + (doctrineSignal ? 2 : 0), matchedKeywords: hits });
     }
   }
   matched.sort((a, b) => b.score - a.score);
@@ -198,72 +241,135 @@ export function evaluateDeepReasoningRules(jobData = {}, refs = []) {
     return { matched: false, matchedDoctrines: [], checks: [], baselineIds: [] };
   }
 
-  const primary = matches[0].doctrine;
   const refIds = new Set((refs || []).map((r) => r.id));
+  const checks = [];
+  const baselineIdSet = new Set();
 
-  const checks = [
-    {
-      id: `${primary.id}-check-hierarchy`,
-      title: 'กรอบกฎหมายเรียงตามลำดับศักดิ์ (ฐานคิดวิเคราะห์เชิงลึก DEEP-APPT-001)',
-      status: 'INFO',
-      detail:
-        'ตรวจพบบริบทการคัดเลือกแต่งตั้ง ผบ.ตร. / ความเป็นกลางทางปกครอง: ใช้โครงสร้าง ๒ พารากราฟ คือ "พิเคราะห์แล้วเห็นว่า" (รธน. ๒๕๖๐ ม.๑๕๘, ๑๖๒, ๑๖๔, ๑๘๖ → พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน ๒๕๓๔ ม.๓/๑, ๑๐, ๑๑, ๒๐, ๒๑, ๓๘ → พ.ร.บ.วิ.ปกครอง ๒๕๓๙ ม.๑๓, ๑๖, ๑๘ → พ.ร.บ.ตำรวจแห่งชาติ ๒๕๖๕ ม.๖, ๑๔–๑๕, ๒๒, ๖๐, ๖๓–๖๔, ๗๗(๑), ๗๘(๑), ๘๒(๑), ๘๗, ๑๐๕(๑), ๑๐๗, ๑๐๙, ๑๑๑ → พ.ร.ฎ.บริหารกิจการบ้านเมืองที่ดี ๒๕๔๖ ม.๖, ๙ → กฎ ก.ตร. แต่งตั้ง ๒๕๖๗ ข้อ ๒)',
-    },
-    {
-      id: `${primary.id}-check-impartiality`,
-      title: 'หลักความเป็นกลางและข้อยกเว้น ม.๑๓, ๑๖, ๑๘ พ.ร.บ.วิ.ปกครองฯ + รธน. ม.๑๘๖',
-      status: 'INFO',
-      detail:
-        'การรู้จักคุ้นเคยหรือเคยประสานงานกันมาก่อนเป็นปกติวิสัยโดยสภาพตำแหน่ง (รอง ผบ.ตร. ๕ อันดับแรกเป็นกรรมการ ก.ตร. ร่วมกับนายกรัฐมนตรีตาม ม.๒๒ (๓) และรับถ่ายทอดนโยบายจาก ผบ.ตร. ตาม ม.๖๓–๖๔, ๑๐๙) ไม่เข้า ม.๑๓ ไม่เป็นสภาพร้ายแรงตาม ม.๑๖ หากปราศจากหลักฐานอคติ/ผลประโยชน์ทับซ้อน และเข้าข้อยกเว้นไม่มีเจ้าหน้าที่อื่นแทนได้ตาม ม.๑๘ รวมถึงข้อยกเว้น รธน. ม.๑๘๖ วรรคหนึ่ง',
-    },
-    {
-      id: `${primary.id}-check-merit-guard`,
-      title: 'ข้อพึงระวังปิดช่องโหว่สำนวน: พิสูจน์สาระแห่งดุลพินิจ ม.๗๘ (๑) และ ม.๖๐ (๓)',
-      status: refIds.has('police-act-2565-sec-78') ? 'PASS' : 'WARN',
-      detail:
-        'ม.๗๘ (๑) มิได้บังคับแต่งตั้งอาวุโสลำดับ ๑ เสมอไป (ต่างจาก ม.๘๒ (๑) ที่ใช้ระดับ รอง ผบ.ตร. ลงมา) แต่ต้องแสดงพยานหลักฐานรายงานการประชุม ก.ตร. และการเปรียบเทียบผลงาน ประสบการณ์ด้านสืบสวนสอบสวนหรือป้องกันปราบปรามอย่างเป็นรูปธรรม และหลีกเลี่ยงถ้อยคำที่ส่อถึงความใกล้ชิดทางการเมืองตาม ม.๖๐ (๓) และ (๕)',
-    },
-  ];
+  for (const { doctrine } of matches) {
+    if (doctrine.id === 'gpc-deep-001') {
+      checks.push(
+        {
+          id: `${doctrine.id}-check-hierarchy`,
+          title: 'กรอบกฎหมายเรียงตามลำดับศักดิ์ (ฐานคิดวิเคราะห์เชิงลึก DEEP-APPT-001)',
+          status: 'INFO',
+          detail:
+            'ตรวจพบบริบทการคัดเลือกแต่งตั้ง ผบ.ตร. / ความเป็นกลางทางปกครอง: ใช้โครงสร้าง ๒ พารากราฟ คือ "พิเคราะห์แล้วเห็นว่า" (รธน. ๒๕๖๐ ม.๑๕๘, ๑๖๒, ๑๖๔, ๑๘๖ → พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน ๒๕๓๔ ม.๓/๑, ๑๐, ๑๑, ๒๐, ๒๑, ๓๘ → พ.ร.บ.วิ.ปกครอง ๒๕๓๙ ม.๑๓, ๑๖, ๑๘ → พ.ร.บ.ตำรวจแห่งชาติ ๒๕๖๕ ม.๖, ๑๔–๑๕, ๒๒, ๖๐, ๖๓–๖๔, ๗๗(๑), ๗๘(๑), ๘๒(๑), ๘๗, ๑๐๕(๑), ๑๐๗, ๑๐๙, ๑๑๑ → พ.ร.ฎ.บริหารกิจการบ้านเมืองที่ดี ๒๕๔๖ ม.๖, ๙ → กฎ ก.ตร. แต่งตั้ง ๒๕๖๗ ข้อ ๒)',
+        },
+        {
+          id: `${doctrine.id}-check-impartiality`,
+          title: 'หลักความเป็นกลางและข้อยกเว้น ม.๑๓, ๑๖, ๑๘ พ.ร.บ.วิ.ปกครองฯ + รธน. ม.๑๘๖',
+          status: 'INFO',
+          detail:
+            'การรู้จักคุ้นเคยหรือเคยประสานงานกันมาก่อนเป็นปกติวิสัยโดยสภาพตำแหน่ง (รอง ผบ.ตร. ๕ อันดับแรกเป็นกรรมการ ก.ตร. ร่วมกับนายกรัฐมนตรีตาม ม.๒๒ (๓) และรับถ่ายทอดนโยบายจาก ผบ.ตร. ตาม ม.๖๓–๖๔, ๑๐๙) ไม่เข้า ม.๑๓ ไม่เป็นสภาพร้ายแรงตาม ม.๑๖ หากปราศจากหลักฐานอคติ/ผลประโยชน์ทับซ้อน และเข้าข้อยกเว้นไม่มีเจ้าหน้าที่อื่นแทนได้ตาม ม.๑๘ รวมถึงข้อยกเว้น รธน. ม.๑๘๖ วรรคหนึ่ง',
+        },
+        {
+          id: `${doctrine.id}-check-merit-guard`,
+          title: 'ข้อพึงระวังปิดช่องโหว่สำนวน: พิสูจน์สาระแห่งดุลพินิจ ม.๗๘ (๑) และ ม.๖๐ (๓)',
+          status: refIds.has('police-act-2565-sec-78') ? 'PASS' : 'WARN',
+          detail:
+            'ม.๗๘ (๑) มิได้บังคับแต่งตั้งอาวุโสลำดับ ๑ เสมอไป (ต่างจาก ม.๘๒ (๑) ที่ใช้ระดับ รอง ผบ.ตร. ลงมา) แต่ต้องแสดงพยานหลักฐานรายงานการประชุม ก.ตร. และการเปรียบเทียบผลงาน ประสบการณ์ด้านสืบสวนสอบสวนหรือป้องกันปราบปรามอย่างเป็นรูปธรรม และหลีกเลี่ยงถ้อยคำที่ส่อถึงความใกล้ชิดทางการเมืองตาม ม.๖๐ (๓) และ (๕)',
+        },
+      );
 
-  const baselineIds = [
-    'deep-law-constitution-2560-sec-158',
-    'deep-law-constitution-2560-sec-162',
-    'deep-law-constitution-2560-sec-164',
-    'deep-law-constitution-2560-sec-186',
-    'deep-law-admin-org-2534-sec-3-1',
-    'deep-law-admin-org-2534-sec-10',
-    'deep-law-admin-org-2534-sec-11',
-    'deep-law-admin-org-2534-sec-20',
-    'deep-law-admin-org-2534-sec-21',
-    'deep-law-admin-org-2534-sec-38',
-    'deep-law-admin-proc-2539-sec-13',
-    'deep-law-admin-proc-2539-sec-16',
-    'deep-law-admin-proc-2539-sec-18',
-    'deep-law-good-gov-2546-sec-6',
-    'deep-law-good-gov-2546-sec-9',
-    'police-act-2565-sec-6',
-    'police-act-2565-sec-14',
-    'police-act-2565-sec-15',
-    'police-act-2565-sec-22',
-    'police-act-2565-sec-60',
-    'police-act-2565-sec-63',
-    'police-act-2565-sec-64',
-    'police-act-2565-sec-77',
-    'police-act-2565-sec-78',
-    'police-act-2565-sec-82',
-    'police-act-2565-sec-87',
-    'police-act-2565-sec-105',
-    'police-act-2565-sec-107',
-    'police-act-2565-sec-109',
-    'police-act-2565-sec-111',
-    `${primary.id}-reasoning-playbook`,
-  ];
+      for (const bid of [
+        'deep-law-constitution-2560-sec-158',
+        'deep-law-constitution-2560-sec-162',
+        'deep-law-constitution-2560-sec-164',
+        'deep-law-constitution-2560-sec-186',
+        'deep-law-admin-org-2534-sec-3-1',
+        'deep-law-admin-org-2534-sec-10',
+        'deep-law-admin-org-2534-sec-11',
+        'deep-law-admin-org-2534-sec-20',
+        'deep-law-admin-org-2534-sec-21',
+        'deep-law-admin-org-2534-sec-38',
+        'deep-law-admin-proc-2539-sec-13',
+        'deep-law-admin-proc-2539-sec-16',
+        'deep-law-admin-proc-2539-sec-18',
+        'deep-law-good-gov-2546-sec-6',
+        'deep-law-good-gov-2546-sec-9',
+        'police-act-2565-sec-6',
+        'police-act-2565-sec-14',
+        'police-act-2565-sec-15',
+        'police-act-2565-sec-22',
+        'police-act-2565-sec-60',
+        'police-act-2565-sec-63',
+        'police-act-2565-sec-64',
+        'police-act-2565-sec-77',
+        'police-act-2565-sec-78',
+        'police-act-2565-sec-82',
+        'police-act-2565-sec-87',
+        'police-act-2565-sec-105',
+        'police-act-2565-sec-107',
+        'police-act-2565-sec-109',
+        'police-act-2565-sec-111',
+        `${doctrine.id}-reasoning-playbook`,
+      ]) {
+        baselineIdSet.add(bid);
+      }
+    } else if (doctrine.id === 'gpc-deep-002') {
+      checks.push(
+        {
+          id: `${doctrine.id}-check-mof-fiscal`,
+          title: 'ผลผูกพัน พ.ร.บ.วินัยการเงินการคลังฯ ม.๗๙ + หลักเกณฑ์กระทรวงการคลัง (DEEP-APPT-002)',
+          status: 'INFO',
+          detail:
+            'ข้อเสนอแนะ คตส.ตร. (ข้อ ๑๓ (๗)) ไม่ผูกพันบังคับ ตร. ต้องแต่งตั้งอัตโนมัติและไม่ยกเว้นขั้นตอน ม.๗๘ (๓) แต่ พ.ร.บ.วินัยการเงินการคลังฯ ม.๗๙ ผูกพันให้ ตร. และ ก.ตร. ต้องนำคุณสมบัติเฉพาะทางด้านตรวจสอบภายใน วุฒิบัตร CGIA (ข้อ ๙, ว ๑๐๔ ประเด็นที่ ๔ ข้อ ๓) และผลประเมินคุณภาพภายนอกเป็นปัจจัยสาระสำคัญประกอบดุลพินิจตาม ม.๖๐ (๒) และกฎ ก.ตร. ข้อ ๔๗ (๔) วรรคสาม',
+        },
+        {
+          id: `${doctrine.id}-check-waiver-sec90`,
+          title: 'ตรวจสอบเหตุผลและความจำเป็นในการขอยกเว้นคุณสมบัติเฉพาะตาม ม.๙๐ ประกอบ ม.๘๓ วรรคสอง',
+          status: refIds.has('police-act-2565-sec-90') || refIds.has('police-act-2565-sec-83') ? 'PASS' : 'WARN',
+          detail:
+            'การขอยกเว้นคุณสมบัติเฉพาะตาม ม.๙๐ วรรคหนึ่ง กระทำได้เฉพาะกรณีมีเหตุผลและความจำเป็นอย่างแท้จริง หากในหน่วยมีผู้มีคุณสมบัติครบถ้วนสมบูรณ์ไม่ต้องยกเว้นอยู่แล้ว การยกเว้นให้ผู้ไม่มีระยะเวลาในกลุ่มสายงานและไม่ผ่านการอบรมเฉพาะทาง (แยกงาน จต. ออกจาก สตส.) ย่อมขัดเจตนารมณ์ ม.๘๓ วรรคสอง และต้องตรวจสอบความเสมอภาคในกลุ่มความรู้ความสามารถตาม ม.๖๐ (๒)(๓) และคำสั่งมอบหมายงานหลังแต่งตั้งประกอบ',
+        },
+        {
+          id: `${doctrine.id}-check-proc-78-3`,
+          title: 'แยกความแตกต่างขั้นตอน ม.๗๘ (๓) (ผบช.) กับ ม.๗๘ (๔) (รอง ผบช.–ผบก.)',
+          status: 'INFO',
+          detail:
+            'การแต่งตั้งระดับ ผบช. ตาม ม.๗๘ (๓) มิได้บังคับขั้นตอนเสนอรายชื่อจากระดับ บช. เหมือน ม.๗๘ (๔) ให้แยกวินิจฉัยประเด็นขั้นตอนกับประเด็นดุลพินิจออกจากกันชัดเจน และหากผู้ร้องทุกข์ใกล้เกษียณอายุราชการ ให้พิจารณาแนวทางเยียวยาที่มีผลย้อนหลังตามความเหมาะสม',
+        },
+      );
+
+      for (const bid of [
+        'deep-law-fiscal-discipline-2561-sec-79',
+        'deep-law-mof-ia-criteria-2566-sec-4',
+        'deep-law-mof-ia-criteria-2566-sec-9',
+        'deep-law-mof-ia-criteria-2566-sec-13-7',
+        'deep-law-cgd-v104-2569-sec-4-3',
+        'police-act-2565-sec-60',
+        'police-act-2565-sec-76',
+        'police-act-2565-sec-77',
+        'police-act-2565-sec-78',
+        'police-act-2565-sec-81',
+        'police-act-2565-sec-82',
+        'police-act-2565-sec-83',
+        'police-act-2565-sec-87',
+        'police-act-2565-sec-90',
+        'police-appointment-regulation-2567-p0026',
+        'police-appointment-regulation-2567-p0032',
+        'police-appointment-regulation-2567-p0039',
+        'police-appointment-regulation-2567-p0046',
+        `${doctrine.id}-reasoning-playbook`,
+      ]) {
+        baselineIdSet.add(bid);
+      }
+    } else {
+      checks.push({
+        id: `${doctrine.id}-check-generic`,
+        title: `ฐานคิดวิเคราะห์เชิงลึก (${doctrine.code})`,
+        status: 'INFO',
+        detail: doctrine.coreThesis,
+      });
+      baselineIdSet.add(`${doctrine.id}-reasoning-playbook`);
+    }
+  }
 
   return {
     matched: true,
     matchedDoctrines: matches.map((m) => m.doctrine),
     checks,
-    baselineIds,
+    baselineIds: Array.from(baselineIdSet),
   };
 }
 

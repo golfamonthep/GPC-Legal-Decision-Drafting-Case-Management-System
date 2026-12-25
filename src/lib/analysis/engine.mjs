@@ -182,9 +182,11 @@ export function buildAutoDraftSections(job, documents, knowledge, analysisResult
     'กฎหมายและหลักเกณฑ์': [
       `พิเคราะห์แล้วเห็นว่า หลักกฎหมายและหลักเกณฑ์ที่เกี่ยวข้องกับการแต่งตั้งข้าราชการตำรวจในเรื่องนี้${lawCiteTag} มีสาระสำคัญดังนี้`,
       ...(res.deep_reasoning_doctrines?.length
-        ? [
-            `[แนวทางฐานคิดวิเคราะห์เชิงลึก ก.พ.ค.ตร. · ${res.deep_reasoning_doctrines.map((d) => d.code).join(', ')}] เรียงตามลำดับศักดิ์ของกฎหมายและมาตรา (รัฐธรรมนูญฯ ๒๕๖๐ → พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน ๒๕๓๔ → พ.ร.บ.วิธีปฏิบัติราชการทางปกครอง ๒๕๓๙ → พ.ร.บ.ตำรวจแห่งชาติ ๒๕๖๕ → พ.ร.ฎ.บริหารกิจการบ้านเมืองที่ดี ๒๕๔๖ → กฎ ก.ตร. แต่งตั้ง ๒๕๖๗)`,
-          ]
+        ? res.deep_reasoning_doctrines.map((d) =>
+            d.hierarchySummary
+              ? `[แนวทางฐานคิดวิเคราะห์เชิงลึก ก.พ.ค.ตร. · ${d.code}] เรียงตามลำดับศักดิ์ของกฎหมายและมาตรา (${d.hierarchySummary})`
+              : `[แนวทางฐานคิดวิเคราะห์เชิงลึก ก.พ.ค.ตร. · ${d.code}] ${d.shortTitle}`,
+          )
         : []),
       ...ruleSummaryLines,
       ...lawRefs.slice(0, 6).map((r) => `- ${r.label} (หน้า ${r.page}): ${String(r.text || '').slice(0, 320)} [${r.id}]`),
@@ -195,9 +197,9 @@ export function buildAutoDraftSections(job, documents, knowledge, analysisResult
     'การวิเคราะห์': [
       `พิจารณาแล้วเห็นว่า จากข้อมูลเท่าที่ปรากฏในชั้นนี้ ผู้ร้องทุกข์ (${subj}) อยู่ในกรอบการพิจารณา${tierLabel}`,
       ...(res.deep_reasoning_doctrines?.length
-        ? [
-            `- กรอบการวิเคราะห์เชิงลึก (${res.deep_reasoning_doctrines[0].code}): ตรวจสอบโครงสร้างการรับ–ถ่ายทอดนโยบายจากฝ่ายบริหารสู่ ผบ.ตร. (เทียบเท่าปลัดกระทรวงตาม ม.๑๐๙) และ รอง ผบ.ตร. (ม.๖, ๑๔–๑๕, ๒๒(๓), ๖๓–๖๔, ๑๐๗, ๑๑๑), หลักความเป็นกลางและข้อยกเว้น ม.๑๓/๑๖/๑๘ พ.ร.บ.วิ.ปกครองฯ ประกอบ รธน. ม.๑๘๖ วรรคหนึ่ง, เกณฑ์ดุลพินิจ ม.๗๗(๑)/๗๘(๑) ผ่านมติ ก.ตร. และพยานหลักฐานพิสูจน์ความรู้ความสามารถตามระบบคุณธรรม ม.๖๐(๓)`,
-          ]
+        ? res.deep_reasoning_doctrines.map(
+            (d) => `- กรอบการวิเคราะห์เชิงลึก (${d.code}): ${d.coreThesis || d.shortTitle}`,
+          )
         : []),
       person ? `- ด้านลำดับอาวุโสและคุณสมบัติ: ${seniorityLine}` : `- ด้านลำดับอาวุโสและคุณสมบัติ: ${seniorityLine}`,
       `- ด้านสัดส่วนโควตาอาวุโสและตำแหน่งว่าง: ${quotaText}`,
@@ -373,7 +375,9 @@ export function analyze(job, documents, knowledge, includeAutoDraft = true) {
       id: d.id,
       code: d.code,
       shortTitle: d.shortTitle,
-      combinedPdfUrl: d.combinedPdfUrl,
+      coreThesis: d.coreThesis,
+      hierarchySummary: (d.statutoryHierarchy || []).map((l) => l.actTitle).join(' → '),
+      combinedPdfUrl: d.combinedPdfUrl || null,
     })),
     claims: [
       { id: 'input-claim', text: j.claim || '', status: 'assertion' },

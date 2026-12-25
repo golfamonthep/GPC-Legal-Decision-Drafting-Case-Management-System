@@ -47,12 +47,17 @@ test('Deep Reasoning KB contains verified DEEP-APPT-001 doctrine with strict sta
 
 test('All official extracted PDF files referenced by Deep Reasoning KB exist on disk', () => {
   const publicRoot = path.resolve(process.cwd(), 'public');
-  const doc = DEEP_REASONING_KB.doctrines[0];
-  const urls = [
-    doc.combinedPdfUrl,
-    ...doc.statutoryHierarchy.map((l) => l.pdfUrl),
-    ...DEEP_REASONING_SOURCES.map((s) => s.public_url).filter(Boolean),
-  ];
+  const urls = [];
+  for (const doc of DEEP_REASONING_KB.doctrines || []) {
+    if (doc.combinedPdfUrl) urls.push(doc.combinedPdfUrl);
+    for (const law of doc.statutoryHierarchy || []) {
+      if (law.pdfUrl) urls.push(law.pdfUrl);
+    }
+  }
+  for (const s of DEEP_REASONING_SOURCES) {
+    if (s.public_url) urls.push(s.public_url);
+  }
+  assert.ok(urls.length >= 6);
   for (const rel of new Set(urls)) {
     const abs = path.join(publicRoot, String(rel).replace(/^\//, ''));
     assert.ok(fs.existsSync(abs), `Missing official PDF asset: ${abs}`);
@@ -126,4 +131,100 @@ test('searchDeepReasoningKnowledge retrieves verified chunks for Thai legal quer
   const hits16 = searchDeepReasoningKnowledge('สภาพร้ายแรง ไม่เป็นกลาง สนิทสนม นายกรัฐมนตรี', 5);
   assert.ok(hits16.length > 0);
   assert.ok(hits16.some((h) => h.document_id === 'gpc-deep-001' || h.document_id === 'admin-proc-2539'));
+});
+
+test('Deep Reasoning KB includes DEEP-APPT-002 (Internal Audit / CGIA / Sec 90 waiver) with strict Zero-PII firewall and 8-stage methodology', () => {
+  assert.ok(Array.isArray(DEEP_REASONING_KB.methodology.decisionStructure8Stages));
+  assert.equal(DEEP_REASONING_KB.methodology.decisionStructure8Stages?.length, 8);
+
+  const doc2 = DEEP_REASONING_KB.doctrines.find((d) => d.id === 'gpc-deep-002');
+  assert.ok(doc2, 'DEEP-APPT-002 doctrine must exist');
+  assert.equal(doc2.code, 'DEEP-APPT-002');
+  assert.equal(doc2.statutoryHierarchy.length, 6);
+  assert.deepEqual(
+    doc2.statutoryHierarchy.map((l) => l.rank),
+    [1, 2, 3, 4, 5, 6],
+  );
+  assert.equal(doc2.statutoryHierarchy[0].actId, 'fiscal-discipline-2561');
+  assert.equal(doc2.statutoryHierarchy[1].actId, 'police-act-2565');
+  assert.equal(doc2.reasoningPillars.length, 4);
+  assert.equal(doc2.riskChecks.length, 3);
+  assert.ok(doc2.decisionTemplates.paragraph1_law.startsWith('พิเคราะห์แล้วเห็นว่า'));
+  assert.ok(doc2.decisionTemplates.paragraph2_analysis.startsWith('พิจารณาแล้วเห็นว่า'));
+  assert.ok(doc2.decisionTemplates.paragraph1_law.includes('มาตรา ๗๙'));
+  assert.ok(doc2.decisionTemplates.paragraph1_law.includes('มาตรา ๙๐'));
+  assert.ok(doc2.decisionTemplates.paragraph2_analysis.includes('CGIA'));
+
+  // Zero-PII check: pending case names and docket numbers must NEVER leak into the reusable doctrine
+  const serialized = JSON.stringify(doc2);
+  for (const forbidden of ['ลักขณา', 'ศักดิแพทย์', 'รท.๗๑/๒๕๖๙', '71/2569']) {
+    assert.equal(serialized.includes(forbidden), false, `PII leaked into DEEP-APPT-002: ${forbidden}`);
+  }
+
+  // Dedicated matching & rule evaluation for Internal Audit / CGIA / Sec 90 waiver
+  const auditJobData = {
+    title: 'ร้องทุกข์การแต่งตั้งระดับ ผบช. หน่วยงานเฉพาะด้านตรวจสอบภายใน',
+    level: 'ผู้บัญชาการ',
+    rank_position: 'รอง ผบช.สตส.',
+    unit_name: 'สำนักงานตรวจสอบภายใน',
+    claim:
+      'ผู้ร้องทุกข์มีวุฒิบัตร CGIA ครบถ้วนตามหลักเกณฑ์กระทรวงการคลังและ พ.ร.บ.วินัยการเงินการคลังฯ มาตรา ๗๙ แต่ ก.ตร. ขออนุมัติยกเว้นคุณสมบัติเฉพาะตามมาตรา ๙๐ ให้บุคคลอื่นจากหน่วยอื่น',
+    response: 'ดำเนินการตามมาตรา ๗๘ (๓) และข้อเสนอ คตส.ตร. ไม่ผูกพัน',
+  };
+
+  const matched = matchDeepReasoningDoctrines(auditJobData);
+  assert.ok(matched.length >= 1);
+  assert.equal(matched[0].doctrine.code, 'DEEP-APPT-002');
+  assert.equal(
+    matched.some((m) => m.doctrine.code === 'DEEP-APPT-001'),
+    false,
+    'Internal audit PhBCh grievance must not falsely match DEEP-APPT-001 (Police Chief impartiality)',
+  );
+
+  const evalRes = evaluateDeepReasoningRules(auditJobData, [{ id: 'police-act-2565-sec-90' }]);
+  assert.equal(evalRes.matched, true);
+  assert.equal(evalRes.checks.length, 3);
+  assert.ok(evalRes.baselineIds.includes('deep-law-fiscal-discipline-2561-sec-79'));
+  assert.ok(evalRes.baselineIds.includes('deep-law-cgd-v104-2569-sec-4-3'));
+  assert.ok(evalRes.baselineIds.includes('police-act-2565-sec-90'));
+  assert.equal(evalRes.checks[1].status, 'PASS');
+
+  // Engine integration uses dynamic DEEP-APPT-002 guidance (NOT hardcoded DEEP-APPT-001 text)
+  const analysisRes = analyze(
+    {
+      id: 'deep-test-2',
+      version: 1,
+      data: {
+        ...auditJobData,
+        subject_name: 'ตัวอย่าง ผู้ร้องทุกข์ สตส.',
+        bundle_fingerprint: 'fp-2',
+        references: [
+          {
+            id: 'police-act-2565-sec-90',
+            kind: 'law',
+            role: 'law',
+            label: 'พ.ร.บ.ตำรวจแห่งชาติ ๒๕๖๕ ม.๙๐',
+            page: 45,
+            text: 'มาตรา ๙๐ วรรคหนึ่ง',
+            reviewed: true,
+          },
+        ],
+        facts: [],
+      },
+    },
+    [],
+    { summary: { fingerprint: 'fp-2' }, seniority: [], appointments: [] },
+  );
+  assert.equal(analysisRes.deep_reasoning_doctrines?.[0]?.code, 'DEEP-APPT-002');
+  assert.ok(analysisRes.rule_checks.some((c) => c.id.includes('gpc-deep-002')));
+  assert.ok(analysisRes.auto_draft_sections?.['กฎหมายและหลักเกณฑ์']?.includes('DEEP-APPT-002'));
+  assert.ok(
+    analysisRes.auto_draft_sections?.['กฎหมายและหลักเกณฑ์']?.includes('พระราชบัญญัติวินัยการเงินการคลังของรัฐ'),
+  );
+  assert.ok(analysisRes.auto_draft_sections?.['การวิเคราะห์']?.includes('DEEP-APPT-002'));
+  assert.ok(analysisRes.auto_draft_sections?.['การวิเคราะห์']?.includes('CGIA'));
+
+  // Search retrieval for DEEP-APPT-002 legal concepts
+  const cgiaHits = searchDeepReasoningKnowledge('CGIA วินัยการเงินการคลัง มาตรา 79 ตรวจสอบภายใน', 5);
+  assert.ok(cgiaHits.some((h) => h.id === 'deep-law-fiscal-discipline-2561-sec-79' || h.id === 'deep-law-cgd-v104-2569-sec-4-3' || h.document_id === 'gpc-deep-002'));
 });

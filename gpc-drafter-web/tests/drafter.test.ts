@@ -1795,3 +1795,89 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
     else process.env.GPC_OTA_SKIP_SPAWN = prevOtaSkip;
   }
 });
+
+test("Native Thai Word OOXML, 8-Stage Official Decision Skeleton & Legal Proofreader Upgrades (v2.1.1)", async () => {
+  // 1. New legal typo rules catch ดุลยพินิจ / เจตนารมย์ / ประสิทธิ์ภาพ / กฏบัตร / คำนินิจฉัย
+  const typoSample =
+    "การใช้ดุลยพินิจขัดเจตนารมย์และประสิทธิ์ภาพตามกฏบัตรในคำนินิจฉัยและคำวิจฉัย";
+  const pr = proofreadText(typoSample);
+  assert.ok(pr.issues.some((i) => i.found === "ดุลยพินิจ" && i.suggestion === "ดุลพินิจ"));
+  assert.ok(pr.issues.some((i) => i.found === "เจตนารมย์" && i.suggestion === "เจตนารมณ์"));
+  assert.ok(pr.issues.some((i) => i.found === "ประสิทธิ์ภาพ" && i.suggestion === "ประสิทธิภาพ"));
+  assert.ok(pr.issues.some((i) => i.found === "กฏบัตร" && i.suggestion === "กฎบัตร"));
+  const fixed = applySafeFixes(typoSample, false);
+  assert.equal(fixed.text, "การใช้ดุลพินิจขัดเจตนารมณ์และประสิทธิภาพตามกฎบัตรในคำวินิจฉัยและคำวินิจฉัย");
+
+  // 2. Official 8-stage closing skeleton includes ข้อเท็จจริงรับฟังได้ว่า before meetingLine
+  const sampleCase = makeSampleCase("case_native_thai_ooxml", {
+    draftBlocks: [
+      {
+        id: "blk_thai_ooxml",
+        documentId: null,
+        blockType: "doc_section",
+        title: "คำร้องทุกข์",
+        content:
+          "ผู้ร้องทุกข์มีหนังสือลงวันที่ ๒ ตุลาคม ๒๕๖๙ อ้างวุฒิบัตร CGIA และ พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๖๐ (๒) แต่งตั้งจำนวน ๒๘๑ ราย ต่อคู่กรณี ที่ ๑ และ ที่ ๒",
+        isLocked: false,
+        updatedBy: "tester",
+        createdAt: "",
+        updatedAt: "",
+      },
+    ],
+  });
+  const preview = assembleFullPreviewModel(sampleCase);
+  assert.ok(preview.closingSkeleton.establishedFactsPlaceholder.startsWith("ข้อเท็จจริงรับฟังได้ว่า"));
+  assert.ok(preview.closingSkeleton.issuesPlaceholder.includes("มาตรา ๔"));
+  assert.ok(preview.closingSkeleton.lawPlaceholder.startsWith("พิเคราะห์แล้วเห็นว่า"));
+  assert.ok(preview.closingSkeleton.factPlaceholder.startsWith("พิจารณาแล้วเห็นว่า"));
+
+  // 3. Exported Word .docx carries native Microsoft Word Thai Complex Script, breaking rules & ECMA-376 order
+  const out = await buildOfficialDecisionDocxBuffer(sampleCase);
+  const zip = new PizZip(out.buffer);
+  const stylesXml = zip.file("word/styles.xml")?.asText() || "";
+  const settingsXml = zip.file("word/settings.xml")?.asText() || "";
+  const docXml = zip.file("word/document.xml")?.asText() || "";
+
+  assert.ok(stylesXml.includes('w:bidi="th-TH"'), "styles.xml must declare bidi th-TH");
+  assert.ok(stylesXml.includes('w:cs="TH SarabunPSK"'), "styles.xml must set CS font to TH SarabunPSK");
+  assert.ok(settingsXml.includes("<w:applyBreakingRules/>"), "settings.xml must enable applyBreakingRules");
+  assert.ok(
+    settingsXml.includes('<w:characterSpacingControl w:val="doNotCompress"/>'),
+    "settings.xml must set doNotCompress",
+  );
+  assert.ok(settingsXml.includes('w:bidi="th-TH"'), "settings.xml must set themeFontLang bidi th-TH");
+  assert.ok(settingsXml.includes('w:name="enableOpenTypeFeatures"'), "settings.xml must enable OpenType");
+
+  // Thai runs have <w:cs/> & w:hint="cs" & w:bidi="th-TH", while Latin run CGIA does NOT carry <w:cs/>
+  const cgiaRun = docXml.match(/<w:r>(?:(?!<\/w:r>).)*CGIA(?:(?!<\/w:r>).)*<\/w:r>/);
+  assert.ok(cgiaRun, "Expected split Latin run for CGIA");
+  assert.equal(cgiaRun[0].includes("<w:cs/>"), false, "Latin run CGIA must not carry <w:cs/>");
+
+  const thaiRun = docXml.match(/<w:r>(?:(?!<\/w:r>).)*ข้อเท็จจริงรับฟังได้ว่า(?:(?!<\/w:r>).)*<\/w:r>/);
+  assert.ok(thaiRun, "Expected Thai run for ข้อเท็จจริงรับฟังได้ว่า");
+  assert.ok(thaiRun[0].includes("<w:cs/>"));
+  assert.ok(thaiRun[0].includes('w:hint="cs"'));
+  assert.ok(thaiRun[0].includes('w:bidi="th-TH"'));
+  assert.ok(
+    thaiRun[0].indexOf("<w:cs/>") < thaiRun[0].indexOf("<w:lang "),
+    "<w:cs/> must precede <w:lang/> in <w:rPr>",
+  );
+
+  // Strict ECMA-376 <w:widowControl/> precedes <w:jc w:val="thaiDistribute"/>
+  const pPrWithDistribute = docXml.match(/<w:pPr>(?:(?!<\/w:pPr>).)*thaiDistribute(?:(?!<\/w:pPr>).)*<\/w:pPr>/);
+  assert.ok(pPrWithDistribute, "Expected paragraph with thaiDistribute");
+  assert.ok(pPrWithDistribute[0].includes("<w:widowControl/>"));
+  assert.ok(
+    pPrWithDistribute[0].indexOf("<w:widowControl/>") < pPrWithDistribute[0].indexOf("thaiDistribute"),
+    "<w:widowControl/> must precede <w:jc/> in <w:pPr>",
+  );
+
+  // Atomic NBSP inside date/statute/unit without gluing ลงวันที่ to day
+  assert.ok(docXml.includes("ลงวันที่ ๒\u00A0ตุลาคม\u00A0๒๕๖๙"));
+  assert.equal(docXml.includes("ลงวันที่\u00A0๒"), false);
+  assert.ok(docXml.includes("พ.ศ.\u00A0๒๕๖๕"));
+  assert.ok(docXml.includes("มาตรา\u00A0๖๐\u00A0(๒)"));
+  assert.ok(docXml.includes("๒๘๑\u00A0ราย"));
+  assert.ok(docXml.includes('w:fmt="thaiNumbers"'));
+  assert.equal(docXml.includes("\u200B"), false);
+});

@@ -7,6 +7,7 @@ import fs from "fs/promises";
 import path from "path";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
+import { upgradeDocxBufferToNativeThai } from "./thaiDocxPolish";
 
 function formatThaiDate(date: Date | null | undefined): string {
   if (!date || isNaN(date.getTime())) return "[วันที่]";
@@ -130,9 +131,13 @@ export async function generateDecisionDocx(caseId: string, userId?: string) {
 
       doc.render(data);
 
-      const buffer = doc.getZip().generate({
+      const rawBuffer = doc.getZip().generate({
         type: "nodebuffer",
         compression: "DEFLATE",
+      });
+      const buffer = upgradeDocxBufferToNativeThai(rawBuffer, {
+        fontFamily: docxLayoutConfig.font.family,
+        sizePt: docxLayoutConfig.font.sizes.body / 2,
       });
 
       await prisma.auditLog.create({
@@ -342,7 +347,7 @@ async function generateProgrammaticDocx(caseData: any, sections: any[], filename
         if (!line.trim()) continue;
         children.push(
           new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
+            alignment: AlignmentType.THAI_DISTRIBUTE,
             spacing: pConfig.spacing.body,
             indent: pConfig.indent,
             children: [new TextRun({ text: line, size: font.sizes.body, font: font.family })]
@@ -367,7 +372,7 @@ async function generateProgrammaticDocx(caseData: any, sections: any[], filename
       children: [new TextRun({ text: "สิทธิฟ้องคดีต่อศาลปกครองสูงสุด", bold: true, size: font.sizes.sectionHeading, font: font.family })] 
     }),
     new Paragraph({ 
-      alignment: AlignmentType.JUSTIFIED, 
+      alignment: AlignmentType.THAI_DISTRIBUTE, 
       spacing: pConfig.spacing.body, 
       indent: pConfig.indent, 
       children: [new TextRun({ text: "[ยังไม่มีข้อความในส่วนนี้]", color: "888888", size: font.sizes.body, font: font.family })] 
@@ -411,7 +416,11 @@ async function generateProgrammaticDocx(caseData: any, sections: any[], filename
     }]
   });
 
-  const buffer = await Packer.toBuffer(doc);
+  const rawBuffer = await Packer.toBuffer(doc);
+  const buffer = upgradeDocxBufferToNativeThai(rawBuffer, {
+    fontFamily: font.family,
+    sizePt: font.sizes.body / 2,
+  });
   
   await prisma.auditLog.create({
     data: {

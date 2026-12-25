@@ -1,7 +1,8 @@
 import 'server-only';
 import prisma from '@/lib/db';
 import {randomUUID} from 'node:crypto';
-import {Document,Paragraph,TextRun,Packer,HeadingLevel} from 'docx';
+import {AlignmentType,Document,Paragraph,TextRun,Packer,HeadingLevel} from 'docx';
+import {upgradeDocxBufferToNativeThai} from '@/lib/export/thaiDocxPolish';
 import {analyze,buildAutoDraftSections,sections,normalizeName} from './engine.mjs';
 import {proposeAnalysisSection} from './ai.mjs';
 import {knowledge} from './knowledge.mjs';
@@ -138,12 +139,13 @@ async function save(row,j,actor,inputChange=false,event='UPDATED'){
 }
 function expected(p,j){if(p.version!==j.version)fail('ข้อมูลรุ่นเดิม กรุณาเปิดงานใหม่ก่อนบันทึก',409);}
 function item(data){return {id:id(),created_at:now(),data};}
-async function word(jobId,r){const draft=r.data;const children=[new Paragraph({heading:HeadingLevel.TITLE,text:'ร่างเบื้องต้น — ต้องตรวจทาน'}),new Paragraph(draft.title),new Paragraph('เลขอ้างอิง '+(draft.external_case_ref||'-')),new Paragraph('งาน '+jobId+' / ฉบับ '+r.id)];
- for(const name of sections){children.push(new Paragraph({heading:HeadingLevel.HEADING_1,text:name}));for(const line of String(draft.sections[name]||'ยังไม่มีข้อความ').split('\n'))children.push(new Paragraph({children:[new TextRun({text:line,font:'Sarabun',size:32})]}));}
- children.push(new Paragraph({heading:HeadingLevel.HEADING_1,text:'แหล่งอ้างอิงและข้อมูลที่ยังขาด'}));
- for(const ref of draft.references)children.push(new Paragraph((ref.id||'')+' · '+(ref.label||'')+' · '+(ref.source_pdf||'')+' หน้า '+(ref.page||'-')+' · '+(ref.reviewed?'ตรวจข้อความแล้ว':'ยังไม่ตรวจ')));
- for(const gap of draft.gaps)children.push(new Paragraph('ต้องตรวจ: '+gap));
- return Packer.toBuffer(new Document({creator:'GPC',title:draft.title,description:'ร่างสำหรับตรวจทาน ไม่ใช่คำวินิจฉัยทางการ',styles:{default:{document:{run:{font:'Sarabun',size:32}}}},sections:[{children}]}));
+async function word(jobId,r){const draft=r.data;const FONT='TH SarabunPSK';const children=[new Paragraph({heading:HeadingLevel.TITLE,children:[new TextRun({text:'ร่างเบื้องต้น — ต้องตรวจทาน',font:FONT,size:36,bold:true})]}),new Paragraph({children:[new TextRun({text:draft.title||'',font:FONT,size:36,bold:true})]}),new Paragraph({children:[new TextRun({text:'เลขอ้างอิง '+(draft.external_case_ref||'-'),font:FONT,size:32})]}),new Paragraph({children:[new TextRun({text:'งาน '+jobId+' / ฉบับ '+r.id,font:FONT,size:32})]})];
+ for(const name of sections){children.push(new Paragraph({heading:HeadingLevel.HEADING_1,children:[new TextRun({text:name,font:FONT,size:36,bold:true})]}));for(const line of String(draft.sections[name]||'ยังไม่มีข้อความ').split('\n'))children.push(new Paragraph({alignment:AlignmentType.THAI_DISTRIBUTE,children:[new TextRun({text:line,font:FONT,size:36})]}));}
+ children.push(new Paragraph({heading:HeadingLevel.HEADING_1,children:[new TextRun({text:'แหล่งอ้างอิงและข้อมูลที่ยังขาด',font:FONT,size:36,bold:true})]}));
+ for(const ref of draft.references)children.push(new Paragraph({children:[new TextRun({text:(ref.id||'')+' · '+(ref.label||'')+' · '+(ref.source_pdf||'')+' หน้า '+(ref.page||'-')+' · '+(ref.reviewed?'ตรวจข้อความแล้ว':'ยังไม่ตรวจ'),font:FONT,size:32})]}));
+ for(const gap of draft.gaps)children.push(new Paragraph({children:[new TextRun({text:'ต้องตรวจ: '+gap,font:FONT,size:32})]}));
+ const raw=await Packer.toBuffer(new Document({creator:'GPC',title:draft.title,description:'ร่างสำหรับตรวจทาน ไม่ใช่คำวินิจฉัยทางการ',styles:{default:{document:{run:{font:FONT,size:36}}}},sections:[{children}]}));
+ return upgradeDocxBufferToNativeThai(raw,{fontFamily:FONT,sizePt:18});
 }
 async function exportRevision(row,j,revisionId,actor){
  const r=j.revisions.find(r=>r.id===revisionId);if(!r)fail('ไม่พบฉบับร่างของงานนี้',404);

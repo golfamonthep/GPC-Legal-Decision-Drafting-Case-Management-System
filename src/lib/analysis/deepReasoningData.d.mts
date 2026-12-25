@@ -17,7 +17,7 @@ export interface DeepReasoningLawEntry {
   actId: string;
   actTitle: string;
   officialSource: string;
-  pdfUrl: string;
+  pdfUrl?: string;
   extractedPages: string;
   sections: DeepReasoningStatutorySection[];
 }
@@ -48,8 +48,9 @@ export interface DeepReasoningDoctrine {
   issueSummary: string;
   coreThesis: string;
   keywords: string[];
-  combinedPdfUrl: string;
-  combinedPdfPages: number;
+  combinedPdfUrl?: string;
+  combinedPdfPages?: number;
+  combinedPdfLabel?: string;
   statutoryHierarchy: DeepReasoningLawEntry[];
   reasoningPillars: DeepReasoningPillar[];
   decisionTemplates: {
@@ -93,6 +94,7 @@ export interface DeepReasoningKb {
     name?: string;
     citationFirewall?: string;
     stages: DeepReasoningStage[];
+    decisionStructure8Stages?: string[];
   };
   doctrines: DeepReasoningDoctrine[];
 }

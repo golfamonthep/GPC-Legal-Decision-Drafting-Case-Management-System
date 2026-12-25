@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ยกระดับระบบวิเคราะห์ (`DEEP-APPT-002` + โครงสร้าง ๘ ขั้นตอน) + ระบบช่วยนิติกร (`gpc-drafter-web`) + อัปเกรด Word Thai OOXML แท้ทั้งสองระบบ (2026-12-25)**:
+  - เพิ่ม `src/lib/export/thaiDocxPolish.ts` + `gpc-drafter-web/src/lib/thaiDocxPolish.ts` (Native Word `w:bidi="th-TH"`, `<w:cs/>`, `<w:applyBreakingRules/>`, `enableOpenTypeFeatures=1`, Thai/Latin split, ECMA-376 `widowControl`, atomic NBSP) เชื่อมเข้า `decisionDocxExport.ts`, `service.mjs`, `docxExporter.ts`; เพิ่ม `DEEP-APPT-002` (Zero-PII: พ.ร.บ.วินัยการเงินการคลังฯ ม.๗๙ + หลักเกณฑ์ กค. ฉ.๔ + ว ๑๐๔ CGIA + ยกเว้น ม.๙๐/ม.๘๓ + ม.๗๘(๓) vs ม.๗๘(๔) + ความเสมอภาค) เข้า `deep-reasoning-kb.json`/`deepReasoningData.mjs`/`engine.mjs`/`ai.mjs`/`DeepReasoningKnowledgeBase.tsx`/`Knowledge.jsx`; เพิ่ม `ข้อเท็จจริงรับฟังได้ว่า` และโครงร่าง ๘ ขั้นตอน + กฎตรวจคำผิด `ดุลพินิจ`/`เจตนารมณ์`/`ประสิทธิภาพ`/`กฎบัตร` ใน `gpc-drafter-web` (Main App 31/31 tests, `typecheck`/`eslint` 0, `next build` ผ่าน; `gpc-drafter-web` 19/19 tests, `typecheck` 0, `next build` ผ่าน)
+
 - **จัดระเบียบเมนูเว็บมาสเตอร์ (`pmspc-pol-gen-wichean.vercel.app`) กระชับ 1 บรรทัด 2 หมวด + ล้างปุ่มและรูปซ้ำทั่ว Header/Dashboard (2026-12-25)**:
   - ปรับ `Sidebar.tsx`, `TopHeader.tsx`, `dashboard/page.tsx`, `AppShell.tsx`: ตัด subtitle ทุกปุ่ม, ยุบเหลือ 2 หมวด (`งานพิจารณาสำนวน` / `ข้อมูลและระบบ`), พับหมวดย่อย AI และ `ฐานคิดวิเคราะห์เชิงลึก`, ลบปุ่ม/รูป/ThemeToggle ซ้ำใน Header และ Dashboard
 

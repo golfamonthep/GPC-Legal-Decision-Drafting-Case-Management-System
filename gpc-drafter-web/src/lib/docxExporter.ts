@@ -20,6 +20,7 @@ import {
 } from "docx";
 import { assembleFullPreviewModel } from "./draftComposer";
 import { toThaiDigits } from "./proofreader";
+import { upgradeDocxBufferToNativeThai } from "./thaiDocxPolish";
 import type { IntakeCase } from "./types";
 
 const FONT_NAME = "TH SarabunPSK";
@@ -515,8 +516,13 @@ export async function buildOfficialDecisionDocxBuffer(
             ],
           }),
           ...narrativeParagraphs,
+          makeBodyParagraph(closing.establishedFactsPlaceholder, {
+            beforePt: 10,
+            afterPt: 6,
+            italics: true,
+          }),
           makeBodyParagraph(closing.meetingLine, {
-            beforePt: 12,
+            beforePt: 8,
             afterPt: 6,
             italics: !closing.meetingConfirmed,
           }),
@@ -531,7 +537,8 @@ export async function buildOfficialDecisionDocxBuffer(
     ],
   });
 
-  const buffer = await Packer.toBuffer(doc);
+  const rawBuffer = await Packer.toBuffer(doc);
+  const buffer = upgradeDocxBufferToNativeThai(rawBuffer, { fontFamily: FONT_NAME, sizePt: 18 });
   const safeName =
     (caseData.petitionerName || caseData.id)
       .replace(/[\\/:*?"<>|\s]+/g, "_")
