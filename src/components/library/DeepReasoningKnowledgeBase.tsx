@@ -89,10 +89,11 @@ export default function DeepReasoningKnowledgeBase() {
               href={doctrine.combinedPdfUrl}
               target="_blank"
               rel="noopener noreferrer"
+              title="รวมกฎหมายทั่วไป ๔ ฉบับ (แยก พ.ร.บ.ตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ และ กฎ ก.ตร. แต่งตั้งฯ พ.ศ. ๒๕๖๗ ออกเป็นไฟล์รายฉบับด้านล่าง)"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#7B1120] hover:bg-[#610d19] text-white shadow-sm transition-colors"
             >
               <FileText className="h-3.5 w-3.5" />
-              <span>เปิด PDF รวมกฎหมาย ๖ ฉบับ ({doctrine.combinedPdfPages} หน้า)</span>
+              <span>เปิด PDF รวมกฎหมายทั่วไป ๔ ฉบับ ({doctrine.combinedPdfPages} หน้า)</span>
               <ExternalLink className="h-3 w-3 opacity-80" />
             </a>
           </div>

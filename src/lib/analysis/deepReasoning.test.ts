@@ -30,6 +30,10 @@ test('Deep Reasoning KB contains verified DEEP-APPT-001 doctrine with strict sta
   assert.equal(doc.statutoryHierarchy[3].actId, 'police-act-2565');
   assert.equal(doc.statutoryHierarchy[5].actId, 'ktr-appointment-2567');
 
+  // Verify 4-law general combined PDF excludes Police Act & KTR Appointment (kept standalone)
+  assert.equal(doc.combinedPdfUrl, '/documents/laws/deep-reasoning/00-deep-001-combined-4-general-laws.pdf');
+  assert.equal(doc.combinedPdfPages, 22);
+
   // Verify 2-paragraph decision opening phrases
   assert.ok(doc.decisionTemplates.paragraph1_law.startsWith('พิเคราะห์แล้วเห็นว่า'));
   assert.ok(doc.decisionTemplates.paragraph2_analysis.startsWith('พิจารณาแล้วเห็นว่า'));
