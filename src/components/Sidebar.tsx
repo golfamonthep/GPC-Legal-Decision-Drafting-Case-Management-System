@@ -98,9 +98,12 @@ const navigationGroups: NavGroup[] = [
     items: [
       {
         name: "คลังกฎหมายและระเบียบ ก.พ.ค.ตร.",
-        subtitle: "พ.ร.บ.ตำรวจ กฎ ก.ตร. และแนวคำวินิจฉัย",
+        subtitle: "พ.ร.บ.ตำรวจ กฎ ก.ตร. และฐานคิดวิเคราะห์เชิงลึก",
         href: "/library",
         icon: Library,
+        subItems: [
+          { name: "ฐานคิดวิเคราะห์เชิงลึก (Deep Learning)", href: "/library?tab=deep-reasoning" },
+        ],
       },
       {
         name: "นำเข้าทะเบียนคดี (Excel)",

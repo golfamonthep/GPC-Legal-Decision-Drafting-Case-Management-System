@@ -13,6 +13,11 @@ import {
   STATUTORY_TIER_DEFINITIONS,
 } from './subGeneralToInspectorData.mjs';
 import { ORDER_515_2569_SOURCE, ORDER_515_2569_CHUNKS } from './disciplineAppealData.mjs';
+import {
+  DEEP_REASONING_KB,
+  DEEP_REASONING_SOURCES,
+  DEEP_REASONING_CHUNKS,
+} from './deepReasoningData.mjs';
 
 const POLICE_LAW_CATALOG_SOURCE = {
   filename: 'police_law_catalog_2569.json',
@@ -85,6 +90,15 @@ function rankKnowledgeSearch(records, q, kind) {
       if (r.document_id === 'ktr-discipline-2569') score += 35;
       if (r.document_id === 'police-act-2565') score += 30;
       if (r.document_id === 'kpkt-appeal-2567' || r.document_id === 'kpkt-grievance-2567') score += 25;
+      if (
+        r.document_id === 'constitution-2560' ||
+        r.document_id === 'admin-org-2534' ||
+        r.document_id === 'admin-proc-2539' ||
+        r.document_id === 'good-gov-2546' ||
+        String(r.document_id || '').startsWith('gpc-deep-')
+      ) {
+        score += 32;
+      }
       if (String(r.label || '').includes('ยกเลิกแล้ว')) score -= 60;
       scored.push({ r, score });
     }
@@ -137,6 +151,20 @@ function readCircular2456PdfBuffer() {
   fail('ไม่พบไฟล์ต้นฉบับหนังสือเวียน ว ๒๔๕๖', 404);
 }
 
+function readDeepReasoningPdfBuffer(filename) {
+  const safeName = path.basename(String(filename || ''));
+  const allowed = DEEP_REASONING_SOURCES.some((s) => s.filename === safeName);
+  if (!allowed) return null;
+  const candidates = [
+    path.resolve(process.cwd(), 'public/documents/laws/deep-reasoning', safeName),
+    path.join('C:\\APP\\public\\documents\\laws\\deep-reasoning', safeName),
+  ];
+  for (const filePath of candidates) {
+    if (existsSync(filePath)) return readFileSync(filePath);
+  }
+  return null;
+}
+
 function mergeExtendedKnowledge(baseBundle) {
   const snapshot = loadSnapshotData();
   const baseSeniorityMap = new Map((baseBundle.seniority || []).map((s) => [s.id, s]));
@@ -164,9 +192,12 @@ function mergeExtendedKnowledge(baseBundle) {
     : (baseBundle.appointments || []);
 
   const existingSourceNames = new Set((baseBundle.summary.sources || []).map((s) => s.filename));
-  const extraSources = [CIRCULAR_2456_SOURCE, ORDER_515_2569_SOURCE, POLICE_LAW_CATALOG_SOURCE].filter(
-    (s) => !existingSourceNames.has(s.filename),
-  );
+  const extraSources = [
+    CIRCULAR_2456_SOURCE,
+    ORDER_515_2569_SOURCE,
+    POLICE_LAW_CATALOG_SOURCE,
+    ...DEEP_REASONING_SOURCES,
+  ].filter((s) => !existingSourceNames.has(s.filename));
   const sources = [...(baseBundle.summary.sources || []), ...extraSources];
 
   const baseChunksFiltered = (baseBundle.chunks || []).filter(
@@ -182,6 +213,7 @@ function mergeExtendedKnowledge(baseBundle) {
     ...ORDER_515_2569_CHUNKS,
     ...KTR_APPOINTMENT_2567_CHUNKS,
     ...CIRCULAR_2456_CHUNKS,
+    ...DEEP_REASONING_CHUNKS,
     ...catalogChunks,
   ].filter((c) => !existingIds.has(c.id));
   const chunks = [...baseChunksFiltered, ...verifiedLawChunks];
@@ -210,6 +242,8 @@ function mergeExtendedKnowledge(baseBundle) {
     tier_definitions: STATUTORY_TIER_DEFINITIONS,
     circular_2456_source: CIRCULAR_2456_SOURCE.filename,
     order_515_2569_source: ORDER_515_2569_SOURCE.filename,
+    deep_reasoning_count: (DEEP_REASONING_KB.doctrines || []).length,
+    deep_reasoning_updated_at: DEEP_REASONING_KB.updatedAt,
   };
 
   const all = new Map(records.map((r) => [r.id, r]));
@@ -235,6 +269,8 @@ function mergeExtendedKnowledge(baseBundle) {
       if (name === CIRCULAR_2456_SOURCE.filename) {
         return readCircular2456PdfBuffer();
       }
+      const deepBuf = readDeepReasoningPdfBuffer(name);
+      if (deepBuf) return deepBuf;
       return baseBundle.source(name);
     },
   };
@@ -507,6 +543,8 @@ function loadEmbeddedStatutoryFallback() {
     tier_definitions: STATUTORY_TIER_DEFINITIONS,
     circular_2456_source: CIRCULAR_2456_SOURCE.filename,
     order_515_2569_source: ORDER_515_2569_SOURCE.filename,
+    deep_reasoning_count: (DEEP_REASONING_KB.doctrines || []).length,
+    deep_reasoning_updated_at: DEEP_REASONING_KB.updatedAt,
   };
   const all = new Map(records.map((r) => [r.id, r]));
   return {

@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { searchChunks, SearchMode, RetrievalResultItem, SearchFilters } from "@/lib/rag/retrieval/searchChunks";
 import { searchPoliceLaws } from "@/lib/thai-law/search";
+import { searchDeepReasoningKnowledge } from "@/lib/analysis/deepReasoningData.mjs";
 import { auditLog } from "@/lib/audit";
 import { createAiHarness, getAiHarnessStatus, pseudonymizeText } from '../../../shared/ai-harness.mjs';
 import {
@@ -109,8 +110,24 @@ export async function generateLegalAnswer(
   });
 
   if (searchResults.length === 0 && !deps.searchChunksFn) {
+    const deepHits = searchDeepReasoningKnowledge(query, Math.min(4, topK));
+    const deepMapped = deepHits.map((item, idx) => ({
+      chunkId: `deep:${item.id}`,
+      sourceId: item.document_id,
+      sourceTitle: item.label,
+      sourceType: item.kind === "precedent" ? "ฐานคิดวิเคราะห์เชิงลึก ก.พ.ค.ตร." : "กฎหมายฉบับจริงคัดหน้า",
+      sourceStatus: "ใช้งาน",
+      reliabilityLevel: item.role === "reference_only" ? "internal" : "official",
+      content: item.text,
+      score: Math.max(0.65, 1 - idx * 0.04),
+      citationMetadata: {
+        referenceNumber: item.section_num,
+        sectionName: item.label,
+        sourceUrl: item.public_url || "",
+      },
+    }));
     const localHits = searchPoliceLaws({ q: query, hideRepealed: true, pageSize: topK });
-    searchResults = localHits.items.map((item, idx) => ({
+    const lawMapped = localHits.items.map((item, idx) => ({
       chunkId: `lawcat:${item.id}`,
       sourceId: item.actId,
       sourceTitle: item.actTitle,
@@ -118,13 +135,14 @@ export async function generateLegalAnswer(
       sourceStatus: "ใช้งาน",
       reliabilityLevel: "official",
       content: `${item.sectionLabel}\n${item.content}`,
-      score: Math.max(0.5, 1 - idx * 0.05),
+      score: Math.max(0.5, 0.95 - idx * 0.05),
       citationMetadata: {
         referenceNumber: item.sectionLabel,
         sectionName: item.sectionLabel,
         sourceUrl: item.sourceUrl,
       },
     }));
+    searchResults = [...deepMapped, ...lawMapped].slice(0, Math.max(topK, 6));
   }
 
   const configuredModel = harness.status?.model || getAiHarnessStatus().model;
@@ -146,7 +164,7 @@ export async function generateLegalAnswer(
   }
 
   const chunkIds = searchResults.map(result => result.chunkId);
-  const dbChunkIds = chunkIds.filter(id => !id.startsWith("lawcat:"));
+  const dbChunkIds = chunkIds.filter(id => !id.startsWith("lawcat:") && !id.startsWith("deep:"));
   const chunkSnapshot = dbChunkIds.length > 0 ? await captureChunkRevisionSnapshot(dbChunkIds, db) : null;
 
   // 3. Format context
@@ -206,7 +224,7 @@ ${contextText}
   const generatedAnswer = aiResult.data.answer || "ไม่พบข้อมูลที่เพียงพอในฐานข้อมูลที่ได้รับอนุมัติ";
   const citedIds = aiResult.data.citations;
   const citedResults = searchResults.filter(result => citedIds.includes(result.chunkId));
-  const citedDbIds = citedIds.filter(id => !id.startsWith("lawcat:"));
+  const citedDbIds = citedIds.filter(id => !id.startsWith("lawcat:") && !id.startsWith("deep:"));
 
   // 6. Save Answer (persist only DB-backed chunk citations to respect FK constraints)
   await saveAnswerToDb(db, retrievalQuery.id, generatedAnswer, aiResult.meta.model, citedDbIds);

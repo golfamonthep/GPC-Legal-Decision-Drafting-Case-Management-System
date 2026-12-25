@@ -13,6 +13,7 @@ import {
   Scale,
   FileCheck2,
   ScanText,
+  Brain,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import LegalSourceForm from "./LegalSourceForm";
@@ -42,11 +43,22 @@ const DocumentOcrWorkbench = dynamic(
   }
 );
 
+const DeepReasoningKnowledgeBase = dynamic(
+  () => import("@/components/library/DeepReasoningKnowledgeBase"),
+  {
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#121215]/80 p-8 text-center text-slate-500 animate-pulse">
+        กำลังโหลดฐานคิดวิเคราะห์เชิงลึก ก.พ.ค.ตร....
+      </div>
+    ),
+  }
+);
+
 interface LibraryClientProps {
   initialResources: any[];
   lawStats?: { totalActs: number; activeActs: number; totalSections: number };
   initialActId?: string | null;
-  initialTab?: "catalog" | "regulations" | "ocr" | "archive";
+  initialTab?: "catalog" | "regulations" | "deep-reasoning" | "ocr" | "archive";
   initialQuery?: string;
 }
 
@@ -57,7 +69,7 @@ export default function LibraryClient({
   initialTab = "catalog",
   initialQuery = "",
 }: LibraryClientProps) {
-  const [activeTab, setActiveTab] = useState<"catalog" | "regulations" | "ocr" | "archive">(initialTab);
+  const [activeTab, setActiveTab] = useState<"catalog" | "regulations" | "deep-reasoning" | "ocr" | "archive">(initialTab);
   const [selectedActFromLink, setSelectedActFromLink] = useState<string | null>(initialActId);
   const [resources, setResources] = useState(initialResources || []);
   const [editingSource, setEditingSource] = useState<any>(null);
@@ -218,6 +230,22 @@ export default function LibraryClient({
 
         <button
           type="button"
+          onClick={() => setActiveTab("deep-reasoning")}
+          className={`pb-3 px-2 text-sm font-semibold flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+            activeTab === "deep-reasoning"
+              ? "border-[#d62839] text-[#d62839] dark:text-red-400 dark:border-red-500"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          }`}
+        >
+          <Brain className="h-4 w-4 shrink-0" />
+          <span>ฐานคิดวิเคราะห์เชิงลึก</span>
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-[#7B1120] dark:text-red-300 font-semibold">
+            Deep Learning
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab("ocr")}
           className={`pb-3 px-2 text-sm font-semibold flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
             activeTab === "ocr"
@@ -254,6 +282,10 @@ export default function LibraryClient({
       ) : activeTab === "regulations" ? (
         <div className="mt-5">
           <PoliceWorkerRegulations onOpenCatalogAct={handleOpenActInCatalog} />
+        </div>
+      ) : activeTab === "deep-reasoning" ? (
+        <div className="mt-5">
+          <DeepReasoningKnowledgeBase />
         </div>
       ) : activeTab === "ocr" ? (
         <div className="mt-5">

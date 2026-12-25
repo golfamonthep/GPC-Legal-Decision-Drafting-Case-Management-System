@@ -86,7 +86,7 @@ export default async function LibraryPage({
       initialResources={legalSources}
       lawStats={lawStats}
       initialActId={params.act || null}
-      initialTab={(params.tab as 'catalog' | 'regulations' | 'ocr' | 'archive') || 'catalog'}
+      initialTab={(params.tab as 'catalog' | 'regulations' | 'deep-reasoning' | 'ocr' | 'archive') || 'catalog'}
       initialQuery={params.q || ''}
     />
   );

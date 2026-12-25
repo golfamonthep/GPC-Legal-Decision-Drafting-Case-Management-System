@@ -13,7 +13,13 @@ description: >-
 > 4. **ห้าม reset หรือเขียนทับงานค้างใน `C:\APP`**: การทำงาน Git/Push ให้ทำผ่าน clean worktree (`C:\Users\polic\.codex\worktrees\ai-harness\APP`) และซิงก์เฉพาะไฟล์ที่เกี่ยวข้องกลับไปยัง `C:\APP` อย่างระมัดระวัง
 > 5. **ดึงสกิลที่ติดตั้งเพิ่มเติมจาก GitHub มาใช้ทุกครั้ง (Mandatory GitHub Installed Skills Integration)**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills` เช่น `impeccable`, `design-taste-frontend`, `ui-ux-pro-max`, `ponytail`, `caveman`, `archify`, `thai-law`, `deepseek-harness`, `tabler`, `react-bits`, `motion-react`, `systematic-debugging`, `verification-before-completion`, `agentic-awesome-skills` ฯลฯ) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพและคุณภาพสูงสุด
 
-### สรุปสถานะระบบล่าสุด (2026-12-23)
+### สรุปสถานะระบบล่าสุด (2026-12-25)
+
+- **สร้างฐานข้อมูลการคิดและการวิเคราะห์เชิงลึก ก.พ.ค.ตร. (Deep Reasoning & Statutory Synthesis KB · `DEEP-APPT-001`) พร้อมชุด PDF กฎหมายฉบับจริงคัดหน้า ๖ ฉบับ + เชื่อมเข้า AI/Analysis/Legal QA และหน้าคลังกฎหมาย (2026-12-25)**:
+  - เพิ่ม `src/data/analysis/deep-reasoning-kb.json`, `src/lib/analysis/deepReasoningData.mjs` (`.d.mts`), `src/lib/analysis/deepReasoning.test.ts` และ API `GET /api/thai-law/deep-reasoning` เก็บตรรกะการวินิจฉัย ๒ พารากราฟ (`พิเคราะห์แล้วเห็นว่า` เรียงศักดิ์กฎหมายและมาตรา → `พิจารณาแล้วเห็นว่า` ปรับข้อเท็จจริง ๔ เสาหลักหักล้างประเด็นความสนิทสนมคุ้นเคยในการแต่งตั้ง ผบ.ตร. ตาม รธน. ม.๑๕๘/๑๖๒/๑๖๔/๑๘๖, พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน ม.๓/๑/๑๐/๑๑/๒๐/๒๑/๓๘, พ.ร.บ.วิ.ปกครอง ม.๑๓/๑๖/๑๘, พ.ร.บ.ตำรวจแห่งชาติ ๒๕๖๕ ม.๖/๑๔–๑๕/๒๒/๖๐/๖๓–๖๔/๗๗(๑)/๗๘(๑)/๘๒(๑)/๘๗/๑๐๕(๑)/๑๐๗/๑๐๙/๑๑๑, พ.ร.ฎ.บริหารกิจการบ้านเมืองที่ดี ๒๕๔๖ ม.๖/๙, กฎ ก.ตร. แต่งตั้ง ๒๕๖๗ ข้อ ๒), `Risk Checks` ๓ ข้อ และข้อมูลอ้างอิงโครงสร้างวาระ ผบ.ตร. คนที่ ๑๖ (ก.ค. ๒๕๖๙ · `reference_only`)
+  - ฝังไฟล์ PDF ตัวบทกฎหมายฉบับจริงคัดหน้า ๖ ฉบับ + ฉบับรวมเล่มมี Bookmark (๔๓ หน้า) ใน `public/documents/laws/deep-reasoning/`, เชื่อมอัตโนมัติเข้า `knowledge.mjs`, `engine.mjs`, `service.mjs`, `ai.mjs`, `legalQa.ts` และเพิ่มแท็บ **`ฐานคิดวิเคราะห์เชิงลึก (Deep Learning)`** ใน `/library?tab=deep-reasoning` (`DeepReasoningKnowledgeBase.tsx`, `LibraryClient.tsx`, `Sidebar.tsx`, `Knowledge.jsx`) (`typecheck` 0 errors, `eslint` 0 errors, 56/56 tests ผ่าน, `next build` ผ่านครบ)
+
+### สรุปสถานะระบบก่อนหน้า (2026-12-23)
 
 - **ซิงค์การลบงานสำนวนจากเครื่องนิติกรขึ้นเว็บอัตโนมัติ (ทั้งออนไลน์ทันทีและคิว Tombstone ออฟไลน์) (`gpc-drafter-web` `v2.0.1` · `GPC-Drafter-Setup-v2.0.1.exe`) (2026-12-23)**:
   - เพิ่ม `POST /api/sync/delete` (ตรวจโทเค็นเฉพาะที่นั่ง `v2.GPC-XX`, กันระงับสิทธิ์ `403 ACCESS_KEY_REVOKED`, ลบแบบ Idempotent + บันทึก audit `CASE_SYNC_DELETE`) และคิวลบค้างส่ง `data/pending-deletes.json` ใน `src/lib/autoSync.ts` + เชื่อมตรงใน `DELETE /api/cases/[id]` พร้อม `Cache-Control: no-store` บน `/api/cases` (ลบตอนมีเน็ตหายจากเว็บทันทีใน <1 วิ, ลบตอนออฟไลน์รอซิงค์ลบอัตโนมัติทันทีที่ต่อเน็ต, `npm test` 17/17)

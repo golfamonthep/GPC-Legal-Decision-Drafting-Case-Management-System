@@ -8,6 +8,7 @@ import {knowledge} from './knowledge.mjs';
 import {storageRead,storageWrite,storageRemove,storageSignedRead} from './storage.mjs';
 import {fail,hash,assertOwner,assertAssignment,cleanInput,validateCitations,invalidateDocument,boundedAppend,invalidateSource} from './safety.mjs';
 import {CIRCULAR_2456_SOURCE,isSubGeneralLevel,resolveJobTier} from './subGeneralToInspectorData.mjs';
+import {evaluateDeepReasoningRules} from './deepReasoningData.mjs';
 import {searchAndComparePerson} from './personSearch.mjs';
 const id=()=>randomUUID();
 const now=()=>new Date().toISOString();
@@ -106,12 +107,18 @@ function autoEnrichJobFromKnowledge(data,k){
     :['police-appointment-regulation-2567-p0007','police-appointment-regulation-2567-p0017','police-appointment-regulation-2567-p0026','police-appointment-regulation-2567-p0034','police-appointment-regulation-2567-p0038','police-appointment-regulation-2567-p0046','kpkt-grievance-2567-rule-8','kpkt-grievance-2567-rule-40','kpkt-grievance-2567-rule-63','kpkt-grievance-2567-rule-67'];
    const actChunks=(k.chunks||[]).filter(c=>c.document_id==='police-act-2565'&&/(มาตรา\s*(77|78|79|80|81|82|85|87|147|๗๗|๗๘|๗๙|๘๐|๘๑|๘๒|๘๕|๘๗|๑๔๗))/.test(`${c.label||''} ${c.text||''}`)).slice(0,5);
    for(const act of actChunks)baselineIds.unshift(act.id);
+   const deepMatch=evaluateDeepReasoningRules(data,data.references);
+   if(deepMatch.matched){
+    for(const did of deepMatch.baselineIds){
+     if(!baselineIds.includes(did))baselineIds.push(did);
+    }
+   }
   }
   for(const refId of baselineIds){
    const r=k.all.get(refId);
    if(r&&!data.references.some(x=>x.id===r.id)){
     const pdf=k.summary.sources.find(s=>s.filename===r.source_pdf);
-    data.references.push({...r,reviewed:true,reviewed_at:now(),auto_attached:true,role:'law',source_sha256:pdf?.sha256||r.source_sha256||'',bundle_fingerprint:fp});
+    data.references.push({...r,reviewed:true,reviewed_at:now(),auto_attached:true,role:r.role||'law',source_sha256:pdf?.sha256||r.source_sha256||'',bundle_fingerprint:fp});
    }
   }
  }

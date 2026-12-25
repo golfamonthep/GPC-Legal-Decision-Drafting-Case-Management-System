@@ -1,6 +1,13 @@
 > **กฎเหล็กการใช้สกิล**: การทำงานทุกครั้งจะต้องดึงเอาสกิลต่าง ๆ ที่ได้ติดตั้งเพิ่มเติมจาก GitHub (ใน `C:\Users\polic\.codex\skills`) มาประยุกต์ใช้ในการตัดสินใจและลงมือปฏิบัติงานทุกครั้ง เพื่อให้ผลงานมีประสิทธิภาพสูงสุด และต้องบันทึกการเปลี่ยนแปลงลง skill ทุกครั้ง
 
-## สรุปสถานะระบบล่าสุด (2026-12-23)
+## สรุปสถานะระบบล่าสุด (2026-12-25)
+
+- **สร้างฐานข้อมูลการคิดและการวิเคราะห์เชิงลึก ก.พ.ค.ตร. (Deep Reasoning & Statutory Synthesis KB · `DEEP-APPT-001`) พร้อมชุด PDF กฎหมายฉบับจริงคัดหน้า ๖ ฉบับ + เชื่อมเข้า AI/Analysis/Legal QA และหน้าคลังกฎหมาย (2026-12-25)**:
+  - สร้างฐานข้อมูลโครงสร้าง `src/data/analysis/deep-reasoning-kb.json` + โมดูลเอนจิน `src/lib/analysis/deepReasoningData.mjs` (`.d.mts`) และ API `GET /api/thai-law/deep-reasoning` เก็บตรรกะการคิดวิเคราะห์ ๒ พารากราฟ (`พิเคราะห์แล้วเห็นว่า` เรียงลำดับศักดิ์กฎหมายและมาตราจากน้อยไปมาก → `พิจารณาแล้วเห็นว่า` วิเคราะห์ปรับข้อเท็จจริง ๔ เสาหลักหักล้างข้อกล่าวอ้าง), แนววินิจฉัยการแต่งตั้ง ผบ.ตร. (ม.๗๗(๑)/๗๘(๑) ไม่บังคับอาวุโสอันดับ ๑ ต่างจาก ม.๘๒(๑), รอง ผบ.ตร. ๕ คนเป็น ก.ตร. โดยตำแหน่ง ม.๒๒(๓), ผบ.ตร. เทียบปลัดกระทรวง ม.๑๐๙, หลักความเป็นกลางและข้อยกเว้น ม.๑๓/๑๖/๑๘ พ.ร.บ.วิ.ปกครองฯ + รธน. ม.๑๘๖ วรรคหนึ่ง), ข้อพึงระวังปิดช่องโหว่สำนวน ๓ ข้อ (`Risk Checks`) และข้อมูลโครงสร้างอ้างอิงวาระแต่งตั้ง ผบ.ตร. คนที่ ๑๖ (ก.ค. ๒๕๖๙ · `reference_only`)
+  - คัดและฝังไฟล์ PDF ตัวบทกฎหมายฉบับจริง ๖ ฉบับ + ฉบับรวมเล่มมี Bookmark (๔๓ หน้า) ใน `public/documents/laws/deep-reasoning/` (`00-deep-001-combined-6-laws.pdf`, `01-constitution-2560-extract.pdf`, `02-admin-org-2534-extract.pdf`, `03-admin-proc-2539-extract.pdf`, `04-police-act-2565-extract.pdf`, `05-good-gov-2546-extract.pdf`, `06-ktr-appointment-2567-extract.pdf`)
+  - เชื่อมอัตโนมัติเข้าสู่ `knowledge.mjs`, `engine.mjs`, `service.mjs`, `ai.mjs`, `legalQa.ts` และเพิ่มแท็บ **`ฐานคิดวิเคราะห์เชิงลึก (Deep Learning)`** ใน `/library` (`DeepReasoningKnowledgeBase.tsx` + `LibraryClient.tsx` + เมนูย่อยใน `Sidebar.tsx`) พร้อมคำค้นด่วนใน `Knowledge.jsx` (`typecheck` 0 errors, `eslint` 0 errors, 56/56 tests ผ่าน, `next build` ผ่านครบทุก route)
+
+### สรุปสถานะก่อนหน้า (2026-12-23)
 
 - **ระบบอัปเดตผ่านเน็ต 1 คลิก (OTA Auto-Updater) รุ่น `v2.1.0` (`GPC-Drafter-Setup-v2.1.0.exe`) (2026-12-23)**:
   - เพิ่ม `src/lib/otaRelease.ts`, `GET/POST /api/sync/release` (Presigned URL ตรงจาก Private Vercel Blob ไม่ติดเพดาน 4.5 MB, `POST` ใช้รหัส Master เท่านั้นกันนิติกรอัปโหลดปลอม, `GET` ตรวจโทเค็นสิทธิ์ `v2.GPC-XX` และกันระงับสิทธิ์ `403`), `installer/runtime-files/apply-ota-update.ps1` (ดาวน์โหลด ~18 MB → ตรวจ SHA-256 → สำรอง `data/` → สลับโฟลเดอร์แบบ Atomic พร้อม Rollback อัตโนมัติ → คง `drafter-store.json`, `officer-config.json`, `access-vault.json`, `.env.local` ครบ 100%), `installer/scripts/publish-ota-release.mjs` (`npm run release:ota`) และปุ่มอัปเดต 1 คลิก + จอแสดงสถานะรีโหลดอัตโนมัติใน `DrafterWorkspace.tsx` / `OfficerSettingsModal.tsx` (`npm test` 18/18)

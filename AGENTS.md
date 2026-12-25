@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ฐานข้อมูลการคิดและการวิเคราะห์เชิงลึก ก.พ.ค.ตร. (Deep Reasoning KB · `DEEP-APPT-001`) + ชุด PDF กฎหมายฉบับจริงคัดหน้า ๖ ฉบับ (2026-12-25)**:
+  - เพิ่ม `src/data/analysis/deep-reasoning-kb.json`, `src/lib/analysis/deepReasoningData.mjs` (`.d.mts`), `GET /api/thai-law/deep-reasoning`, ไฟล์ PDF ต้นฉบับคัดหน้าใน `public/documents/laws/deep-reasoning/` (๖ ฉบับ + รวมเล่ม ๔๓ หน้า), แท็บ `ฐานคิดวิเคราะห์เชิงลึก (Deep Learning)` ใน `/library` (`DeepReasoningKnowledgeBase.tsx`, `Sidebar.tsx`) และเชื่อมตรงเข้า `knowledge.mjs`, `engine.mjs`, `service.mjs`, `ai.mjs`, `legalQa.ts`, `Knowledge.jsx` (`typecheck` 0, `eslint` 0, 56/56 tests, `next build` ผ่าน)
+
 - **ระบบอัปเดตผ่านเน็ต 1 คลิก (OTA Auto-Updater) รุ่น `v2.1.0` (`GPC-Drafter-Setup-v2.1.0.exe`) (2026-12-23)**:
   - เพิ่ม `otaRelease.ts`, `/api/sync/release` (Presigned Private Vercel Blob + Master-only publish + Seat auth), `apply-ota-update.ps1` (ตรวจ SHA-256 + Atomic swap + Rollback + คงข้อมูล/รหัสสิทธิ์ครบ), `publish-ota-release.mjs` (`npm run release:ota`) และปุ่มอัปเดต 1 คลิก + จอรีโหลดอัตโนมัติ (`npm test` 18/18)
 
