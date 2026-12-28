@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-28T10:16:29.736Z",
+  "updatedAt": "2026-12-28T10:19:03.404Z",
   "summary": {
-    "total": 235,
-    "complaint": 122,
+    "total": 236,
+    "complaint": 123,
     "appeal": 113,
     "completed": 172,
-    "pending": 63,
-    "withProceedingNotes": 214,
+    "pending": 64,
+    "withProceedingNotes": 215,
     "adminCourt": 18
   },
   "cases": [
@@ -6888,7 +6888,7 @@
       "registryRedText": null,
       "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
       "respondentName": "ผบช.ภ.1",
-      "subject": "ไม่ได้เลื่อนระดับ ผกก. ประจำปี 2569",
+      "subject": "ไม่ได้เลื่อนระดับ ผกก. \nประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
@@ -7059,9 +7059,47 @@
       "adminCourtSource": null,
       "createdAt": "2026-12-28T10:12:39.057Z",
       "updatedAt": "2026-12-28T10:16:29.736Z"
+    },
+    {
+      "id": "case-complaint-234-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "234/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "พ.ต.ท.อิรุ่ง เพียรมงคล",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "แต่งตั้งสับเปลี่ยน ระดับ รอง ผกก.\n โดยไม่สมัตรใจ วาระ ๒๕๖๙",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-28T10:19:03.404Z",
+      "updatedAt": "2026-12-28T10:19:03.404Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "234/69",
+      "petitionerName": "พ.ต.ท.อิรุ่ง เพียรมงคล",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
+      "updatedAt": "2026-12-28T10:19:03.404Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "230/69",
@@ -7212,14 +7250,6 @@
       "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "22 ธ.ค.69 ส่งสำเนาโต้แย้งคำแก้ ให้ผู้ร้องทุกข์ทราบ",
-      "updatedAt": "2026-12-22T10:03:08.561Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "153/69",
-      "petitionerName": "พ.ต.อ.พิษณุ ต๊ะปินตา",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "22 ธ.ค.69 ให้คู่กรณีจัดทำคำชี้แจง",
       "updatedAt": "2026-12-22T10:03:08.561Z"
     }
   ]
