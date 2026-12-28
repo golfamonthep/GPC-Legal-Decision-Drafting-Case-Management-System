@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-28T07:31:46.308Z",
+  "updatedAt": "2026-12-28T07:34:57.668Z",
   "summary": {
     "total": 230,
     "complaint": 117,
     "appeal": 113,
     "completed": 172,
     "pending": 58,
-    "withProceedingNotes": 208,
+    "withProceedingNotes": 209,
     "adminCourt": 18
   },
   "cases": [
@@ -6887,12 +6887,12 @@
       "redNumber": null,
       "registryRedText": null,
       "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
-      "respondentName": "ไม่ระบุ",
-      "subject": "ไม่ได้เลื่อนระดับ ผบก ประจำปี 2569",
+      "respondentName": "ผบช.ภ1",
+      "subject": "ไม่ได้เลื่อนระดับ ผกก. ประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": null,
       "committeeOwnerName": null,
-      "proceedingNote": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สภ.เมืองปทุมธานี จ.ปทุมธานี",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6908,7 +6908,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T07:31:46.308Z",
-      "updatedAt": "2026-12-28T07:31:46.308Z"
+      "updatedAt": "2026-12-28T07:34:57.668Z"
     }
   ],
   "recentChanges": [
@@ -6916,9 +6916,9 @@
       "type": "ร้องทุกข์",
       "blackNumber": "193/69",
       "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": null,
-      "updatedAt": "2026-12-28T07:31:46.308Z"
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สภ.เมืองปทุมธานี จ.ปทุมธานี",
+      "updatedAt": "2026-12-28T07:34:57.668Z"
     },
     {
       "type": "อุทธรณ์",
