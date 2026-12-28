@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-28T08:16:05.564Z",
+  "updatedAt": "2026-12-28T09:59:13.165Z",
   "summary": {
-    "total": 230,
-    "complaint": 117,
+    "total": 232,
+    "complaint": 119,
     "appeal": 113,
     "completed": 172,
-    "pending": 58,
-    "withProceedingNotes": 209,
+    "pending": 60,
+    "withProceedingNotes": 211,
     "adminCourt": 18
   },
   "cases": [
@@ -6887,7 +6887,7 @@
       "redNumber": null,
       "registryRedText": null,
       "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
-      "respondentName": "ผบช.ภ1",
+      "respondentName": "ผบช.ภ.1",
       "subject": "ไม่ได้เลื่อนระดับ ผกก. ประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
@@ -6909,9 +6909,85 @@
       "adminCourtSource": null,
       "createdAt": "2026-12-28T07:31:46.308Z",
       "updatedAt": "2026-12-28T08:16:05.564Z"
+    },
+    {
+      "id": "case-complaint-206-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "206/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "พ.ต.อ.ดุษฎี หิรัญรัตน์",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้เลื่อนระดับ รอง ผบก. \nประจำปี 2569",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-28T09:59:13.165Z",
+      "updatedAt": "2026-12-28T09:59:13.165Z"
+    },
+    {
+      "id": "case-complaint-214-69",
+      "type": "ร้องทุกข์",
+      "blackNumber": "214/69",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "พ.ต.ท.สิทธิเดช เรืองสม",
+      "respondentName": "ผบช.ภ.1",
+      "subject": "ไม่ได้เลื่อนระดับ ผกก.\nประจำปี 2569",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-28T09:59:13.165Z",
+      "updatedAt": "2026-12-28T09:59:13.165Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "206/69",
+      "petitionerName": "พ.ต.อ.ดุษฎี หิรัญรัตน์",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
+      "updatedAt": "2026-12-28T09:59:13.165Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "214/69",
+      "petitionerName": "พ.ต.ท.สิทธิเดช เรืองสม",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
+      "updatedAt": "2026-12-28T09:59:13.165Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "193/69",
@@ -7055,22 +7131,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6",
       "updatedAt": "2026-12-21T06:15:20.373Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "99/69",
-      "petitionerName": "พ.ต.อ.ศรีศักดิ์ พรหมบุญ",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "18 ธ.ค.69 ให้คู่กรณีจัดส่งเอกสารเพิ่มเติม",
-      "updatedAt": "2026-12-21T01:44:30.926Z"
-    },
-    {
-      "type": "อุทธรณ์",
-      "blackNumber": "73/67",
-      "petitionerName": "ส.ต.อ.ณัฐกานต์ เขียวแก้ว",
-      "changeLabel": "ฟ้องศาลปกครอง, อัปเดตการดำเนินการ",
-      "proceedingSnippet": "18 ธ.ค.69 ศาลปกครองสูงสุด ทำคำให้การแก้คำฟ้องภายใน 14 ม.ค.70",
-      "updatedAt": "2026-12-18T10:08:55.637Z"
     }
   ]
 }
