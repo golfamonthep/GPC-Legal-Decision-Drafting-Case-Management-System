@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T09:59:13.165Z",
+  "updatedAt": "2026-12-28T09:59:55.194Z",
   "summary": {
     "total": 232,
     "complaint": 119,
@@ -6892,7 +6892,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สภ.เมืองปทุมธานี จ.ปทุมธานี",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6908,7 +6908,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T07:31:46.308Z",
-      "updatedAt": "2026-12-28T08:16:05.564Z"
+      "updatedAt": "2026-12-28T09:59:55.194Z"
     },
     {
       "id": "case-complaint-206-69",
@@ -6952,7 +6952,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6968,10 +6968,26 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T09:59:13.165Z",
-      "updatedAt": "2026-12-28T09:59:13.165Z"
+      "updatedAt": "2026-12-28T09:59:55.194Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "193/69",
+      "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
+      "updatedAt": "2026-12-28T09:59:55.194Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "214/69",
+      "petitionerName": "พ.ต.ท.สิทธิเดช เรืองสม",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
+      "updatedAt": "2026-12-28T09:59:55.194Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "206/69",
@@ -6979,22 +6995,6 @@
       "changeLabel": "เพิ่มคดีใหม่",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
       "updatedAt": "2026-12-28T09:59:13.165Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "214/69",
-      "petitionerName": "พ.ต.ท.สิทธิเดช เรืองสม",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.สภ.ลาดหลุมแก้ว จ.ปทุมธานี",
-      "updatedAt": "2026-12-28T09:59:13.165Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "193/69",
-      "petitionerName": "พ.ต.ท.วีระ นุชศิลป์",
-      "changeLabel": "นิติกร: ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สภ.เมืองปทุมธานี จ.ปทุมธานี",
-      "updatedAt": "2026-12-28T08:16:05.564Z"
     },
     {
       "type": "อุทธรณ์",
