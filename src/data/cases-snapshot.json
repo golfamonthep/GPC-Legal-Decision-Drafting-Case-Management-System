@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T10:05:12.160Z",
+  "updatedAt": "2026-12-28T10:09:19.917Z",
   "summary": {
     "total": 234,
     "complaint": 121,
@@ -7010,9 +7010,9 @@
       "respondentName": "ผบช.ภ.1",
       "subject": "ไม่ได้เลื่อนระดับ ผกก.\nประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สส.สภ.บางแม่นาง จ.นนทบุรี",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -7028,24 +7028,32 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T10:05:12.160Z",
-      "updatedAt": "2026-12-28T10:05:12.160Z"
+      "updatedAt": "2026-12-28T10:09:19.917Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "228/69",
+      "petitionerName": "พ.ต.ท.นิติธร จำปาดี",
+      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สส.สภ.บางแม่นาง จ.นนทบุรี",
+      "updatedAt": "2026-12-28T10:09:19.917Z"
+    },
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "228/69",
+      "petitionerName": "พ.ต.ท.นิติธร จำปาดี",
+      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.สส.สภ.บางแม่นาง จ.นนทบุรี",
+      "updatedAt": "2026-12-28T10:09:19.917Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "221/69",
       "petitionerName": "พ.ต.อ.นัฎฐพงษ์ ศรีเพ็ญประภา",
       "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.สส.๒ บก.สส.ภ.๑",
-      "updatedAt": "2026-12-28T10:05:12.160Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "228/69",
-      "petitionerName": "พ.ต.ท.นิติธร จำปาดี",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.จร.สภ.เมืองปทุมธานี จ.ปทุมธานี",
       "updatedAt": "2026-12-28T10:05:12.160Z"
     },
     {
@@ -7183,14 +7191,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": ".....",
       "updatedAt": "2026-12-21T06:55:59.761Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "1621/69",
-      "petitionerName": "พ.ต.ท.สุทธิพงษ์ ชัยบำรุง",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.สามโคก จว.ปทุมธานี",
-      "updatedAt": "2026-12-21T06:53:42.769Z"
     }
   ]
 }
