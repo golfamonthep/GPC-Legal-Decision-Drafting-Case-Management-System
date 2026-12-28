@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T10:12:39.057Z",
+  "updatedAt": "2026-12-28T10:16:29.736Z",
   "summary": {
     "total": 235,
     "complaint": 122,
@@ -7042,7 +7042,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน สภ.เมืองอ่างทอง)",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -7058,7 +7058,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T10:12:39.057Z",
-      "updatedAt": "2026-12-28T10:12:39.057Z"
+      "updatedAt": "2026-12-28T10:16:29.736Z"
     }
   ],
   "recentChanges": [
@@ -7066,9 +7066,9 @@
       "type": "ร้องทุกข์",
       "blackNumber": "230/69",
       "petitionerName": "พ.ต.ท.จาตุรนต์ ซ้ายงาม",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน สภ.เมืองอ่างทอง)",
-      "updatedAt": "2026-12-28T10:12:39.057Z"
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
+      "updatedAt": "2026-12-28T10:16:29.736Z"
     },
     {
       "type": "ร้องทุกข์",
