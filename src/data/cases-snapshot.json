@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T10:21:06.098Z",
+  "updatedAt": "2026-12-28T10:23:50.201Z",
   "summary": {
     "total": 236,
     "complaint": 123,
@@ -6622,7 +6622,7 @@
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : อาจารย์ (สบ 4) ศฝร.ภ.6\n28 ธ.ค.69 ส่งตำร้องทุกข์เพิ่มเติม ให้คู่กรณีทราบ",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -6638,7 +6638,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-14T03:22:00.677Z",
-      "updatedAt": "2026-12-21T06:15:20.373Z"
+      "updatedAt": "2026-12-28T10:23:50.201Z"
     },
     {
       "id": "case-complaint-153-69",
@@ -7094,6 +7094,14 @@
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
+      "blackNumber": "122/69",
+      "petitionerName": "พ.ต.อ.หญิง สันต์ฤทัย ธนปุณยานันท์",
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "28 ธ.ค.69 ส่งตำร้องทุกข์เพิ่มเติม ให้คู่กรณีทราบ",
+      "updatedAt": "2026-12-28T10:23:50.201Z"
+    },
+    {
+      "type": "ร้องทุกข์",
       "blackNumber": "234/69",
       "petitionerName": "พ.ต.ท.อภิรุ่ง เพียรมงคล",
       "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
@@ -7243,14 +7251,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ฝ่ายพิธีการเข้าเมือง ทอ.สุววณภูมิ บก.ตม.2",
       "updatedAt": "2026-12-23T09:26:57.703Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "53/69",
-      "petitionerName": "พ.ต.อ.ศราวุธ ตันกุล",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "22 ธ.ค.69 ส่งสำเนาโต้แย้งคำแก้ ให้ผู้ร้องทุกข์ทราบ",
-      "updatedAt": "2026-12-22T10:03:08.561Z"
     }
   ]
 }
