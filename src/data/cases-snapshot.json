@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T10:19:03.404Z",
+  "updatedAt": "2026-12-28T10:21:06.098Z",
   "summary": {
     "total": 236,
     "complaint": 123,
@@ -7066,13 +7066,13 @@
       "blackNumber": "234/69",
       "redNumber": null,
       "registryRedText": null,
-      "petitionerName": "พ.ต.ท.อิรุ่ง เพียรมงคล",
-      "respondentName": "ผบช.ภ.1",
-      "subject": "แต่งตั้งสับเปลี่ยน ระดับ รอง ผกก.\n โดยไม่สมัตรใจ วาระ ๒๕๖๙",
+      "petitionerName": "พ.ต.ท.อภิรุ่ง เพียรมงคล",
+      "respondentName": "ผบช.ทท.",
+      "subject": "ไม่ได้เลื่อนระดับ ผกก.\nประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": "ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
+      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.๓ บก.ทท.๑ บช.ทท.",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -7088,17 +7088,17 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-28T10:19:03.404Z",
-      "updatedAt": "2026-12-28T10:19:03.404Z"
+      "updatedAt": "2026-12-28T10:21:06.098Z"
     }
   ],
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
       "blackNumber": "234/69",
-      "petitionerName": "พ.ต.ท.อิรุ่ง เพียรมงคล",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.(สอบสวน) สภ.เมืองอ่างทอง",
-      "updatedAt": "2026-12-28T10:19:03.404Z"
+      "petitionerName": "พ.ต.ท.อภิรุ่ง เพียรมงคล",
+      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.๓ บก.ทท.๑ บช.ทท.",
+      "updatedAt": "2026-12-28T10:21:06.098Z"
     },
     {
       "type": "ร้องทุกข์",
