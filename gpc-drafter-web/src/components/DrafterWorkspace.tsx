@@ -201,6 +201,7 @@ export default function DrafterWorkspace() {
   const [dragOverDocId, setDragOverDocId] = useState<string | null>(null);
   const [reorderingDocs, setReorderingDocs] = useState(false);
   const [showUploadAdvanced, setShowUploadAdvanced] = useState(false);
+  const [showDocMeta, setShowDocMeta] = useState(false);
   const uploadFormRef = useRef<HTMLFormElement | null>(null);
   const [upFile, setUpFile] = useState<File | null>(null);
   const [upPdfTotalPages, setUpPdfTotalPages] = useState<number | null>(null);
@@ -1915,52 +1916,6 @@ export default function DrafterWorkspace() {
             <span className="truncate">คู่มือการใช้งานและที่มา</span>
           </button>
 
-          {/* Active Case Step Sub-Menu */}
-          {bundle && (
-            <div className="mt-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
-              <div className="px-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-                สำนวนที่กำลังเปิด
-              </div>
-              <div
-                title={bundle.case.petitionerName}
-                className="mt-0.5 truncate px-1.5 text-xs font-bold text-[#09090b]"
-              >
-                {bundle.case.petitionerName}
-              </div>
-              <div className="mt-2 space-y-1">
-                {WORKFLOW_STEPS.map((step) => {
-                  const isStepActive = activeTab === step.id;
-                  return (
-                    <button
-                      key={step.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(step.id);
-                        if (step.id === "review" && !activeDocId && bundle.case.documents.length) {
-                          selectDocForReview(bundle.case.documents[0]);
-                        }
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
-                        isStepActive
-                          ? "bg-red-50 text-[#991b1b]"
-                          : "text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <span className="truncate">
-                        {step.number}. {step.title}
-                      </span>
-                      {step.id === "review" && totalAlerts > 0 && (
-                        <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-                          {toThaiDigits(String(totalAlerts))}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Compact Recent Cases Quick-Jump (Slim 1-Line List; Full Names Live in Main Area!) */}
           <div className="mt-3 pt-2">
             <div className="flex items-center justify-between px-2">
@@ -2018,25 +1973,10 @@ export default function DrafterWorkspace() {
               )}
             </div>
           </div>
-
-          {/* System Shortcuts (Local Officer PC) */}
-          {localOfficerMode && (
-            <div className="mt-3 border-t border-slate-200/80 pt-3">
-              <button
-                type="button"
-                onClick={() => setOfficerSettingsOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-              >
-                <Settings className="h-4 w-4 shrink-0 text-[#b91c1c]" />
-                <span className="truncate">ตั้งค่าและซิงค์เครื่องนิติกร</span>
-              </button>
-            </div>
-          )}
         </nav>
 
-        {/* Bottom Left: Theme Switcher + Compact High-Contrast Patron Card */}
-        <div className="mt-3 hidden shrink-0 space-y-2.5 border-t border-slate-200/80 pt-3 lg:block">
-          <ThemeToggle showLabel className="w-full justify-center" />
+        {/* Bottom Left: Compact High-Contrast Patron Card (Theme & Settings Live Once in Top Bar) */}
+        <div className="mt-3 hidden shrink-0 border-t border-slate-200/80 pt-3 lg:block">
           <button
             type="button"
             onClick={() => navigateHome("guide")}
@@ -2070,22 +2010,20 @@ export default function DrafterWorkspace() {
         {/* Sleek Top Sticky Header Bar */}
         <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {/* Prominent 1-Click Home Button */}
+            {/* Compact Mobile Home Button (Desktop already has Home in Sidebar) */}
             <button
               type="button"
               onClick={() => navigateHome("dashboard")}
-              title="กลับหน้าหลัก (Dashboard)"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              title="กลับหน้าหลัก"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition lg:hidden ${
                 !activeCaseId && homeView === "dashboard"
                   ? "border-red-200 bg-red-50 text-[#991b1b]"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               <Home className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">หน้าหลัก</span>
+              <span>หน้าหลัก</span>
             </button>
-
-            <div className="hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
 
             {/* Borderless Global Search Input */}
             <div className="relative flex min-w-[160px] flex-1 items-center">
@@ -2115,10 +2053,6 @@ export default function DrafterWorkspace() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 xl:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {storageLabel} · {ocrLabel}
-            </span>
             {localOfficerMode ? (
               <>
                 {autoSyncStatus?.enabled && (
@@ -2681,43 +2615,41 @@ export default function DrafterWorkspace() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => activeCaseId && void loadCaseBundle(activeCaseId)}
-                        title="รีเฟรช"
-                        aria-label="รีเฟรชสำนวน"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-[#09090b]"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
                         onClick={openEditCaseModal}
                         className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
                       >
                         แก้ไขหัวเรื่อง
                       </button>
-                      {localOfficerMode && (
+                      {localOfficerMode &&
+                        (autoSyncStatus?.state === "conflict" ||
+                          autoSyncStatus?.state === "error" ||
+                          !autoSyncStatus?.enabled ||
+                          (bundle.case.syncedLocalVersion !== undefined &&
+                            bundle.case.version > bundle.case.syncedLocalVersion)) && (
+                          <button
+                            type="button"
+                            disabled={syncingCase}
+                            onClick={() => void handlePushToPortal()}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            {syncingCase ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CloudUpload className="h-3.5 w-3.5 text-[#b91c1c]" />
+                            )}
+                            {syncingCase ? "กำลังส่ง..." : "ส่งขึ้นเว็บทันที"}
+                          </button>
+                        )}
+                      {activeTab !== "draft" && (
                         <button
                           type="button"
-                          disabled={syncingCase}
-                          onClick={() => void handlePushToPortal()}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                          onClick={handleExportDocx}
+                          className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
                         >
-                          {syncingCase ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CloudUpload className="h-3.5 w-3.5 text-[#b91c1c]" />
-                          )}
-                          {syncingCase ? "กำลังส่ง..." : "ส่งขึ้นเว็บท่านกรรมการ"}
+                          <Download className="h-3.5 w-3.5" />
+                          ส่งออก Word
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={handleExportDocx}
-                        className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        ส่งออก Word
-                      </button>
                     </div>
                   </div>
 
@@ -3390,104 +3322,61 @@ export default function DrafterWorkspace() {
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           {isEditorDirty && (
-                            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                              มีการแก้ไขที่ยังไม่บันทึก
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveReview(false)}
+                              className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                            >
+                              บันทึกไว้ก่อน
+                            </button>
                           )}
                           <button
                             type="button"
-                            onClick={() => void handleAutoFix()}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
-                          >
-                            <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                            แก้คำผิดอัตโนมัติ &amp; แปลงเลขไทย
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleSaveReview(false)}
-                            className="rounded-lg bg-[#7b1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#5e0c17]"
-                          >
-                            บันทึก
-                          </button>
-                          <button
-                            type="button"
                             onClick={() => void handleAppendToDraft(activeDoc.id, activeDoc.isInDraft)}
-                            className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                            className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold"
                           >
-                            {activeDoc.isInDraft ? "อัปเดตข้อความเอกสารนี้ลงร่าง" : "นำเข้าต่อท้ายฉบับร่าง →"}
+                            {activeDoc.isInDraft ? "อัปเดตลงฉบับร่าง" : "บันทึกและนำลงฉบับร่าง →"}
                           </button>
                         </div>
                       </div>
 
-                      {/* Deep Thai Character & Orthography Analysis Summary (Before Preview) */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7b1120]/20 bg-[#fbf5f6] px-4 py-2.5 text-xs">
+                      {/* Simplified 1-Line Review Status & Collapsible Document Metadata */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-[#7b1120]">ผลวิเคราะห์อักขระก่อนพรีวิว:</span>
-                          <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-stone-700 border border-stone-200">
-                            อักขระ {toThaiDigits(String(liveProofread.summary.charCount))}
-                          </span>
                           <button
                             type="button"
-                            onClick={() => setAuditSubTab("spelling")}
+                            onClick={() => setAuditSubTab("numbers")}
                             className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              liveProofread.summary.orthography + liveProofread.summary.sara_am + liveProofread.summary.ocr_noise > 0
+                              activeDoc.numericAudits.some((a) => !a.verified && (a.severity === "critical" || a.severity === "warning"))
                                 ? "bg-red-100 text-red-800"
                                 : "bg-emerald-100 text-emerald-800"
                             }`}
                           >
-                            สระ-วรรณยุกต์/อักขระเพี้ยน{" "}
-                            {toThaiDigits(
-                              String(
-                                liveProofread.summary.orthography +
-                                  liveProofread.summary.sara_am +
-                                  liveProofread.summary.ocr_noise,
-                              ),
-                            )}
+                            ตัวเลขห้ามผิด {toThaiDigits(String(activeDoc.numericAudits.length))} จุด
                           </button>
                           <button
                             type="button"
                             onClick={() => setAuditSubTab("spelling")}
                             className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              liveProofread.summary.typo + liveProofread.summary.duplicate > 0
+                              liveProofread.issues.length > 0
                                 ? "bg-amber-100 text-amber-900"
                                 : "bg-emerald-100 text-emerald-800"
                             }`}
                           >
-                            คำสะกดผิด/ซ้ำ{" "}
-                            {toThaiDigits(
-                              String(liveProofread.summary.typo + liveProofread.summary.duplicate),
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAuditSubTab("spelling")}
-                            className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              liveProofread.summary.judicial_tone > 0
-                                ? "bg-rose-100 text-rose-900"
-                                : "bg-emerald-100 text-emerald-800"
-                            }`}
-                          >
-                            ถ้อยคำไม่เป็นกลางทางศาล{" "}
-                            {toThaiDigits(String(liveProofread.summary.judicial_tone))}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAuditSubTab("spelling")}
-                            className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              liveProofread.summary.digits > 0
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-emerald-100 text-emerald-800"
-                            }`}
-                          >
-                            เลขอารบิกปน {toThaiDigits(String(liveProofread.summary.digits))}
+                            คำผิด/สำนวน {toThaiDigits(String(liveProofread.issues.length))} จุด
                           </button>
                         </div>
-                        <span className="text-[11px] font-medium text-stone-600">
-                          ตรวจทานให้ถูกต้องแล้วกด &ldquo;นำเข้าต่อท้ายฉบับร่าง →&rdquo; เพื่อพรีวิว
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowDocMeta((v) => !v)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#991b1b]"
+                        >
+                          {showDocMeta ? "ซ่อนข้อมูลหัวเอกสาร ▲" : "แก้ไขข้อมูลหัวเอกสาร (คู่กรณี/ลงวันที่) ▾"}
+                        </button>
                       </div>
 
-                      {/* Quick Metadata Bar */}
+                      {/* Quick Metadata Bar (Collapsed by default to keep screen uncluttered) */}
+                      {showDocMeta && (
                       <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-6">
                         <div className="col-span-2 md:col-span-1">
                           <label htmlFor="revSlot" className="text-[11px] font-bold text-slate-500">กล่องเอกสาร</label>
@@ -3546,6 +3435,7 @@ export default function DrafterWorkspace() {
                           />
                         </div>
                       </div>
+                      )}
 
                       {/* 3-Column Auditor */}
                       <div className="review-panes grid grid-cols-1 gap-3 2xl:grid-cols-[1.05fr_1.15fr_0.9fr] xl:grid-cols-2">
@@ -3846,6 +3736,8 @@ export default function DrafterWorkspace() {
                                       ocr_noise: "อักขระปน OCR",
                                       typo: "คำสะกดผิด",
                                       judicial_tone: "ถ้อยคำทางศาล/ความเป็นกลาง",
+                                      style_wordiness: "สำนวนทางปกครอง/คำฟุ่มเฟือย",
+                                      party_term_mismatch: "คำเรียกคู่กรณีไม่ตรงประเภทเรื่อง",
                                       sara_am: "สระอำแยกส่วน",
                                       duplicate: "คำซ้ำ",
                                       digits: "เลขอารบิก",

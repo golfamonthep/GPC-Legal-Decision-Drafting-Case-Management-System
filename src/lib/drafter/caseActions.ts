@@ -25,8 +25,12 @@ import {
   DECISION_STAGE_LABELS,
   DECISION_STAGE_ORDER,
   INTAKE_SLOT_CATALOG,
+  type AiUsageAuditEntry,
+  type BlockReviewStatus,
   type CrossDocDiscrepancy,
   type DecisionStageBlockType,
+  type DraftBlockProvenance,
+  type DraftReviewNote,
   type IntakeCase,
   type IntakeDocument,
   type IntakePageRecord,
@@ -416,15 +420,48 @@ export function applyCaseAction(
     const blockId = String(body.blockId || "");
     updated = {
       ...current,
+      draftBlocks: current.draftBlocks.map((b) => {
+        if (b.id !== blockId) return b;
+        const nextContent = body.content !== undefined ? String(body.content) : b.content;
+        const contentChanged = nextContent !== b.content;
+        const nextReviewStatus: BlockReviewStatus | undefined =
+          body.reviewStatus === "reviewed" || body.reviewStatus === "unreviewed"
+            ? (body.reviewStatus as BlockReviewStatus)
+            : contentChanged && b.reviewStatus === "reviewed"
+              ? "unreviewed"
+              : b.reviewStatus;
+        return {
+          ...b,
+          content: nextContent,
+          title: body.title !== undefined ? String(body.title) : b.title,
+          isLocked: body.isLocked !== undefined ? Boolean(body.isLocked) : true,
+          pendingConfirmation:
+            body.pendingConfirmation !== undefined ? Boolean(body.pendingConfirmation) : false,
+          reviewStatus: nextReviewStatus,
+          reviewedBy: nextReviewStatus === "reviewed" ? actor : b.reviewedBy,
+          reviewedAt: nextReviewStatus === "reviewed" ? now : b.reviewedAt,
+          updatedBy: actor,
+          updatedAt: now,
+        };
+      }),
+      updatedBy: actor,
+    };
+    auditDetail = `แก้ไขและล็อกบล็อก ${blockId}`;
+  } else if (action === "mark_block_reviewed") {
+    const blockId = String(body.blockId || "");
+    const target = current.draftBlocks.find((b) => b.id === blockId);
+    if (!target) throw new CaseActionError("ไม่พบบล็อกนี้ในฉบับร่าง", 404);
+    const nextStatus: BlockReviewStatus =
+      body.reviewStatus === "unreviewed" ? "unreviewed" : "reviewed";
+    updated = {
+      ...current,
       draftBlocks: current.draftBlocks.map((b) =>
         b.id === blockId
           ? {
               ...b,
-              content: body.content !== undefined ? String(body.content) : b.content,
-              title: body.title !== undefined ? String(body.title) : b.title,
-              isLocked: body.isLocked !== undefined ? Boolean(body.isLocked) : true,
-              pendingConfirmation:
-                body.pendingConfirmation !== undefined ? Boolean(body.pendingConfirmation) : false,
+              reviewStatus: nextStatus,
+              reviewedBy: nextStatus === "reviewed" ? actor : undefined,
+              reviewedAt: nextStatus === "reviewed" ? now : undefined,
               updatedBy: actor,
               updatedAt: now,
             }
@@ -432,7 +469,32 @@ export function applyCaseAction(
       ),
       updatedBy: actor,
     };
-    auditDetail = `แก้ไขและล็อกบล็อก ${blockId}`;
+    auditDetail =
+      nextStatus === "reviewed"
+        ? `ยืนยันตรวจรับรองบล็อก ${target.title}`
+        : `ปรับสถานะบล็อก ${target.title} เป็นรอตรวจซ้ำ`;
+  } else if (action === "set_committee_direction") {
+    const direction = String(body.direction || "neutral") as VerdictDirection;
+    const valid = new Set<VerdictDirection>(["neutral", "remedy", "dismiss", "inadmissible"]);
+    if (!valid.has(direction)) {
+      throw new CaseActionError("แนวทางผลคำวินิจฉัยไม่ถูกต้อง", 400);
+    }
+    const nearRetirement = Boolean(body.nearRetirement);
+    const note = String(body.note || "").trim().slice(0, 600) || undefined;
+    updated = {
+      ...current,
+      verdictDirection: direction,
+      committeeDirection: {
+        direction,
+        nearRetirement,
+        note,
+        decidedBy: actor,
+        decidedAt: now,
+      },
+      updatedBy: actor,
+    };
+    extra = { committeeDirection: updated.committeeDirection };
+    auditDetail = `กรรมการบันทึกแนวทางผลคำวินิจฉัย (${direction})`;
   } else if (action === "add_block") {
     updated = {
       ...current,
@@ -518,6 +580,8 @@ export function applyCaseAction(
           blockType: DecisionStageBlockType;
           title?: string;
           content: string;
+          reviewNotes?: DraftReviewNote[];
+          aiCallStatus?: DraftBlockProvenance["aiCallStatus"];
         }>)
       : [];
     if (!incomingStages.length) {
@@ -539,6 +603,22 @@ export function applyCaseAction(
       const title =
         String(item.title || "").trim() || DECISION_STAGE_LABELS[item.blockType] || item.blockType;
 
+      const usedAiPolish =
+        item.blockType !== "verdict" &&
+        mode !== "rule_free" &&
+        item.aiCallStatus === "applied";
+      const provEntry: DraftBlockProvenance = {
+        tool: usedAiPolish ? "ai_polish" : "rule_engine_offline",
+        model: usedAiPolish ? mode : undefined,
+        purpose: usedAiPolish
+          ? "จัดโครงร่างจากฐานตัวบทและเกลาสำนวนภาษาไทยทางปกครอง"
+          : "จัดโครงร่างจากเอกสารสำนวนและตัวบทคัดตรงออฟไลน์ (ไม่ใช้ AI)",
+        aiCallStatus: item.aiCallStatus || (usedAiPolish ? "applied" : "not_applicable"),
+        adoptedScope: "วางลงฉบับร่างรอตรวจทาน",
+        adoptedBy: actor,
+        adoptedAt: now,
+      };
+
       const existingIdx = nextBlocks.findIndex((b) => b.blockType === item.blockType);
       if (existingIdx >= 0) {
         const existing = nextBlocks[existingIdx];
@@ -553,7 +633,10 @@ export function applyCaseAction(
           previousUpdatedAt: existing.updatedAt,
           content,
           synthesizedByEngine: true,
-          synthesisMode: mode,
+          synthesisMode: usedAiPolish ? mode : "rule_free",
+          reviewStatus: "unreviewed",
+          reviewNotes: Array.isArray(item.reviewNotes) ? item.reviewNotes : existing.reviewNotes,
+          provenance: [provEntry, ...(existing.provenance || []).slice(0, 9)],
           updatedBy: actor,
           updatedAt: now,
         };
@@ -567,7 +650,10 @@ export function applyCaseAction(
           content,
           isLocked: false,
           synthesizedByEngine: true,
-          synthesisMode: mode,
+          synthesisMode: usedAiPolish ? mode : "rule_free",
+          reviewStatus: "unreviewed",
+          reviewNotes: Array.isArray(item.reviewNotes) ? item.reviewNotes : [],
+          provenance: [provEntry],
           updatedBy: actor,
           createdAt: now,
           updatedAt: now,
@@ -576,7 +662,26 @@ export function applyCaseAction(
       }
     }
 
-    // Keep decision stage blocks neatly grouped after narrative blocks in canonical 8-stage order
+    const aiUsageEntry: AiUsageAuditEntry = {
+      id: makeId("aiu"),
+      caseVersion: (current.version || 0) + 1,
+      tool:
+        mode === "rule_free"
+          ? "ระบบกฎและคลังตัวบทออฟไลน์ (ไม่ใช้ AI)"
+          : mode === "gemini_free"
+            ? "Gemini Free (เกลาสำนวนผ่านด่าน PII ๒ ชั้น)"
+            : "Ollama ในเครื่อง (เกลาสำนวน)",
+      purpose: "จัดเตรียมโครงร่างส่วนคำวินิจฉัย",
+      section: incomingStages.map((s) => s.title || s.blockType).join(", "),
+      aiCallStatus: (body.aiCallStatus as AiUsageAuditEntry["aiCallStatus"]) || "not_applicable",
+      adoptedScope: `นำเข้าฉบับร่าง ${appliedCount} ส่วน (ข้ามที่ล็อก ${skippedLocked.length} ส่วน)`,
+      reviewer: actor,
+      verifiedAgainst: "เอกสารในสำนวนและตัวบทกฎหมายคัดตรง",
+      reviewOutcome: "รอตรวจรับรองรายส่วนก่อนลงนาม",
+      disclosureStatus: "รอหน่วยงานกำหนดรูปแบบการเปิดเผยตามแนวทางข้อ ๔ วรรคสอง",
+      createdAt: now,
+    };
+
     const narrative = nextBlocks.filter((b) => !stageSet.has(b.blockType));
     const orderedDecision = DECISION_STAGE_ORDER.flatMap((st) =>
       nextBlocks.filter((b) => b.blockType === st),
@@ -587,10 +692,136 @@ export function applyCaseAction(
       draftBlocks: [...narrative, ...orderedDecision],
       verdictDirection: verdictDirection || current.verdictDirection,
       lastSynthesisSummary: summary || current.lastSynthesisSummary,
+      aiUsageLog: [aiUsageEntry, ...(current.aiUsageLog || []).slice(0, 49)],
       updatedBy: actor,
     };
     extra = { appliedCount, skippedLocked };
-    auditDetail = `สังเคราะห์ร่างคำวินิจฉัย ๘ ขั้นตอน (${appliedCount} ส่วน${skippedLocked.length ? ` · ข้ามบล็อกที่ล็อกไว้ ${skippedLocked.length} ส่วน` : ""})`;
+    auditDetail = `สังเคราะห์ร่างคำวินิจฉัย (${appliedCount} ส่วน${skippedLocked.length ? ` · ข้ามบล็อกที่ล็อกไว้ ${skippedLocked.length} ส่วน` : ""})`;
+  } else if (action === "apply_review_decisions") {
+    const decisions = Array.isArray(body.decisions)
+      ? (body.decisions as Array<{
+          blockType: DecisionStageBlockType;
+          decision: "accept" | "edit" | "keep";
+          title?: string;
+          content?: string;
+          appendText?: string;
+          markReviewed?: boolean;
+          tool?: DraftBlockProvenance["tool"];
+          purpose?: string;
+          reviewNotes?: DraftReviewNote[];
+        }>)
+      : [];
+    if (!decisions.length) {
+      throw new CaseActionError("ไม่พบรายการตัดสินใจของผู้ตรวจที่จะบันทึก", 400);
+    }
+
+    const stageSet = new Set<string>(DECISION_STAGE_ORDER);
+    const nextBlocks = [...current.draftBlocks];
+    const skippedLocked: string[] = [];
+    const appliedTitles: string[] = [];
+
+    for (const d of decisions) {
+      if (d.decision === "keep" || !stageSet.has(d.blockType)) continue;
+      const title =
+        String(d.title || "").trim() || DECISION_STAGE_LABELS[d.blockType] || d.blockType;
+      const existingIdx = nextBlocks.findIndex((b) => b.blockType === d.blockType);
+      const existing = existingIdx >= 0 ? nextBlocks[existingIdx] : undefined;
+
+      if (existing?.isLocked && !d.appendText) {
+        skippedLocked.push(title);
+        continue;
+      }
+
+      const nextContent = d.appendText
+        ? [existing?.content || "", String(d.appendText).trim()].filter(Boolean).join("\n\n")
+        : String(d.content || "").trim();
+      if (!nextContent) continue;
+
+      const nextReviewStatus: BlockReviewStatus = d.markReviewed ? "reviewed" : "unreviewed";
+      const provEntry: DraftBlockProvenance = {
+        tool: d.tool || (d.decision === "edit" ? "human" : "rule_engine_offline"),
+        purpose: d.purpose || (d.decision === "edit" ? "ผู้ตรวจแก้ไขและยืนยันข้อความ" : "ผู้ตรวจยอมรับข้อเสนอทีละจุด"),
+        aiCallStatus: d.tool === "ai_polish" || d.tool === "ai_reasoning" ? "applied" : "not_applicable",
+        adoptedScope: d.decision === "edit" ? "รับข้อเสนอและปรับแก้โดยผู้ตรวจ" : "ยอมรับข้อเสนอตามที่ตรวจเทียบแล้ว",
+        adoptedBy: actor,
+        adoptedAt: now,
+        reviewedBy: nextReviewStatus === "reviewed" ? actor : undefined,
+        reviewedAt: nextReviewStatus === "reviewed" ? now : undefined,
+      };
+
+      if (existing && existingIdx >= 0) {
+        nextBlocks[existingIdx] = {
+          ...existing,
+          title,
+          previousContent: existing.content,
+          previousUpdatedAt: existing.updatedAt,
+          content: nextContent,
+          reviewStatus: nextReviewStatus,
+          reviewedBy: nextReviewStatus === "reviewed" ? actor : existing.reviewedBy,
+          reviewedAt: nextReviewStatus === "reviewed" ? now : existing.reviewedAt,
+          reviewNotes: Array.isArray(d.reviewNotes) ? d.reviewNotes : existing.reviewNotes,
+          provenance: [provEntry, ...(existing.provenance || []).slice(0, 9)],
+          updatedBy: actor,
+          updatedAt: now,
+        };
+      } else {
+        nextBlocks.push({
+          id: makeId("blk"),
+          documentId: null,
+          blockType: d.blockType,
+          title,
+          content: nextContent,
+          isLocked: false,
+          reviewStatus: nextReviewStatus,
+          reviewedBy: nextReviewStatus === "reviewed" ? actor : undefined,
+          reviewedAt: nextReviewStatus === "reviewed" ? now : undefined,
+          reviewNotes: Array.isArray(d.reviewNotes) ? d.reviewNotes : [],
+          provenance: [provEntry],
+          updatedBy: actor,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      appliedTitles.push(title);
+    }
+
+    const narrative = nextBlocks.filter((b) => !stageSet.has(b.blockType));
+    const orderedDecision = DECISION_STAGE_ORDER.flatMap((st) =>
+      nextBlocks.filter((b) => b.blockType === st),
+    );
+    const summary = body.summary as SynthesisSummaryMetadata | undefined;
+    const customLog = body.aiUsageEntry as Partial<AiUsageAuditEntry> | undefined;
+    const nextUsageLog = customLog
+      ? [
+          {
+            id: makeId("aiu"),
+            caseVersion: (current.version || 0) + 1,
+            tool: customLog.tool || "ตรวจรับข้อเสนอทีละจุด",
+            purpose: customLog.purpose || "รับรองและปรับแก้ร่างคำวินิจฉัย",
+            section: customLog.section || appliedTitles.join(", "),
+            aiCallStatus: customLog.aiCallStatus || "not_applicable",
+            adoptedScope: customLog.adoptedScope || `ยอมรับ ${appliedTitles.length} ส่วน`,
+            reviewer: actor,
+            verifiedAgainst: customLog.verifiedAgainst || "เอกสารสำนวนและตัวบทต้นฉบับ",
+            reviewedAt: now,
+            reviewOutcome: customLog.reviewOutcome || "ตรวจเทียบแล้ว",
+            disclosureStatus:
+              customLog.disclosureStatus || "รอหน่วยงานกำหนดรูปแบบการเปิดเผยตามแนวทางข้อ ๔ วรรคสอง",
+            createdAt: now,
+          },
+          ...(current.aiUsageLog || []).slice(0, 49),
+        ]
+      : current.aiUsageLog;
+
+    updated = {
+      ...current,
+      draftBlocks: [...narrative, ...orderedDecision],
+      lastSynthesisSummary: summary || current.lastSynthesisSummary,
+      aiUsageLog: nextUsageLog,
+      updatedBy: actor,
+    };
+    extra = { appliedCount: appliedTitles.length, appliedTitles, skippedLocked };
+    auditDetail = `บันทึกผลการตรวจเลือกทีละจุด (${appliedTitles.length} ส่วน)`;
   } else if (action === "reorder_blocks") {
     const ids: string[] = Array.isArray(body.blockIds) ? body.blockIds.map(String) : [];
     const byId = new Map(current.draftBlocks.map((b) => [b.id, b]));

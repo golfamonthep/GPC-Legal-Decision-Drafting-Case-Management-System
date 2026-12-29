@@ -1669,16 +1669,16 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
     assert.equal(isSafeOtaBlobPath("other/app-v2.1.0.zip"), false);
 
     const validManifest = validateOtaManifest({
-      version: "2.2.0",
+      version: "9.9.0",
       commitSha: "abcdef1",
       sha256: fakeSha,
       sizeBytes: 18_500_000,
-      blobPathname: "gpc-drafter/releases/app-v2.2.0.zip",
+      blobPathname: "gpc-drafter/releases/app-v9.9.0.zip",
       notes: "ปรับปรุงความเร็ว OCR",
       publishedAt: "2026-12-23T12:00:00.000Z",
     });
     assert.ok(validManifest);
-    assert.equal(validManifest?.version, "2.2.0");
+    assert.equal(validManifest?.version, "9.9.0");
     assert.equal(validateOtaManifest({ ...validManifest, sha256: "short" }), null);
     assert.equal(validateOtaManifest({ ...validManifest, version: "bad" }), null);
     assert.equal(validateOtaManifest({ ...validManifest, blobPathname: "../etc/passwd" }), null);
@@ -1743,7 +1743,7 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
       const url = String(input);
       if (url.endsWith("/api/health")) {
         return new Response(
-          JSON.stringify({ ok: true, appVersion: "2.2.0", commitSha: "abcdef1" }),
+          JSON.stringify({ ok: true, appVersion: "9.9.0", commitSha: "abcdef1" }),
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
@@ -1755,7 +1755,7 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
             available: true,
             manifest: validManifest,
             ...(wantPresign
-              ? { downloadUrl: "https://mock.blob.vercel-storage.com/app-v2.2.0.zip?sig=ok" }
+              ? { downloadUrl: "https://mock.blob.vercel-storage.com/app-v9.9.0.zip?sig=ok" }
               : {}),
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -1770,7 +1770,7 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
     assert.equal(updGetJson.online, true);
     assert.equal(updGetJson.installMode, "standalone");
     assert.equal(updGetJson.otaAvailable, true);
-    assert.equal(updGetJson.otaVersion, "2.2.0");
+    assert.equal(updGetJson.otaVersion, "9.9.0");
     assert.equal(updGetJson.updateAvailable, true);
     assert.equal(updGetJson.canAutoUpdate, true);
 
@@ -1779,16 +1779,16 @@ test("1-Click Online OTA Auto-Update (v2.1.0): manifest validation, master-only 
     const updPostJson = await updPostRes.json();
     assert.equal(updPostJson.ok, true);
     assert.equal(updPostJson.mode, "ota");
-    assert.equal(updPostJson.targetVersion, "2.2.0");
+    assert.equal(updPostJson.targetVersion, "9.9.0");
 
     const writtenJob = JSON.parse(
       await fs.promises.readFile(path.join(tmpDir, "data", "ota-pending-job.json"), "utf8"),
     );
-    assert.equal(writtenJob.version, "2.2.0");
+    assert.equal(writtenJob.version, "9.9.0");
     assert.equal(writtenJob.sha256, fakeSha);
     assert.equal(
       writtenJob.downloadUrl,
-      "https://mock.blob.vercel-storage.com/app-v2.2.0.zip?sig=ok",
+      "https://mock.blob.vercel-storage.com/app-v9.9.0.zip?sig=ok",
     );
   } finally {
     globalThis.fetch = prevFetch;

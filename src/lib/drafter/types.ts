@@ -171,8 +171,17 @@ export interface NumericAuditItem {
 }
 
 export interface ProofreadIssue {
-  type: "sara_am" | "typo" | "duplicate" | "digits" | "orthography" | "ocr_noise" | "judicial_tone";
-  severity: "critical" | "warning";
+  type:
+    | "sara_am"
+    | "typo"
+    | "duplicate"
+    | "digits"
+    | "orthography"
+    | "ocr_noise"
+    | "judicial_tone"
+    | "style_wordiness"
+    | "party_term_mismatch";
+  severity: "critical" | "warning" | "info";
   found: string;
   suggestion: string;
   reason: string;
@@ -248,15 +257,97 @@ export const DECISION_STAGE_LABELS: Record<DecisionStageBlockType, string> = {
   verdict: "จึงวินิจฉัย",
 };
 
+export type DecisionCaseKind = "grievance" | "appeal";
+
+export type BlockReviewStatus = "unreviewed" | "reviewed";
+
+export type ExportMode = "working_draft" | "signing_ready";
+
+export interface DraftReviewNote {
+  id: string;
+  severity: "blocker" | "warning" | "info";
+  category:
+    | "missing_evidence"
+    | "date_conflict"
+    | "unverified_statute"
+    | "ai_diff_rejected"
+    | "pii_blocked"
+    | "style"
+    | "structure";
+  blockType?: string;
+  title: string;
+  detail: string;
+  originalSnippet?: string;
+  suggestedSnippet?: string;
+  evidenceRef?: string;
+}
+
+export interface DraftBlockProvenance {
+  tool: "human" | "ocr_offline" | "rule_engine_offline" | "ai_polish" | "ai_reasoning";
+  model?: string;
+  purpose: string;
+  aiCallStatus?: "not_applicable" | "applied" | "rejected_by_guard" | "blocked_pii" | "failed";
+  adoptedScope: string;
+  adoptedBy: string;
+  adoptedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+}
+
+export interface CommitteeDirectionRecord {
+  direction: VerdictDirection;
+  nearRetirement?: boolean;
+  note?: string;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+export interface AiUsageAuditEntry {
+  id: string;
+  caseVersion: number;
+  tool: string;
+  purpose: string;
+  section: string;
+  aiCallStatus: "not_applicable" | "applied" | "rejected_by_guard" | "blocked_pii" | "failed";
+  adoptedScope: string;
+  reviewer?: string;
+  verifiedAgainst?: string;
+  reviewedAt?: string;
+  reviewOutcome?: string;
+  disclosureStatus?: string;
+  createdAt: string;
+}
+
+export interface DissentingOpinionEntry {
+  memberName: string;
+  text: string;
+}
+
 export interface SynthesisSummaryMetadata {
   mode: SynthesisMode;
   verdictDirection: VerdictDirection;
   nearRetirement: boolean;
   matchedDoctrines: Array<{ code: string; title: string }>;
-  admissibilityStatus: "pass" | "fail_late" | "fail_scope" | "needs_dates";
+  admissibilityStatus:
+    | "pass"
+    | "fail_late"
+    | "fail_scope"
+    | "needs_dates"
+    | "conflict"
+    | "needs_holiday_check";
   dayDelta: number | null;
   gaps: string[];
   toneWarningCount: number;
+  styleWarningCount?: number;
+  reviewNotes?: DraftReviewNote[];
+  statuteCitations?: Array<{
+    citationKey: string;
+    actTitle: string;
+    sectionLabel: string;
+    source: string;
+    verificationLevel: string;
+  }>;
+  aiGuardNotices?: string[];
   customGuidance?: string;
   generatedBy: string;
   generatedAt: string;
@@ -271,9 +362,17 @@ export interface DraftBlock {
   isLocked: boolean;
   /** True when system suggested a procedural transition that must be confirmed by officer before Word export (GPC-13) */
   pendingConfirmation?: boolean;
-  /** True when synthesized by Admin/Commissioner End-to-End engine (marked for review until edited/locked) */
+  /** True when synthesized by Admin/Commissioner engine (do not infer AI usage from this flag alone — check provenance[]) */
   synthesizedByEngine?: boolean;
   synthesisMode?: SynthesisMode;
+  /** Explicit human review status separate from pendingConfirmation (GPC-2026) */
+  reviewStatus?: BlockReviewStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  /** Internal reviewer checklist/warnings attached to this block (NEVER rendered in A4 or Word) */
+  reviewNotes?: DraftReviewNote[];
+  /** Auditable tool/AI provenance for this block */
+  provenance?: DraftBlockProvenance[];
   /** Previous content preserved when a block is replaced after explicit unlock (GPC-04) */
   previousContent?: string;
   previousUpdatedAt?: string;
@@ -285,6 +384,7 @@ export interface DraftBlock {
 export interface ExportHistoryEntry {
   id: string;
   filename: string;
+  exportMode?: ExportMode;
   blockCount: number;
   unverifiedNumbers: number;
   exportedBy: string;
@@ -294,6 +394,8 @@ export interface ExportHistoryEntry {
 export interface IntakeCase {
   id: string;
   version: number;
+  /** Case type determining Rule 18 (grievance) vs Rule 52 (appeal) structure and party terminology */
+  caseKind?: DecisionCaseKind;
   title: string;
   petitionerName: string;
   petitionerPosition: string;
@@ -306,6 +408,10 @@ export interface IntakeCase {
   meetingDateText: string;
   respondents: RespondentEntry[];
   committeeMembers: CommitteeMemberEntry[];
+  /** Rule 18 para 3 / Rule 52 para 3: President's notation when a commissioner cannot sign */
+  unableToSignNote?: string;
+  /** Rule 18 para 4 / Rule 52 para 4: Optional dissenting opinions attached to decision */
+  dissentingOpinions?: DissentingOpinionEntry[];
   documents: IntakeDocument[];
   draftBlocks: DraftBlock[];
   exports: ExportHistoryEntry[];
@@ -321,10 +427,14 @@ export interface IntakeCase {
   masterCaseId?: string;
   /** Optional link to Master AI Analysis Workspace (`prisma.analysisWorkspace.id`) */
   analysisJobId?: string;
-  /** Optional verdict direction chosen for Zero-to-Hero 8-stage synthesis */
+  /** Optional verdict direction chosen for synthesis */
   verdictDirection?: VerdictDirection;
-  /** Latest Admin/Commissioner End-to-End synthesis report (matched doctrines, 30-day check, gaps, tone audit) */
+  /** Explicit committee direction recorded by Commissioner/Admin before requesting grounded reasoning suggestions */
+  committeeDirection?: CommitteeDirectionRecord;
+  /** Latest Admin/Commissioner synthesis report (matched doctrines, timeliness check, gaps, tone/style audit) */
   lastSynthesisSummary?: SynthesisSummaryMetadata;
+  /** Auditable AI & tool usage log (contains no raw secret/prompt content) */
+  aiUsageLog?: AiUsageAuditEntry[];
   createdAt: string;
   updatedAt: string;
 }

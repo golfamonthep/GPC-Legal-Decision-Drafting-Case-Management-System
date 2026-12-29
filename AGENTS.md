@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **ยกระดับความถูกต้องทางกฎหมาย/ข้อเท็จจริง + ด่านจริยธรรม AI ๒ ลู่ + โครงสร้างข้อ ๑๘/๕๒ + ลดปุ่มโปรแกรมนิติกร OTA `v2.2.0` (2026-12-29)**:
+  - เพิ่ม `shared/gpc-drafting-policy.mjs` (ซิงก์ตรวจ hash เข้า `gpc-drafter-web`), `timeliness.ts` (ข้อ ๘/๑๐/๑๕/๓๓/๔๘(๔)), `statuteRegistry.ts` (ตัวบทคัดตรงราชกิจจาฯ + ข้อ ๑๘/๕๒), `aiGuard.ts` (PII ๒ ชั้น + quote lock + meaning-diff), ลู่ ข `reasoningAssistant.ts` + `/api/drafter/cases/[id]/reasoning-suggestions`, `ReviewQueue.tsx`, ส่งออก Word ๒ โหมด (`working_draft`/`signing_ready`), และลดปุ่มซ้ำซ้อนใน `gpc-drafter-web` `v2.2.0` + ปล่อย OTA (11/11 acceptance, 41/41 tests, `gpc-drafter-web` 19/19, `typecheck` 0, `next build` ผ่าน)
+
 - **เฟส 2 — สังเคราะห์คำวินิจฉัยเรื่องร้องทุกข์ End-to-End ๘ ขั้นตอน (เฉพาะแอดมิน/กรรมการ · ฟรี ๐ บาท) + `DEEP-APPT-003`/`004` + `judicialPhrasebook` (2026-12-25)**:
   - เพิ่ม `DEEP-APPT-003` (รอง ผบก.–สว. ๓๓%/๖๗%), `DEEP-APPT-004` (เงื่อนไข ๓๐ วัน), `judicialPhrasebook` ใน `deep-reasoning-kb.json`/`deepReasoningData.mjs`; อัปเกรดบล็อกคำวินิจฉัยจริง ๕ ส่วนใน `types.ts`/`draftComposer.ts`/`a4Pagination.ts`/`docxExporter.ts`/`caseActions.ts`; สร้าง `grievanceSynthesizer.ts` (๐ บาทออฟไลน์ + ตัวเลือก Gemini ฟรี/Ollama ปิดบัง PII), `POST /api/drafter/cases/[id]/synthesize` (เฉพาะล็อกอินแอดมิน/กรรมการ) และ `AdminSynthesisPanel.tsx` ในแท็บ ๓ `/drafter` (ระบบนิติกรคงเดิม 100%; 14/14 tests, `typecheck`/`eslint` 0, `next build` ผ่าน)
 

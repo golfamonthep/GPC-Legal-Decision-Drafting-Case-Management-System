@@ -1,9 +1,13 @@
+import { DECISION_ELEMENTS } from "../../../shared/gpc-drafting-policy.mjs";
 import {
   DECISION_STAGE_ORDER,
   DEFAULT_COMMITTEE_MEMBERS,
   INTAKE_SLOT_CATALOG,
+  type BlockReviewStatus,
   type CommitteeMemberEntry,
+  type DecisionCaseKind,
   type DecisionStageBlockType,
+  type DissentingOpinionEntry,
   type DraftBlock,
   type IntakeCase,
   type IntakeDocument,
@@ -348,10 +352,12 @@ export interface PreviewBlockItem {
   isLocked: boolean;
   pendingConfirmation: boolean;
   synthesizedByEngine?: boolean;
+  reviewStatus?: BlockReviewStatus;
   paragraphs: string[];
 }
 
 export interface OfficialPreviewModel {
+  caseKind: DecisionCaseKind;
   header: {
     heading: string;
     blackDisplay: string;
@@ -364,9 +370,9 @@ export interface OfficialPreviewModel {
     subject: string;
   };
   narrativeBlocks: PreviewBlockItem[];
-  /** Stage 2: real `ข้อเท็จจริงรับฟังได้ว่า` block(s) placed right before the meeting line */
+  /** Rule 18 (5) / Rule 52 (5): additional facts / established facts block(s) before meeting line */
   establishedFactsBlocks: PreviewBlockItem[];
-  /** Stages 4–7: real decision analysis & verdict blocks placed after the meeting line */
+  /** Rule 18 (6)-(8) / Rule 52 (6)-(8): decision issues, reasoning, and operative verdict blocks */
   decisionStageBlocks: PreviewBlockItem[];
   closingSkeleton: {
     establishedFactsPlaceholder: string;
@@ -379,6 +385,8 @@ export interface OfficialPreviewModel {
     verdictPlaceholder: string;
     courtRight: string;
     committeeMembers: CommitteeMemberEntry[];
+    unableToSignNote?: string;
+    dissentingOpinions?: DissentingOpinionEntry[];
   };
 }
 
@@ -386,20 +394,28 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
   const yearBe = toThaiDigits((caseData.decisionYearBe || "").trim());
   const yearDisplay = yearBe || "........";
 
+  const isAppeal =
+    caseData.caseKind === "appeal" ||
+    /^อธ\.?/.test(toThaiDigits((caseData.blackNumber || "").trim())) ||
+    /อุทธรณ์คำสั่งลงโทษ|อุทธรณ์คำสั่งให้ออกจากราชการ/.test(String(caseData.subject || ""));
+  const caseKind: DecisionCaseKind = isAppeal ? "appeal" : "grievance";
+  const kindSpec = DECISION_ELEMENTS[caseKind];
+  const prefix = kindSpec.blackPrefix;
+
   // GPC-23: Never guess black-number year as hardcoded "๒๕๖๙" when blackNumber is blank!
   const rawBlack = toThaiDigits((caseData.blackNumber || "").trim());
   const blackDisplay = rawBlack
-    ? rawBlack.startsWith("รท.")
-      ? `เรื่องดำที่ ${rawBlack.replace(/^รท\.\s*/, "รท. ")}`
-      : `เรื่องดำที่ รท. ${rawBlack}`
-    : "เรื่องดำที่ รท. ......../........";
+    ? rawBlack.startsWith("รท.") || rawBlack.startsWith("อธ.")
+      ? `เรื่องดำที่ ${rawBlack.replace(/^(รท\.|อธ\.)\s*/, "$1 ")}`
+      : `เรื่องดำที่ ${prefix} ${rawBlack}`
+    : `เรื่องดำที่ ${prefix} ......../........`;
 
   const rawRed = toThaiDigits((caseData.redNumber || "").trim());
   const redDisplay = rawRed
-    ? rawRed.startsWith("รท.")
-      ? `เรื่องแดงที่ ${rawRed.replace(/^รท\.\s*/, "รท. ")}`
-      : `เรื่องแดงที่ รท. ${rawRed}`
-    : `เรื่องแดงที่ รท. ......./${yearDisplay}`;
+    ? rawRed.startsWith("รท.") || rawRed.startsWith("อธ.")
+      ? `เรื่องแดงที่ ${rawRed.replace(/^(รท\.|อธ\.)\s*/, "$1 ")}`
+      : `เรื่องแดงที่ ${prefix} ${rawRed}`
+    : `เรื่องแดงที่ ${prefix} ......./${yearDisplay}`;
 
   const monthTxt = (caseData.decisionMonthText || "....................").trim();
   const dateLine = `วันที่ ........ เดือน ${monthTxt} พุทธศักราช ${yearDisplay}`;
@@ -410,11 +426,11 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
       ? respondents.map((r, i) => ({
           name: toThaiDigits(r.name.trim()),
           orderLabel: `ที่ ${toThaiDigits(String(i + 1))}`,
-          role: i === respondents.length - 1 ? "คู่กรณีในการร้องทุกข์" : "",
+          role: i === respondents.length - 1 ? kindSpec.respondentTerm : "",
         }))
       : respondents.length === 1
-        ? [{ name: toThaiDigits(respondents[0].name.trim()), orderLabel: "", role: "คู่กรณีในการร้องทุกข์" }]
-        : [{ name: "[ระบุคู่กรณีในการร้องทุกข์]", orderLabel: "", role: "คู่กรณีในการร้องทุกข์" }];
+        ? [{ name: toThaiDigits(respondents[0].name.trim()), orderLabel: "", role: kindSpec.respondentTerm }]
+        : [{ name: `[ระบุ${kindSpec.respondentTerm}]`, orderLabel: "", role: kindSpec.respondentTerm }];
 
   // GPC-13: Do not fabricate settled meeting prose when neither meetingNo nor meetingDateText is supplied
   const hasMeetingInfo = Boolean((caseData.meetingNo || "").trim() || (caseData.meetingDateText || "").trim());
@@ -422,8 +438,9 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
   const meetingDate = toThaiDigits(
     (caseData.meetingDateText || "........................................").trim(),
   );
+  const matterWord = isAppeal ? "อุทธรณ์นี้" : "เรื่องร้องทุกข์นี้";
   const meetingLine = hasMeetingInfo
-    ? `คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ (ก.พ.ค.ตร.) ได้พิจารณาวินิจฉัยเรื่องร้องทุกข์นี้ ในการประชุมครั้งที่ ${meetingNo} เมื่อวันที่ ${meetingDate}`
+    ? `คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ (ก.พ.ค.ตร.) ได้พิจารณาวินิจฉัย${matterWord} ในการประชุมครั้งที่ ${meetingNo} เมื่อวันที่ ${meetingDate}`
     : "[เว้นไว้ให้นิติกรระบุครั้งที่ประชุมและวันที่ประชุม ก.พ.ค.ตร. ในหน้าแก้ไขหัวเรื่อง]";
 
   const mapBlock = (b: DraftBlock): PreviewBlockItem => ({
@@ -433,6 +450,7 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
     isLocked: b.isLocked,
     pendingConfirmation: Boolean(b.pendingConfirmation),
     synthesizedByEngine: Boolean(b.synthesizedByEngine),
+    reviewStatus: b.reviewStatus,
     paragraphs: splitParagraphs(b.content).map((p) => toThaiDigits(p)),
   });
 
@@ -452,6 +470,7 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
   );
 
   return {
+    caseKind,
     header: {
       heading: "คำวินิจฉัย",
       blackDisplay,
@@ -459,31 +478,37 @@ export function assembleFullPreviewModel(caseData: IntakeCase): OfficialPreviewM
       committeeTitle: "คณะกรรมการพิทักษ์ระบบคุณธรรมข้าราชการตำรวจ",
       dateLine,
       petitionerName: toThaiDigits((caseData.petitionerName || "").trim()),
-      petitionerRole: "ผู้ร้องทุกข์",
+      petitionerRole: kindSpec.petitionerTerm,
       respondents: respondentLines,
-      subject: toThaiDigits((caseData.subject || "[ระบุเรื่องที่ร้องทุกข์]").trim()),
+      subject: toThaiDigits((caseData.subject || `[ระบุเรื่องที่${isAppeal ? "อุทธรณ์" : "ร้องทุกข์"}]`).trim()),
     },
     narrativeBlocks,
     establishedFactsBlocks,
     decisionStageBlocks,
     closingSkeleton: {
       establishedFactsPlaceholder:
-        "ข้อเท็จจริงรับฟังได้ว่า [เว้นไว้ให้นิติกรสรุปข้อเท็จจริงยุติเรียงตามลำดับเวลา จากคำร้องทุกข์ คำแก้คำร้องทุกข์ และคำชี้แจงของต้นสังกัด]",
+        "ข้อเท็จจริงรับฟังได้ว่า [เว้นไว้ให้นิติกรสรุปข้อเท็จจริงที่ได้จากการแสวงหาเพิ่มเติมและเอกสารในสำนวนเรียงตามลำดับเวลา]",
       meetingConfirmed: hasMeetingInfo,
       meetingLine,
-      issuesLeadIn:
-        "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
-      issuesPlaceholder:
-        "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ (มาตรา ๔, มาตรา ๘๗ วรรคหนึ่ง, กฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง และข้อ ๔๘) และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ (๑. ความชอบด้วยขั้นตอนกฎหมาย และ ๒. การใช้ดุลพินิจและความเหมาะสมตามระบบคุณธรรม) ตามลำดับ ดังนี้",
+      issuesLeadIn: isAppeal
+        ? "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการอุทธรณ์ และประเด็นที่เป็นเนื้อหาของอุทธรณ์ตามลำดับ ดังนี้"
+        : "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
+      issuesPlaceholder: isAppeal
+        ? "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เงื่อนไขในการอุทธรณ์ (มาตรา ๑๔๑ วรรคสอง และกฎ ก.พ.ค.ตร. ว่าด้วยการอุทธรณ์ฯ พ.ศ. ๒๕๖๗) และประเด็นที่เป็นเนื้อหาของอุทธรณ์ตามลำดับ ดังนี้"
+        : "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ (มาตรา ๔, มาตรา ๘๗ วรรคหนึ่ง, กฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง, ข้อ ๑๐, ข้อ ๑๕, ข้อ ๓๓ และข้อ ๔๘ (๔)) และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
       lawPlaceholder:
-        "พิเคราะห์แล้วเห็นว่า [เว้นไว้ให้นิติกร/กรรมการวางหลักกฎหมายและหลักเกณฑ์ที่เกี่ยวข้องล้วน เรียงตามลำดับศักดิ์ของกฎหมายและมาตราจากน้อยไปมาก]",
+        "พิเคราะห์แล้วเห็นว่า [เว้นไว้ให้นิติกร/กรรมการวางตัวบทกฎหมายและหลักเกณฑ์ที่เกี่ยวข้องจากต้นฉบับราชกิจจานุเบกษา เรียงตามลำดับศักดิ์และมาตราจากน้อยไปมาก]",
       factPlaceholder:
-        "พิจารณาแล้วเห็นว่า [เว้นไว้ให้นิติกร/กรรมการปรับข้อเท็จจริงเข้ากับหลักกฎหมาย วิเคราะห์เปรียบเทียบคุณสมบัติ อธิบายเหตุผลประกอบข้อชี้แจงของแต่ละฝ่ายด้วยถ้อยคำราชการที่เป็นกลางทางศาล และพิจารณาการใช้ดุลพินิจตามระบบคุณธรรมอย่างกระชับตรงประเด็น]",
+        "พิจารณาแล้วเห็นว่า [เว้นไว้ให้นิติกร/กรรมการปรับข้อเท็จจริงเข้ากับหลักกฎหมาย แยกคำกล่าวอ้าง คำชี้แจง พยานหลักฐาน และเหตุผลวินิจฉัยด้วยสำนวนคำวินิจฉัยทางปกครองที่เป็นกลาง]",
       verdictPlaceholder:
-        "จึงวินิจฉัย [เว้นไว้ให้นิติกร/กรรมการระบุผลคำวินิจฉัยและแนวทางเยียวยา (รวมถึงการพิจารณาย้อนหลังหากใกล้เกษียณ)]",
-      courtRight: COURT_RIGHT_STANDARD_TEXT,
+        "จึงวินิจฉัย [เว้นไว้ให้นิติกร/กรรมการระบุผลคำวินิจฉัยและข้อกำหนดให้คู่กรณีปฏิบัติตามข้อ ๑๘ (๘) / ข้อ ๕๒ (๘)]",
+      courtRight: isAppeal
+        ? COURT_RIGHT_STANDARD_TEXT.replace(/ผู้ร้องทุกข์/g, "ผู้อุทธรณ์")
+        : COURT_RIGHT_STANDARD_TEXT,
       committeeMembers:
         caseData.committeeMembers?.length ? caseData.committeeMembers : DEFAULT_COMMITTEE_MEMBERS,
+      unableToSignNote: (caseData.unableToSignNote || "").trim() || undefined,
+      dissentingOpinions: (caseData.dissentingOpinions || []).filter((d) => d.text?.trim()),
     },
   };
 }

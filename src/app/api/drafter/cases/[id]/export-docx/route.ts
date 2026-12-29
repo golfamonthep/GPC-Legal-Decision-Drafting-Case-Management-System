@@ -1,8 +1,9 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCaseById, mutateCase, recordAudit } from "@/lib/drafter/db";
-import { buildOfficialDecisionDocxBuffer } from "@/lib/drafter/docxExporter";
+import { buildOfficialDecisionDocxBuffer, ExportBlockedError } from "@/lib/drafter/docxExporter";
 import { getActiveDrafterSession } from "@/lib/drafter/sessionServer";
+import type { ExportMode } from "@/lib/drafter/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,16 @@ export async function GET(
   const caseData = await getCaseById(id);
   if (!caseData) return NextResponse.json({ error: "ไม่พบงานสำนวนนี้" }, { status: 404 });
 
+  const modeParam = req.nextUrl.searchParams.get("mode");
+  const exportMode: ExportMode = modeParam === "signing_ready" ? "signing_ready" : "working_draft";
+  const includeDraftStatusBanner = req.nextUrl.searchParams.get("banner") === "1";
+
   try {
-    const { buffer, filename, skippedPendingBlocks } = await buildOfficialDecisionDocxBuffer(caseData);
+    const { buffer, filename, skippedPendingBlocks, warnings } =
+      await buildOfficialDecisionDocxBuffer(caseData, {
+        exportMode,
+        includeDraftStatusBanner,
+      });
     const unverifiedNumbers = (caseData.documents || []).reduce(
       (sum, d) =>
         sum +
@@ -29,6 +38,7 @@ export async function GET(
     const exportEntry = {
       id: `exp_${crypto.randomBytes(5).toString("hex")}`,
       filename,
+      exportMode,
       blockCount: caseData.draftBlocks.filter((b) => !b.pendingConfirmation).length,
       unverifiedNumbers,
       exportedBy: actor,
@@ -47,9 +57,9 @@ export async function GET(
     await recordAudit({
       username: session.username,
       displayName: session.displayName,
-      action: "DOCX_EXPORT",
+      action: exportMode === "signing_ready" ? "DOCX_EXPORT_SIGNING" : "DOCX_EXPORT",
       targetId: caseData.id,
-      detail: `ส่งออก Word ${filename} (${exportEntry.blockCount} บล็อก)`,
+      detail: `ส่งออก Word (${exportMode}) ${filename} (${exportEntry.blockCount} บล็อก)`,
     });
 
     return new NextResponse(new Uint8Array(buffer), {
@@ -58,11 +68,19 @@ export async function GET(
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition": `attachment; filename="decision_draft.docx"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        "X-Docx-Export-Mode": exportMode,
         "X-Docx-Skipped-Pending": String(skippedPendingBlocks),
+        "X-Docx-Warning-Count": String(warnings.length),
         "Cache-Control": "no-store",
       },
     });
   } catch (err) {
+    if (err instanceof ExportBlockedError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code, blockers: err.blockers },
+        { status: 422 },
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "ส่งออกไฟล์ Word ไม่สำเร็จ" },
       { status: 500 },

@@ -129,10 +129,16 @@ export async function POST(req: NextRequest) {
         : Array.isArray(incoming.exports)
           ? incoming.exports
           : [],
-      // Preserve Master cross-links set on the portal when desktop pushes updates
+      // Preserve Master cross-links and Commissioner governance metadata when desktop pushes updates
       masterCaseId: existing?.masterCaseId || incoming.masterCaseId,
       analysisJobId: existing?.analysisJobId || incoming.analysisJobId,
       verdictDirection: existing?.verdictDirection || incoming.verdictDirection,
+      caseKind: existing?.caseKind || incoming.caseKind,
+      committeeDirection: existing?.committeeDirection || incoming.committeeDirection,
+      lastSynthesisSummary: existing?.lastSynthesisSummary || incoming.lastSynthesisSummary,
+      aiUsageLog: existing?.aiUsageLog || incoming.aiUsageLog,
+      unableToSignNote: existing?.unableToSignNote || incoming.unableToSignNote,
+      dissentingOpinions: existing?.dissentingOpinions || incoming.dissentingOpinions,
       createdBy: existing?.createdBy || incoming.createdBy || officerName,
       updatedBy: officerName,
       syncedByOfficer: officerName,

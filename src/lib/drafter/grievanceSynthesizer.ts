@@ -1,8 +1,18 @@
 import {
+  SHARED_POLISHING_SYSTEM_PROMPT,
+} from "../../../shared/gpc-drafting-policy.mjs";
+import {
   DEEP_REASONING_KB,
   matchDeepReasoningDoctrines,
 } from "@/lib/analysis/deepReasoningData.mjs";
-import { pseudonymizeText, restorePseudonyms } from "../../../shared/ai-harness.mjs";
+import {
+  buildCaseSensitiveValues,
+  inspectAndRedactForAi,
+  protectVerbatimQuotes,
+  restorePseudonyms,
+  restoreVerbatimQuotes,
+  verifyPolishedTextIntegrity,
+} from "./aiGuard";
 import { condenseLegalDocument } from "./legalCondenser";
 import {
   normalizeThaiText,
@@ -12,10 +22,23 @@ import {
   toThaiDigits,
 } from "./proofreader";
 import {
+  checkDecisionStructure,
+  detectCaseKind,
+  resolveVerbatimStatute,
+  type VerbatimStatuteEntry,
+} from "./statuteRegistry";
+import {
+  evaluateGrievanceTimeliness,
+  formatIsoToThaiDate,
+  type TimelinessEvaluation,
+  type TimelinessOptions,
+} from "./timeliness";
+import {
   DECISION_STAGE_LABELS,
   DECISION_STAGE_ORDER,
   INTAKE_SLOT_CATALOG,
   type DecisionStageBlockType,
+  type DraftReviewNote,
   type IntakeCase,
   type IntakeDocument,
   type SynthesisMode,
@@ -33,6 +56,7 @@ export interface SynthesizeGrievanceOptions {
   ollamaBaseUrl?: string;
   ollamaModel?: string;
   actorName?: string;
+  timelinessOptions?: TimelinessOptions;
   fetchImpl?: typeof fetch;
 }
 
@@ -41,12 +65,18 @@ export interface SynthesizedStageOutput {
   title: string;
   content: string;
   toneWarnings: string[];
+  styleWarnings: string[];
+  reviewNotes: DraftReviewNote[];
+  statuteCitations: VerbatimStatuteEntry[];
+  aiCallStatus: "not_applicable" | "applied" | "rejected_by_guard" | "blocked_pii" | "failed";
 }
 
 export interface SynthesizeGrievanceResult {
   stages: SynthesizedStageOutput[];
   summary: SynthesisSummaryMetadata;
+  timeliness: TimelinessEvaluation;
   modeUsed: SynthesisMode;
+  aiCallStatus: "not_applicable" | "applied" | "rejected_by_guard" | "blocked_pii" | "failed";
   fallbackNotice?: string;
 }
 
@@ -73,9 +103,6 @@ interface JudicialPhrasebook {
   establishedFactsLeadIn: string;
   issuesLeadIn: string;
   admissibilityHeading: string;
-  admissibilityPass: string;
-  admissibilityFailLate: string;
-  admissibilityFailScope: string;
   procedureHeading: string;
   discretionHeading: string;
   verdictRemedy: string;
@@ -86,16 +113,10 @@ interface JudicialPhrasebook {
 }
 
 const DEFAULT_PHRASEBOOK: JudicialPhrasebook = {
-  establishedFactsLeadIn: "ข้อเท็จจริงรับฟังได้ว่า",
+  establishedFactsLeadIn: "ข้อเท็จจริงจากการแสวงหาและเอกสารในสำนวนปรากฏว่า",
   issuesLeadIn:
     "มีประเด็นที่จะต้องวินิจฉัยพร้อมด้วยเหตุผลในการวินิจฉัย ในประเด็นอำนาจของ ก.พ.ค.ตร. เกี่ยวกับเงื่อนไขในการร้องทุกข์ และประเด็นที่เป็นเนื้อหาของเรื่องร้องทุกข์ตามลำดับ ดังนี้",
   admissibilityHeading: "ประเด็นอำนาจของ ก.พ.ค.ตร. และเงื่อนไขในการร้องทุกข์",
-  admissibilityPass:
-    "พิจารณาแล้วเห็นว่า ผู้ร้องทุกข์เป็นข้าราชการตำรวจตามมาตรา ๔ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ และมีเหตุร้องทุกข์จากการที่ไม่ได้รับความเป็นธรรมในการแต่งตั้งตามมาตรา ๘๗ วรรคหนึ่ง ประกอบกฎ ก.พ.ค.ตร. ว่าด้วยการร้องทุกข์และการพิจารณาวินิจฉัยเรื่องร้องทุกข์ พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง เมื่อผู้ร้องทุกข์ยื่นคำร้องทุกข์ภายในกำหนดระยะเวลาสามสิบวันนับแต่วันที่ทราบหรือถือว่าทราบเหตุแห่งการร้องทุกข์ตามข้อ ๔๘ เรื่องร้องทุกข์นี้จึงอยู่ในอำนาจของ ก.พ.ค.ตร. ที่จะรับไว้พิจารณาวินิจฉัยได้",
-  admissibilityFailLate:
-    "พิจารณาแล้วเห็นว่า กฎ ก.พ.ค.ตร. ว่าด้วยการร้องทุกข์และการพิจารณาวินิจฉัยเรื่องร้องทุกข์ พ.ศ. ๒๕๖๗ ข้อ ๔๘ กำหนดให้ผู้มีสิทธิร้องทุกข์ยื่นคำร้องทุกข์ภายในสามสิบวันนับแต่วันที่ทราบหรือถือว่าทราบเหตุแห่งการร้องทุกข์ เมื่อข้อเท็จจริงปรากฏว่าผู้ร้องทุกข์ยื่นคำร้องทุกข์เกินกำหนดระยะเวลาดังกล่าวโดยไม่ปรากฏเหตุจำเป็นอันสมควร คำร้องทุกข์นี้จึงไม่เข้าเงื่อนไขที่จะรับไว้พิจารณาวินิจฉัยได้",
-  admissibilityFailScope:
-    "พิจารณาแล้วเห็นว่า เรื่องที่ผู้ร้องทุกข์ยื่นคำร้องทุกข์มิใช่เหตุแห่งการร้องทุกข์ต่อ ก.พ.ค.ตร. ตามมาตรา ๘๗ หรือมาตรา ๑๔๗ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ ประกอบกฎ ก.พ.ค.ตร. ว่าด้วยการร้องทุกข์และการพิจารณาวินิจฉัยเรื่องร้องทุกข์ พ.ศ. ๒๕๖๗ กรณีจึงไม่อยู่ในอำนาจของ ก.พ.ค.ตร. ที่จะรับไว้พิจารณาวินิจฉัยได้",
   procedureHeading: "ประเด็นที่ ๑ ความชอบด้วยขั้นตอนและกระบวนการตามกฎหมาย",
   discretionHeading: "ประเด็นที่ ๒ การใช้ดุลพินิจและความเหมาะสมตามระบบคุณธรรม",
   verdictRemedy:
@@ -105,7 +126,7 @@ const DEFAULT_PHRASEBOOK: JudicialPhrasebook = {
   verdictDismiss: "จึงวินิจฉัยให้ยกคำร้องทุกข์",
   verdictInadmissible: "จึงวินิจฉัยไม่รับคำร้องทุกข์นี้ไว้พิจารณา",
   verdictNeutralPending:
-    "จึงเห็นควรเสนอคณะกรรมการ ก.พ.ค.ตร. พิจารณาชั่งน้ำหนักพยานหลักฐานและข้อกฎหมายตามประเด็นข้างต้น เพื่อมีมติวินิจฉัยว่าจะให้เยียวยาแก่ผู้ร้องทุกข์หรือให้ยกคำร้องทุกข์ต่อไป",
+    "จึงเห็นควรเสนอคณะกรรมการ ก.พ.ค.ตร. พิจารณาชั่งน้ำหนักพยานหลักฐานและข้อกฎหมายตามประเด็นข้างต้นเพื่อมีมติวินิจฉัยต่อไป",
 };
 
 function getPhrasebook(): JudicialPhrasebook {
@@ -210,134 +231,131 @@ function extractDatedFacts(caseData: IntakeCase): DatedFactItem[] {
   return items.slice(0, 8);
 }
 
-interface AdmissibilityAnalysis {
-  status: "pass" | "fail_late" | "fail_scope" | "needs_dates";
-  knownDateText: string;
-  filingDateText: string;
-  dayDelta: number | null;
+function makeNoteId(blockType: string, idx: number): string {
+  return `note_${blockType}_${idx}`;
 }
 
-function analyzeAdmissibilityDates(caseData: IntakeCase, fullText: string): AdmissibilityAnalysis {
-  const complaints = (caseData.documents || []).filter((d) => d.slotType === "complaint");
-  let filingDateText = complaints[0]?.docDateText || "";
-  let filingIso = complaints[0]?.docDateSort || parseThaiDateToIso(filingDateText);
+/**
+ * Formats verbatim Royal Gazette statutory paragraphs using `statuteRegistry.ts`.
+ * Every quoted provision comes directly from the verified corpus; never invents text from memory.
+ */
+function buildVerbatimStatutoryParagraph(
+  citationKeys: string[],
+  blockType: DecisionStageBlockType,
+  notes: DraftReviewNote[],
+): { text: string; resolved: VerbatimStatuteEntry[] } {
+  const resolved: VerbatimStatuteEntry[] = [];
+  const clauses: string[] = [];
 
-  if (!filingIso) {
-    const fileMatch = fullText.match(
-      /(?:ยื่นคำร้องทุกข์|คำร้องทุกข์(?:ฉบับ)?ลงวันที่|ลงรับคำร้องทุกข์)\s*(?:เมื่อวันที่|วันที่)?\s*([๐-๙0-9]{1,2}\s+[ก-๙.]+\s+(?:พ\.ศ\.\s*)?[๐-๙0-9]{2,4})/,
-    );
-    if (fileMatch) {
-      filingDateText = fileMatch[1];
-      filingIso = parseThaiDateToIso(filingDateText);
+  for (const key of citationKeys) {
+    const entry = resolveVerbatimStatute(key);
+    if (!entry) {
+      notes.push({
+        id: makeNoteId(blockType, notes.length + 1),
+        severity: "blocker",
+        category: "unverified_statute",
+        blockType,
+        title: `ไม่พบตัวบทกฎหมาย (${key}) ในคลังต้นฉบับ`,
+        detail: `กรุณาตรวจสอบตัวบท ${key} จากราชกิจจานุเบกษาด้วยตนเองก่อนอ้างอิง`,
+      });
+      continue;
     }
+    resolved.push(entry);
+    if (entry.verificationLevel === "needs_page_verification") {
+      notes.push({
+        id: makeNoteId(blockType, notes.length + 1),
+        severity: "warning",
+        category: "unverified_statute",
+        blockType,
+        title: `โปรดตรวจเลขหน้าราชกิจจานุเบกษาของ ${entry.actTitle} ${entry.sectionLabel}`,
+        detail: `แหล่งข้อมูลในคลังระบุเพียง "${entry.source || "ไม่ระบุเลขหน้า"}" กรุณาเทียบต้นฉบับฉบับใช้บังคับก่อนลงนาม`,
+        evidenceRef: entry.citationKey,
+      });
+    }
+    const verb = entry.sectionLabel.startsWith("มาตรา") ? "บัญญัติว่า" : "กำหนดว่า";
+    const quoteBody = entry.verbatimText.replace(/\s+/g, " ").trim();
+    const compactQuote =
+      quoteBody.length > 420
+        ? `มีสาระสำคัญว่า ${quoteBody.slice(0, 400).trim()}...`
+        : `${verb} “${quoteBody}”`;
+    clauses.push(`${entry.actTitle} ${entry.sectionLabel} ${compactQuote}`);
   }
 
-  let knownDateText = "";
-  let knownIso = "";
-  const knownMatch = fullText.match(
-    /(?:รับทราบคำสั่ง|ทราบคำสั่ง|ทราบผลการพิจารณา|ประกาศคำสั่ง|คำสั่ง\s*(?:ตร\.|สำนักงานตำรวจแห่งชาติ|บช\.)[^\n]{0,45}ลงวันที่)\s*(?:เมื่อวันที่|วันที่)?\s*([๐-๙0-9]{1,2}\s+[ก-๙.]+\s+(?:พ\.ศ\.\s*)?[๐-๙0-9]{2,4})/,
-  );
-  if (knownMatch) {
-    knownDateText = knownMatch[1];
-    knownIso = parseThaiDateToIso(knownDateText);
-  }
-
-  if (knownIso && filingIso) {
-    const tKnown = Date.parse(`${knownIso}T00:00:00Z`);
-    const tFile = Date.parse(`${filingIso}T00:00:00Z`);
-    if (Number.isFinite(tKnown) && Number.isFinite(tFile)) {
-      const delta = Math.round((tFile - tKnown) / 86_400_000);
-      if (delta >= 0 && delta <= 30) {
-        return {
-          status: "pass",
-          knownDateText: toThaiDigits(knownDateText),
-          filingDateText: toThaiDigits(filingDateText),
-          dayDelta: delta,
-        };
-      }
-      if (delta > 30) {
-        return {
-          status: "fail_late",
-          knownDateText: toThaiDigits(knownDateText),
-          filingDateText: toThaiDigits(filingDateText),
-          dayDelta: delta,
-        };
-      }
-    }
+  if (clauses.length === 0) {
+    return {
+      text: "พิเคราะห์แล้วเห็นว่า ต้องตรวจสอบบทบัญญัติแห่งกฎหมายและกฎที่เกี่ยวข้องจากต้นฉบับราชกิจจานุเบกษาประกอบการพิจารณา",
+      resolved: [],
+    };
   }
 
   return {
-    status: "needs_dates",
-    knownDateText: toThaiDigits(knownDateText),
-    filingDateText: toThaiDigits(filingDateText),
-    dayDelta: null,
+    text: toThaiDigits(`พิเคราะห์แล้วเห็นว่า ${clauses.join(" ประกอบกับ ")}`),
+    resolved,
   };
 }
 
-function buildStatutoryLawParagraph(
+function selectStageCitationKeys(
   matchedDoctrines: DeepDoctrine[],
-  stage: "procedure" | "discretion",
-): string {
+  stage: "admissibility" | "procedure" | "discretion",
+  options: { includeClause67?: boolean; includeClause15Item3?: boolean; includeClause33?: boolean },
+): string[] {
+  if (stage === "admissibility") {
+    const keys = [
+      "police-act-2565:87:p1",
+      "kpkt-grievance-2567:8:p2",
+      "kpkt-grievance-2567:10",
+      options.includeClause15Item3 ? "kpkt-grievance-2567:15:(3)" : "kpkt-grievance-2567:15:(1)",
+    ];
+    if (options.includeClause33) keys.push("kpkt-grievance-2567:33");
+    keys.push("kpkt-grievance-2567:48:(4)");
+    return keys;
+  }
+
   const primary = matchedDoctrines.find((d) => d.id !== "gpc-deep-004") || matchedDoctrines[0];
 
-  if (primary?.id === "gpc-deep-002") {
-    if (stage === "procedure") {
-      return (
-        "พิเคราะห์แล้วเห็นว่า ข้อกฎหมายเกี่ยวกับอำนาจและขั้นตอนการคัดเลือกแต่งตั้งข้าราชการตำรวจระดับผู้บัญชาการ " +
-        "ตามพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๗๖ ประกอบมาตรา ๗๗ (๔) บัญญัติให้การแต่งตั้งเป็นไปตามคุณสมบัติเฉพาะสำหรับตำแหน่ง " +
-        "มาตรา ๗๘ (๓) บัญญัติให้การแต่งตั้งระดับผู้บัญชาการดำเนินการโดยผู้บัญชาการตำรวจแห่งชาติคัดเลือกรายชื่อผ่านคณะกรรมการพิจารณาการแต่งตั้งระดับสำนักงานตำรวจแห่งชาติตามมาตรา ๘๑ (๑) (ก) " +
-        "แล้วเสนอ ก.ตร. พิจารณาให้ความเห็นชอบ ซึ่งแตกต่างจากระดับรองผู้บัญชาการและผู้บังคับการตามมาตรา ๗๘ (๔) ที่กำหนดขั้นตอนข้อมูลเสนอแต่งตั้งจากระดับกองบัญชาการ " +
-        "ประกอบกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ ข้อ ๗ (๑) (ข) และข้อ ๘"
-      );
-    }
-    return primary.decisionTemplates?.paragraph1_law || "";
-  }
-
-  if (primary?.id === "gpc-deep-001") {
-    if (stage === "procedure") {
-      return (
-        "พิเคราะห์แล้วเห็นว่า รัฐธรรมนูญแห่งราชอาณาจักรไทย พุทธศักราช ๒๕๖๐ มาตรา ๑๕๘ มาตรา ๑๖๒ มาตรา ๑๖๔ และมาตรา ๑๘๖ วรรคหนึ่ง " +
-        "พระราชบัญญัติระเบียบบริหารราชการแผ่นดิน พ.ศ. ๒๕๓๔ มาตรา ๓/๑ มาตรา ๑๐ มาตรา ๑๑ มาตรา ๒๐ มาตรา ๒๑ และมาตรา ๓๘ " +
-        "พระราชบัญญัติวิธีปฏิบัติราชการทางปกครอง พ.ศ. ๒๕๓๙ มาตรา ๑๓ มาตรา ๑๖ และมาตรา ๑๘ " +
-        "และพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๖ มาตรา ๒๒ (๑) และ (๓) มาตรา ๗๗ (๑) และมาตรา ๗๘ (๑) " +
-        "บัญญัติให้การคัดเลือกแต่งตั้งผู้บัญชาการตำรวจแห่งชาติเป็นอำนาจหน้าที่ของนายกรัฐมนตรีในการคัดเลือกรายชื่อจากข้าราชการตำรวจตำแหน่งจเรตำรวจแห่งชาติหรือรองผู้บัญชาการตำรวจแห่งชาติ " +
-        "เสนอ ก.ตร. พิจารณาให้ความเห็นชอบก่อนนำความกราบบังคมทูลเพื่อทรงพระกรุณาโปรดเกล้าโปรดกระหม่อมแต่งตั้ง"
-      );
-    }
-    return primary.decisionTemplates?.paragraph1_law || "";
-  }
-
-  if (primary?.id === "gpc-deep-003") {
-    if (stage === "procedure") {
-      return (
-        "พิเคราะห์แล้วเห็นว่า พระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๗๗ (๖) บัญญัติระยะเวลาการดำรงตำแหน่งขั้นต่ำในการเลื่อนตำแหน่งสูงขึ้นระดับรองผู้บังคับการลงมาถึงสารวัตร " +
-        "มาตรา ๘๐ บัญญัติให้การเลื่อนตำแหน่งสูงขึ้นระดับดังกล่าวแต่งตั้งจากข้าราชการตำรวจในหน่วยนั้นเท่านั้น " +
-        "และมาตรา ๘๑ (๑) (ข) และ (๒) กำหนดผู้มีอำนาจสั่งแต่งตั้งตามสังกัด ได้แก่ ผู้บัญชาการตำรวจแห่งชาติสำหรับสังกัดสำนักงานผู้บัญชาการตำรวจแห่งชาติ " +
-        "หรือผู้บัญชาการสำหรับสังกัดกองบัญชาการที่มิได้สังกัดสำนักงานผู้บัญชาการตำรวจแห่งชาติ " +
-        "ประกอบกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ ข้อ ๗ (๑) (ค) ข้อ ๑๗ และหนังสือสำนักงานตำรวจแห่งชาติ ที่ ๐๐๐๙.๒๓๑/ว ๒๔๕๖"
-      );
-    }
-    return (
-      "พิเคราะห์แล้วเห็นว่า พระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๖๐ (๒) และ (๓) บัญญัติให้การจัดระเบียบข้าราชการตำรวจและการเลื่อนตำแหน่งต้องคำนึงถึงระบบคุณธรรม ความรู้ความสามารถ ความเสมอภาค ความเป็นธรรม อาวุโส ผลงาน ศักยภาพ และความประพฤติประกอบกัน " +
-      "และมาตรา ๘๒ (๓) และ (๔) บัญญัติให้การเลื่อนตำแหน่งสูงขึ้นระดับรองผู้บังคับการลงมาถึงสารวัตรพิจารณาตามลำดับอาวุโสไม่น้อยกว่าร้อยละสามสิบสามของจำนวนตำแหน่งว่างในแต่ละระดับของหน่วยนั้น " +
-      "ส่วนที่เหลือร้อยละหกสิบเจ็ดให้พิจารณาอาวุโสและความรู้ความสามารถประกอบกัน ประกอบกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ ข้อ ๔๗ (๓) และ (๔)"
-    );
-  }
-
-  // General police appointment grievance fallback (strictly verified Police Act 2565 + KTR 2567)
   if (stage === "procedure") {
-    return (
-      "พิเคราะห์แล้วเห็นว่า พระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๗๖ มาตรา ๗๗ มาตรา ๗๘ และมาตรา ๘๑ " +
-      "ประกอบกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ ข้อ ๗ ข้อ ๘ และข้อ ๑๗ " +
-      "กำหนดหลักเกณฑ์ คุณสมบัติเฉพาะสำหรับตำแหน่ง ระยะเวลาการดำรงตำแหน่งขั้นต่ำ อำนาจของผู้บังคับบัญชาและคณะกรรมการพิจารณาการแต่งตั้ง " +
-      "ตลอดจนขั้นตอนการเสนอรายชื่อให้ ก.ตร. พิจารณาให้ความเห็นชอบหรือสั่งแต่งตั้งตามลำดับชั้นของตำแหน่ง"
-    );
+    if (primary?.id === "gpc-deep-002") {
+      return [
+        "police-act-2565:76",
+        "police-act-2565:78",
+        "police-act-2565:81",
+        "ktr-appointment-2567:7",
+        ...(options.includeClause67 ? ["kpkt-grievance-2567:67"] : []),
+      ];
+    }
+    if (primary?.id === "gpc-deep-001") {
+      return [
+        "police-act-2565:77",
+        "police-act-2565:78",
+        ...(options.includeClause67 ? ["kpkt-grievance-2567:67"] : []),
+      ];
+    }
+    if (primary?.id === "gpc-deep-003") {
+      return [
+        "police-act-2565:77",
+        "police-act-2565:80",
+        "police-act-2565:81",
+        "ktr-appointment-2567:7",
+        ...(options.includeClause67 ? ["kpkt-grievance-2567:67"] : []),
+      ];
+    }
+    return [
+      "police-act-2565:76",
+      "police-act-2565:78",
+      "police-act-2565:81",
+      "ktr-appointment-2567:7",
+      ...(options.includeClause67 ? ["kpkt-grievance-2567:67"] : []),
+    ];
   }
-  return (
-    "พิเคราะห์แล้วเห็นว่า พระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๖๐ (๒) และ (๓) บัญญัติให้การจัดระเบียบข้าราชการตำรวจและการเลื่อนตำแหน่งต้องยึดระบบคุณธรรม " +
-    "ความรู้ความสามารถ ความเสมอภาค ความเป็นธรรม ประโยชน์ของทางราชการ ผลสัมฤทธิ์และประสิทธิภาพขององค์กร โดยพิจารณาจากอาวุโส ผลงาน ศักยภาพ และความประพฤติประกอบกัน " +
-    "ประกอบมาตรา ๘๒ และกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ ข้อ ๓๒ ข้อ ๓๙ และข้อ ๔๗ ที่กำหนดสัดส่วนอาวุโสและหลักเกณฑ์การพิจารณาในกลุ่มความรู้ความสามารถโดยคำนึงถึงประสบการณ์ตรงและประโยชน์ของทางราชการเป็นสำคัญ"
-  );
+
+  // Discretion stage
+  if (primary?.id === "gpc-deep-002") {
+    return ["police-act-2565:60", "police-act-2565:82", "police-act-2565:90", "ktr-appointment-2567:47"];
+  }
+  if (primary?.id === "gpc-deep-003") {
+    return ["police-act-2565:60", "police-act-2565:82", "ktr-appointment-2567:47"];
+  }
+  return ["police-act-2565:60", "police-act-2565:82", "ktr-appointment-2567:47"];
 }
 
 function buildDeterministicStages(
@@ -346,14 +364,19 @@ function buildDeterministicStages(
 ): {
   stages: SynthesizedStageOutput[];
   matchedDoctrines: DeepDoctrine[];
-  admissibility: AdmissibilityAnalysis;
+  timeliness: TimelinessEvaluation;
   gaps: string[];
+  allReviewNotes: DraftReviewNote[];
+  allCitations: VerbatimStatuteEntry[];
 } {
   const pb = getPhrasebook();
-  const petitioner = toThaiDigits((caseData.petitionerName || "ผู้ร้องทุกข์").trim());
-  const subject = toThaiDigits((caseData.subject || "การพิจารณาแต่งตั้งข้าราชการตำรวจ").trim());
+  const caseKind = detectCaseKind(caseData);
+  const petitionerTerm = caseKind === "appeal" ? "ผู้อุทธรณ์" : "ผู้ร้องทุกข์";
+  const respondentTerm = caseKind === "appeal" ? "คู่กรณีในอุทธรณ์" : "คู่กรณีในการร้องทุกข์";
+  const petitioner = toThaiDigits((caseData.petitionerName || petitionerTerm).trim());
+  const subject = toThaiDigits((caseData.subject || "").trim());
   const respondentsList = (caseData.respondents || []).map((r) => toThaiDigits(r.name.trim())).filter(Boolean);
-  const respondentSummary = respondentsList.length ? respondentsList.join(" และ ") : "คู่กรณีในการร้องทุกข์";
+  const respondentSummary = respondentsList.length ? respondentsList.join(" และ ") : respondentTerm;
 
   const docs = caseData.documents || [];
   const complaintDocs = docs.filter((d) => d.slotType === "complaint");
@@ -367,7 +390,6 @@ function buildDeterministicStages(
     caseData.petitionerName,
     caseData.petitionerPosition,
     respondentsList.join(" "),
-    options.customGuidance || "",
     ...docs.map((d) => getDocText(d)),
     ...(caseData.draftBlocks || [])
       .filter((b) => b.blockType === "doc_section")
@@ -384,20 +406,31 @@ function buildDeterministicStages(
   const primaryDoctrine = matchedDoctrines.find((d) => d.id !== "gpc-deep-004") || matchedDoctrines[0];
 
   const datedFacts = extractDatedFacts(caseData);
-  const admissibility = analyzeAdmissibilityDates(caseData, combinedText);
+  const timeliness = evaluateGrievanceTimeliness(caseData, options.timelinessOptions);
+  const structureReport = checkDecisionStructure(caseData);
+
   const gaps: string[] = [];
+  const allReviewNotes: DraftReviewNote[] = [];
+  const allCitations: VerbatimStatuteEntry[] = [];
 
   if (!complaintDocs.length && !(caseData.draftBlocks || []).some((b) => b.blockType === "doc_section")) {
-    gaps.push("ยังไม่พบเอกสารคำร้องทุกข์ในสำนวน กรุณาอัปโหลดไฟล์ PDF คำร้องทุกข์เพื่อให้ระบบสกัดข้อเท็จจริงได้ครบถ้วน");
+    gaps.push("ยังไม่พบเอกสารคำร้องทุกข์ในสำนวน กรุณาอัปโหลดไฟล์ PDF คำร้องทุกข์เพื่อให้ระบบสกัดข้อเท็จจริงจากเอกสารต้นฉบับ");
   }
   if (!responseDocs.length) {
-    gaps.push("ยังไม่พบคำแก้คำร้องทุกข์หรือคำชี้แจงของคู่กรณี/ต้นสังกัด (ข้อ ๖๗ กฎ ก.พ.ค.ตร. ๒๕๖๗ ต้องให้คู่กรณีมีโอกาสชี้แจงก่อนวินิจฉัย)");
+    gaps.push(
+      options.verdictDirection === "remedy"
+        ? "ยังไม่พบคำแก้คำร้องทุกข์หรือคำชี้แจงของคู่กรณี (ตามกฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗ ข้อ ๕๐, ข้อ ๖๓ และข้อ ๖๗ ก่อนวินิจฉัยว่าผู้บังคับบัญชาไม่ปฏิบัติตามหลักเกณฑ์ ต้องเปิดโอกาสให้ทราบข้อเท็จจริงและโต้แย้งแสดงเหตุผลก่อน)"
+        : "ยังไม่พบคำแก้คำร้องทุกข์หรือคำชี้แจงของคู่กรณี/ต้นสังกัด (ข้อ ๕๐ / ข้อ ๖๓ กฎ ก.พ.ค.ตร. ๒๕๖๗)",
+    );
   }
-  if (admissibility.status === "needs_dates") {
-    gaps.push("ยังไม่พบวันที่ทราบคำสั่งแต่งตั้งและวันที่ยื่นคำร้องทุกข์ครบทั้งสองวันเพื่อยืนยันกรอบเวลา ๓๐ วันตามข้อ ๔๘");
+  for (const note of timeliness.reviewNotes) {
+    gaps.push(note);
   }
   if (!(caseData.meetingNo || "").trim() || !(caseData.meetingDateText || "").trim()) {
     gaps.push("ยังไม่ได้ระบุครั้งที่ประชุมและวันที่ประชุม ก.พ.ค.ตร. ในข้อมูลหัวเรื่องสำนวน");
+  }
+  for (const wrongTerm of structureReport.wrongPartyTermHits) {
+    gaps.push(`พบคำเรียกคู่กรณีไม่ตรงประเภทเรื่อง ("${wrongTerm}") — กรุณาตรวจตาม${structureReport.ruleRef}`);
   }
   for (const d of matchedDoctrines) {
     for (const rc of d.riskChecks || []) {
@@ -407,157 +440,200 @@ function buildDeterministicStages(
     }
   }
 
-  // --- Stage 1: ข้อเท็จจริงรับฟังได้ว่า ---
-  const factsLines: string[] = [];
-  factsLines.push(
-    `${pb.establishedFactsLeadIn} ผู้ร้องทุกข์ (${petitioner}${caseData.petitionerPosition ? ` ตำแหน่ง ${toThaiDigits(caseData.petitionerPosition)}` : ""}) ได้ยื่นคำร้องทุกข์ต่อ ก.พ.ค.ตร. เรื่อง ${subject} โดยมี ${respondentSummary} เป็นคู่กรณีในการร้องทุกข์`,
-  );
-  if (datedFacts.length > 0) {
-    const timeline = datedFacts
-      .map((f, idx) => `(${toThaiDigits(String(idx + 1))}) เมื่อวันที่ ${f.dateThai} ${f.sentence}`)
-      .join(" ");
-    factsLines.push(`จากพยานหลักฐานและเอกสารในสำนวนปรากฏลำดับเหตุการณ์สำคัญ ดังนี้ ${timeline}`);
-  } else if (complaintDocs.length > 0) {
-    factsLines.push(
-      `สาระสำคัญตามเอกสารในสำนวนปรากฏว่า ${condenseExcerpt(complaintDocs[0], 420)}`,
+  // --- Stage 1: ข้อเท็จจริงจากการแสวงหาและเอกสารในสำนวน (ข้อ ๑๘ (๕)) ---
+  const factsNotes: DraftReviewNote[] = [];
+  const factsParagraphs: string[] = [];
+  if (complaintDocs.length > 0 || (caseData.draftBlocks || []).some((b) => b.blockType === "doc_section")) {
+    factsParagraphs.push(
+      `${pb.establishedFactsLeadIn} ${petitionerTerm} (${petitioner}${caseData.petitionerPosition ? ` ตำแหน่ง ${toThaiDigits(caseData.petitionerPosition)}` : ""}) ยื่นคำร้องทุกข์ต่อ ก.พ.ค.ตร.${subject ? ` เรื่อง ${subject}` : ""} โดยมี ${respondentSummary} เป็น${respondentTerm}`,
     );
-  } else {
-    factsLines.push(
-      "[รอประมวลข้อเท็จจริงยุติเรียงตามลำดับเวลาจากคำร้องทุกข์ คำแก้คำร้องทุกข์ และคำชี้แจงของต้นสังกัด]",
-    );
-  }
-  const establishedFactsContent = toThaiDigits(factsLines.join("\n\n"));
-
-  // --- Stage 2: ประเด็นเงื่อนไขการรับคำร้องทุกข์ ---
-  const admLines: string[] = [];
-  admLines.push(
-    `${pb.admissibilityHeading} พิเคราะห์แล้วเห็นว่า พระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ มาตรา ๔ มาตรา ๘๗ วรรคหนึ่ง และมาตรา ๑๔๗ ประกอบกฎ ก.พ.ค.ตร. ว่าด้วยการร้องทุกข์และการพิจารณาวินิจฉัยเรื่องร้องทุกข์ พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง ข้อ ๔๘ และส่วนที่ ๗ ข้อ ๖๓ ถึงข้อ ๖๗ กำหนดให้ข้าราชการตำรวจที่เห็นว่าไม่ได้รับความเป็นธรรมในการแต่งตั้งมีสิทธิร้องทุกข์ต่อ ก.พ.ค.ตร. ภายในสามสิบวันนับแต่วันที่ทราบหรือถือว่าทราบเหตุแห่งการร้องทุกข์`,
-  );
-  if (options.verdictDirection === "inadmissible") {
-    if (admissibility.status === "fail_late" && admissibility.dayDelta !== null) {
-      admLines.push(
-        `พิจารณาแล้วเห็นว่า ผู้ร้องทุกข์ทราบเหตุแห่งการร้องทุกข์เมื่อวันที่ ${admissibility.knownDateText} แต่มายื่นคำร้องทุกข์เมื่อวันที่ ${admissibility.filingDateText} ซึ่งล่วงเลยกำหนดระยะเวลาสามสิบวันมาแล้ว (รวม ${toThaiDigits(String(admissibility.dayDelta))} วัน) โดยไม่ปรากฏเหตุจำเป็นอันสมควร คำร้องทุกข์นี้จึงไม่เข้าเงื่อนไขตามข้อ ๔๘ ที่ ก.พ.ค.ตร. จะรับไว้พิจารณาวินิจฉัยเนื้อหาได้`,
-      );
-    } else {
-      admLines.push(pb.admissibilityFailLate);
+    if (datedFacts.length > 0) {
+      const timeline = datedFacts
+        .map((f, idx) => `(${toThaiDigits(String(idx + 1))}) เมื่อวันที่ ${f.dateThai} ปรากฏข้อความในเอกสาร${f.sourceLabel} ว่า ${f.sentence}`)
+        .join(" ");
+      factsParagraphs.push(`จากเอกสารในสำนวนปรากฏลำดับวันที่และเหตุการณ์ที่คู่กรณียกขึ้นอ้าง ดังนี้ ${timeline}`);
+    } else if (complaintDocs.length > 0) {
+      factsParagraphs.push(`สาระสำคัญตามเอกสารคำร้องทุกข์ปรากฏว่า ${condenseExcerpt(complaintDocs[0], 420)}`);
     }
-  } else if (admissibility.status === "pass" && admissibility.dayDelta !== null) {
-    admLines.push(
-      `พิจารณาแล้วเห็นว่า ผู้ร้องทุกข์เป็นข้าราชการตำรวจตามมาตรา ๔ มีเหตุแห่งการร้องทุกข์เกี่ยวกับการแต่งตั้งตามมาตรา ๘๗ วรรคหนึ่ง ประกอบกฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗ ข้อ ๘ วรรคสอง โดยปรากฏข้อเท็จจริงว่าผู้ร้องทุกข์ทราบเหตุเมื่อวันที่ ${admissibility.knownDateText} และยื่นคำร้องทุกข์เมื่อวันที่ ${admissibility.filingDateText} (ภายใน ${toThaiDigits(String(admissibility.dayDelta))} วัน) จึงเป็นการยื่นภายในกำหนดสามสิบวันตามข้อ ๔๘ เรื่องร้องทุกข์นี้อยู่ในอำนาจของ ก.พ.ค.ตร. ที่จะรับไว้พิจารณาวินิจฉัยได้`,
+  } else {
+    factsParagraphs.push(
+      `${pb.establishedFactsLeadIn} ปรากฏชื่อ${petitionerTerm} (${petitioner}) และ${respondentTerm} (${respondentSummary}) ตามข้อมูลทะเบียนสำนวน`,
     );
-  } else if (admissibility.status === "fail_late" && admissibility.dayDelta !== null) {
-    admLines.push(
-      `พิจารณาแล้วเห็นว่า จากเอกสารในสำนวนปรากฏวันที่ทราบเหตุ ${admissibility.knownDateText} และวันที่ยื่นคำร้องทุกข์ ${admissibility.filingDateText} (ระยะห่าง ${toThaiDigits(String(admissibility.dayDelta))} วัน ซึ่งเกินกรอบสามสิบวันตามข้อ ๔๘) [กรุณาตรวจสอบวันรับทราบคำสั่งจริงและวันประทับตราไปรษณีย์ลงทะเบียนยืนยันอีกครั้งก่อนมีมติ]`,
+    factsNotes.push({
+      id: makeNoteId("established_facts", 1),
+      severity: "blocker",
+      category: "missing_evidence",
+      blockType: "established_facts",
+      title: "ยังไม่มีเอกสารคำร้องทุกข์ในสำนวน",
+      detail: "กรุณานำเข้าคำร้องทุกข์ คำแก้คำร้องทุกข์ และเอกสารพยานหลักฐาน ก่อนสรุปข้อเท็จจริงจากการแสวงหาเพิ่มเติมตามข้อ ๑๘ (๕)",
+    });
+  }
+  const establishedFactsContent = toThaiDigits(factsParagraphs.join("\n\n"));
+
+  // --- Stage 2: ประเด็นอำนาจของ ก.พ.ค.ตร. และเงื่อนไขในการร้องทุกข์ ---
+  const admNotes: DraftReviewNote[] = [];
+  const admKeys = selectStageCitationKeys(matchedDoctrines, "admissibility", {
+    includeClause15Item3: Boolean(timeliness.knownEvidence?.deemedOffsetDays),
+    includeClause33: timeliness.extendedByClause33 || timeliness.status === "needs_holiday_check",
+  });
+  const admLaw = buildVerbatimStatutoryParagraph(admKeys, "admissibility", admNotes);
+  allCitations.push(...admLaw.resolved);
+
+  for (const tNote of timeliness.reviewNotes) {
+    admNotes.push({
+      id: makeNoteId("admissibility", admNotes.length + 1),
+      severity: timeliness.status === "pass" ? "info" : "blocker",
+      category: timeliness.status === "conflict" ? "date_conflict" : "missing_evidence",
+      blockType: "admissibility",
+      title:
+        timeliness.status === "conflict"
+          ? "พบข้อมูลวันที่ขัดแย้งกัน"
+          : timeliness.status === "needs_holiday_check"
+            ? "ต้องตรวจวันหยุดราชการและหลักฐานการยื่นตามข้อ ๑๐ และข้อ ๓๓"
+            : timeliness.status === "needs_dates"
+              ? "ยังไม่พบหลักฐานวันทราบคำสั่งหรือวันยื่นคำร้องทุกข์ครบถ้วน"
+              : "ตรวจสอบหลักฐานวันที่ต้นฉบับประกอบ",
+      detail: tNote,
+    });
+  }
+
+  // Strictly separate timeliness evidence from verdictDirection — NEVER state within/late without dates!
+  const admAnalysisParagraphs: string[] = [];
+  if (timeliness.status === "pass" && timeliness.dayDelta !== null && timeliness.knownEvidence && timeliness.filingEvidence) {
+    const clause33Suffix =
+      timeliness.extendedByClause33 && timeliness.adjustedDeadlineIso
+        ? ` ซึ่งวันครบกำหนดเดิมตรงกับวันหยุดราชการจึงเลื่อนวันสุดท้ายเป็นวันที่ ${formatIsoToThaiDate(timeliness.adjustedDeadlineIso)} ตามข้อ ๓๓`
+        : "";
+    admAnalysisParagraphs.push(
+      `พิจารณาแล้วเห็นว่า จากเอกสารในสำนวนปรากฏหลักฐานวันทราบหรือถือว่าทราบเหตุเมื่อวันที่ ${timeliness.knownDateText} (อ้างอิง ${timeliness.knownEvidence.docLabel} · ${timeliness.knownEvidence.clauseRef}) และวันยื่นคำร้องทุกข์เมื่อวันที่ ${timeliness.filingDateText} (อ้างอิง ${timeliness.filingEvidence.docLabel} · ${timeliness.filingEvidence.clauseRef}) คิดเป็นระยะเวลา ${toThaiDigits(String(timeliness.dayDelta))} วัน${clause33Suffix} จึงเป็นการยื่นภายในกำหนดสามสิบวันตามข้อ ๘ วรรคสอง ทั้งนี้ เห็นควรตรวจยืนยันสถานะข้าราชการตำรวจ อำนาจตามข้อ ๔๘ (๑) และสิทธิร้องทุกข์ตามข้อ ๔๘ (๒) และ (๓) ประกอบก่อนมีมติรับเรื่องไว้พิจารณาวินิจฉัย`,
+    );
+  } else if (timeliness.status === "fail_late" && timeliness.dayDelta !== null && timeliness.knownEvidence && timeliness.filingEvidence) {
+    admAnalysisParagraphs.push(
+      `พิจารณาแล้วเห็นว่า จากเอกสารในสำนวนปรากฏหลักฐานวันทราบหรือถือว่าทราบเหตุเมื่อวันที่ ${timeliness.knownDateText} (อ้างอิง ${timeliness.knownEvidence.docLabel}) และวันยื่นคำร้องทุกข์เมื่อวันที่ ${timeliness.filingDateText} (อ้างอิง ${timeliness.filingEvidence.docLabel}) คิดเป็นระยะเวลา ${toThaiDigits(String(timeliness.dayDelta))} วัน ซึ่งล่วงเลยกำหนดระยะเวลาสามสิบวันตามข้อ ๘ วรรคสอง อันเข้าลักษณะต้องห้ามมิให้รับไว้พิจารณาตามข้อ ๔๘ (๔) ทั้งนี้ คณะกรรมการพึงตรวจสอบหลักฐานใบรับคำร้องทุกข์ ตราไปรษณีย์ต้นทางตามข้อ ๑๐ และข้อเท็จจริงเกี่ยวกับวันทราบคำสั่งตามข้อ ๑๕ ก่อนมีคำวินิจฉัย`,
     );
   } else {
-    admLines.push(
-      `${pb.admissibilityPass} [โปรดตรวจสอบยืนยันวันทราบเหตุแห่งการร้องทุกข์และวันรับคำร้องทุกข์ให้ครบถ้วน]`,
+    // needs_dates | conflict | needs_holiday_check -> NEVER assert within/late regardless of verdictDirection!
+    admAnalysisParagraphs.push(
+      `พิจารณาแล้วเห็นว่า ข้อมูลวันที่ในสำนวนขณะนี้ยังไม่เพียงพอหรือยังมีข้อเท็จจริงที่ต้องตรวจสอบยืนยันเพิ่มเติมเกี่ยวกับวันทราบหรือถือว่าทราบคำสั่งตามข้อ ๑๕ วันยื่นคำร้องทุกข์หรือวันประทับตราไปรษณีย์ต้นทางตามข้อ ๑๐ และการนับวันหยุดราชการตามข้อ ๓๓ จึงยังไม่อาจสรุปเงื่อนไขด้านกำหนดระยะเวลาตามข้อ ๘ วรรคสอง และข้อ ๔๘ (๔) ได้ในชั้นนี้`,
     );
   }
-  const admissibilityContent = toThaiDigits(admLines.join("\n\n"));
+
+  const admissibilityContent = toThaiDigits(
+    [pb.admissibilityHeading, admLaw.text, ...admAnalysisParagraphs].join("\n\n"),
+  );
 
   // --- Stage 3: ประเด็นที่ ๑ ความชอบด้วยขั้นตอนและกระบวนการตามกฎหมาย ---
-  const procLaw = buildStatutoryLawParagraph(matchedDoctrines, "procedure");
-  const respProcedureHint = responseDocs.length
-    ? `สำหรับคำชี้แจงของคู่กรณีในการร้องทุกข์สรุปความได้ว่า ${condenseExcerpt(responseDocs[0], 340)}`
-    : "ทั้งนี้ อยู่ระหว่างตรวจสอบเอกสารรายงานการประชุมคณะกรรมการพิจารณาการแต่งตั้งและคำชี้แจงของคู่กรณีประกอบ";
+  const procNotes: DraftReviewNote[] = [];
+  const procKeys = selectStageCitationKeys(matchedDoctrines, "procedure", {
+    includeClause67: options.verdictDirection === "remedy",
+  });
+  const procLaw = buildVerbatimStatutoryParagraph(procKeys, "merit_procedure", procNotes);
+  allCitations.push(...procLaw.resolved);
 
-  let procAnalysis = "";
-  if (options.verdictDirection === "inadmissible") {
-    procAnalysis =
-      "พิจารณาแล้วเห็นว่า เมื่อคำร้องทุกข์ไม่เข้าเงื่อนไขที่จะรับไว้พิจารณาในประเด็นเบื้องต้นแล้ว จึงไม่จำต้องพิจารณาวินิจฉัยในประเด็นเนื้อหาด้านขั้นตอนตามกฎหมายอีกต่อไป";
-  } else if (primaryDoctrine?.id === "gpc-deep-002") {
-    procAnalysis =
-      `พิจารณาแล้วเห็นว่า การคัดเลือกแต่งตั้งระดับผู้บัญชาการอยู่ภายใต้บังคับมาตรา ๗๘ (๓) แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ ซึ่งมิได้กำหนดขั้นตอนบังคับต้องมีข้อมูลเสนอแต่งตั้งจากระดับกองบัญชาการดังเช่นระดับรองผู้บัญชาการและผู้บังคับการตามมาตรา ๗๘ (๔) เมื่อผู้บัญชาการตำรวจแห่งชาติคัดเลือกรายชื่อผ่านคณะกรรมการพิจารณาการแต่งตั้งระดับสำนักงานตำรวจแห่งชาติตามมาตรา ๘๑ (๑) (ก) และเสนอ ก.ตร. ให้ความเห็นชอบแล้ว กระบวนการในส่วนขั้นตอนตามกฎหมายจึงเป็นไปตามบทบัญญัติดังกล่าว ${respProcedureHint}`;
-  } else if (primaryDoctrine?.id === "gpc-deep-001") {
-    procAnalysis =
-      `พิจารณาแล้วเห็นว่า โดยโครงสร้างการบริหารราชการแผ่นดินและการคัดเลือกแต่งตั้งตามมาตรา ๗๘ (๑) ประกอบมาตรา ๒๒ (๓) แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ การที่รองผู้บัญชาการตำรวจแห่งชาติเคยพบปะประสานงานหรือรู้จักคุ้นเคยกับนายกรัฐมนตรีเป็นปกติวิสัยโดยสภาพตำแหน่ง ไม่เข้าเหตุต้องห้ามตามมาตรา ๑๓ ไม่ถือเป็นสภาพร้ายแรงตามมาตรา ๑๖ และเข้าข้อยกเว้นตามมาตรา ๑๘ แห่งพระราชบัญญัติวิธีปฏิบัติราชการทางปกครอง พ.ศ. ๒๕๓๙ ตลอดจนรัฐธรรมนูญ มาตรา ๑๘๖ วรรคหนึ่ง และได้ผ่านการพิจารณาให้ความเห็นชอบโดย ก.ตร. แล้ว ${respProcedureHint}`;
+  const procParagraphs: string[] = [pb.procedureHeading, procLaw.text];
+  if (responseDocs.length > 0) {
+    // Separate paragraph for respondent statement — NEVER appended inline to adjudicator reasoning!
+    const respLabel = responseDocs[0].respondentName
+      ? toThaiDigits(responseDocs[0].respondentName)
+      : respondentTerm;
+    procParagraphs.push(
+      `สำหรับคำชี้แจงของ${respLabel} (เอกสาร ${responseDocs[0].originalFilename || "คำแก้คำร้องทุกข์"}) ปรากฏสาระสำคัญว่า ${condenseExcerpt(responseDocs[0], 340)}`,
+    );
   } else {
-    procAnalysis =
-      `พิจารณาแล้วเห็นว่า เมื่อตรวจสอบอำนาจของผู้บังคับบัญชาผู้มีอำนาจสั่งแต่งตั้งหรือเสนอแต่งตั้ง องค์ประกอบของคณะกรรมการกลั่นกรองหรือคณะกรรมการพิจารณาการแต่งตั้ง และลำดับขั้นตอนการดำเนินการตามกฎหมายประกอบข้อเท็จจริงในสำนวนแล้ว ${respProcedureHint} จึงเห็นควรตรวจสอบยืนยันรายงานการประชุมและคำสั่งแต่งตั้งในสำนวนว่าได้ดำเนินการครบถ้วนตามขั้นตอนที่กฎหมายกำหนดหรือไม่`;
+    procNotes.push({
+      id: makeNoteId("merit_procedure", procNotes.length + 1),
+      severity: "warning",
+      category: "missing_evidence",
+      blockType: "merit_procedure",
+      title: "ยังไม่พบคำแก้คำร้องทุกข์หรือรายงานการประชุมคณะกรรมการแต่งตั้ง",
+      detail: "กรุณาตรวจสอบรายงานการประชุมคณะกรรมการพิจารณาการแต่งตั้งและคำชี้แจงของคู่กรณีก่อนวินิจฉัยความชอบด้วยขั้นตอน",
+    });
   }
-  const meritProcedureContent = toThaiDigits(`${pb.procedureHeading}\n\n${procLaw}\n\n${procAnalysis}`);
+
+  if (options.verdictDirection === "inadmissible" && timeliness.status === "fail_late") {
+    procParagraphs.push(
+      "พิจารณาแล้วเห็นว่า หากคณะกรรมการมีมติไม่รับคำร้องทุกข์ไว้พิจารณาในประเด็นเงื่อนไขเบื้องต้นแล้ว ย่อมไม่จำต้องพิจารณาวินิจฉัยประเด็นความชอบด้วยขั้นตอนตามกฎหมายอีกต่อไป",
+    );
+  } else {
+    procParagraphs.push(
+      "พิจารณาแล้วเห็นว่า ประเด็นนี้ต้องตรวจสอบอำนาจของผู้บังคับบัญชาผู้มีอำนาจสั่งหรือเสนอแต่งตั้ง องค์ประกอบคณะกรรมการพิจารณาการแต่งตั้ง และลำดับขั้นตอนตามบทบัญญัติข้างต้นเทียบกับเอกสารรายงานการประชุมและคำสั่งแต่งตั้งในสำนวนเพื่อวินิจฉัยต่อไป",
+    );
+    procNotes.push({
+      id: makeNoteId("merit_procedure", procNotes.length + 1),
+      severity: "info",
+      category: "structure",
+      blockType: "merit_procedure",
+      title: "รอกรรมการวินิจฉัยเหตุผลเฉพาะคดีในประเด็นที่ ๑",
+      detail: "กรรมการสามารถกรอกเหตุผลด้วยตนเองหรือใช้ผู้ช่วยเสนอเหตุผลที่อ้างอิงเอกสารและตัวบทจริงในสำนวน",
+    });
+  }
+  const meritProcedureContent = toThaiDigits(procParagraphs.join("\n\n"));
 
   // --- Stage 4: ประเด็นที่ ๒ การใช้ดุลพินิจและความเหมาะสมตามระบบคุณธรรม ---
-  const discLaw = buildStatutoryLawParagraph(matchedDoctrines, "discretion");
-  const claimExcerpt = complaintDocs.length
-    ? condenseExcerpt(complaintDocs[0], 380)
-    : "ผู้ร้องทุกข์อ้างว่ามีคุณสมบัติ อาวุโส ความรู้ความสามารถ และประสบการณ์ตรงในสายงานครบถ้วน แต่ไม่ได้รับความเป็นธรรมในการพิจารณาแต่งตั้ง";
-  const respExcerpts = responseDocs.map((d, idx) => {
+  const discNotes: DraftReviewNote[] = [];
+  const discKeys = selectStageCitationKeys(matchedDoctrines, "discretion", {});
+  const discLaw = buildVerbatimStatutoryParagraph(discKeys, "merit_discretion", discNotes);
+  allCitations.push(...discLaw.resolved);
+
+  const discParagraphs: string[] = [pb.discretionHeading, discLaw.text];
+
+  if (complaintDocs.length > 0) {
+    discParagraphs.push(
+      `ในส่วนคำกล่าวอ้างของ${petitionerTerm} (เอกสาร ${complaintDocs[0].originalFilename || "คำร้องทุกข์"}) ปรากฏสาระสำคัญว่า ${condenseExcerpt(complaintDocs[0], 380)}`,
+    );
+  } else {
+    // NEVER fabricate petitioner claims when no complaint exists!
+    discNotes.push({
+      id: makeNoteId("merit_discretion", discNotes.length + 1),
+      severity: "blocker",
+      category: "missing_evidence",
+      blockType: "merit_discretion",
+      title: "ไม่พบเอกสารคำร้องทุกข์จึงเว้นส่วนคำกล่าวอ้างไว้",
+      detail: "ระบบไม่สร้างข้อกล่าวอ้างแทนผู้ร้องทุกข์ กรุณานำเข้าคำร้องทุกข์ต้นฉบับเพื่อสรุปประเด็นข้อโต้แย้งและคำขอ",
+    });
+  }
+
+  for (const [idx, d] of responseDocs.entries()) {
     const label = d.respondentName
       ? toThaiDigits(d.respondentName)
-      : `คู่กรณีในการร้องทุกข์${responseDocs.length > 1 ? `ที่ ${toThaiDigits(String(idx + 1))}` : ""}`;
-    return `สำหรับกรณีที่ ${label} ชี้แจงว่า ${condenseExcerpt(d, 300)} นั้น`;
-  });
-  const rebuttalExcerpt = rebuttalDocs.length
-    ? `ขณะที่ผู้ร้องทุกข์ได้ชี้แจงโต้แย้งเพิ่มเติมว่า ${condenseExcerpt(rebuttalDocs[0], 260)}`
-    : "";
-  const guidanceLine = (options.customGuidance || "").trim()
-    ? `ประเด็นสาระสำคัญที่นำมาพิจารณาประกอบเพิ่มเติม คือ ${toThaiDigits(options.customGuidance!.trim())}`
-    : "";
-
-  let discAnalysis = "";
-  if (options.verdictDirection === "inadmissible") {
-    discAnalysis =
-      "พิจารณาแล้วเห็นว่า เมื่อเรื่องร้องทุกข์ไม่เข้าเงื่อนไขที่จะรับไว้พิจารณาวินิจฉัยได้ตามประเด็นเบื้องต้นแล้ว จึงไม่จำต้องพิจารณาวินิจฉัยในประเด็นการใช้ดุลพินิจอีกต่อไป";
-  } else if (primaryDoctrine?.id === "gpc-deep-002" && options.verdictDirection === "remedy") {
-    discAnalysis = [
-      primaryDoctrine.decisionTemplates?.paragraph2_analysis || "",
-      ...respExcerpts.map((r) => `${r} เห็นว่าเหตุผลดังกล่าวยังไม่มีน้ำหนักเพียงพอที่จะรับฟังได้เมื่อเทียบกับคุณสมบัติเฉพาะทางและหลักความเสมอภาคตามมาตรา ๖๐ (๒) และ (๓)`),
-      guidanceLine,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  } else if (options.verdictDirection === "remedy") {
-    discAnalysis = [
-      `พิจารณาแล้วเห็นว่า ข้อเท็จจริงตามคำร้องทุกข์ปรากฏว่า ${claimExcerpt}`,
-      ...respExcerpts.map(
-        (r) =>
-          `${r} เห็นว่าเมื่อพิจารณาข้อเท็จจริง พยานหลักฐาน และหลักเกณฑ์ตามระบบคุณธรรมประกอบกันแล้ว คำชี้แจงดังกล่าวยังมิได้แสดงเหตุผลเชิงประจักษ์และยังไม่ปรากฏการนำคุณสมบัติ ความรู้ความสามารถ ประสบการณ์ตรง และผลงานของผู้ร้องทุกข์มาพิจารณาเปรียบเทียบอย่างครบถ้วนและเสมอภาค`,
-      ),
-      rebuttalExcerpt,
-      guidanceLine,
-      "เมื่อพิจารณาข้อเท็จจริง พยานหลักฐาน และข้อกฎหมายประกอบกันแล้ว กรณีจึงเป็นการใช้ดุลพินิจที่ยังไม่เหมาะสมและยังไม่สอดคล้องกับระบบคุณธรรมตามมาตรา ๖๐ (๒) และ (๓) และมาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ ประกอบกฎ ก.ตร. ว่าด้วยการแต่งตั้งข้าราชการตำรวจ พ.ศ. ๒๕๖๗ สมควรดำเนินการเยียวยาแก่ผู้ร้องทุกข์ตามอำนาจหน้าที่",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  } else if (options.verdictDirection === "dismiss") {
-    discAnalysis = [
-      `พิจารณาแล้วเห็นว่า สำหรับประเด็นที่ผู้ร้องทุกข์กล่าวอ้างว่า ${claimExcerpt}`,
-      ...respExcerpts.map(
-        (r) =>
-          `${r} เห็นว่าคำชี้แจงดังกล่าวมีเหตุผลและพยานหลักฐานรองรับ สอดคล้องกับหลักเกณฑ์การพิจารณาอาวุโส ความรู้ความสามารถ ศักยภาพ และความเหมาะสมกับลักษณะงานของตำแหน่งตามที่กฎหมายกำหนด`,
-      ),
-      rebuttalExcerpt
-        ? `${rebuttalExcerpt} เห็นว่าข้อโต้แย้งดังกล่าวยังไม่มีน้ำหนักเพียงพอที่จะรับฟังได้ว่าการใช้ดุลพินิจไม่ชอบด้วยกฎหมายหรือไม่เป็นธรรม`
-        : "",
-      guidanceLine,
-      "ส่วนข้อกล่าวอ้างอื่นที่มิได้มีพยานหลักฐานยืนยันข้อเท็จจริง ประเด็นนั้นจึงไม่อาจรับฟังได้ เมื่อพิจารณาข้อเท็จจริง พยานหลักฐาน และข้อกฎหมายประกอบกันแล้ว การพิจารณาแต่งตั้งของคู่กรณีในการร้องทุกข์จึงเป็นการใช้ดุลพินิจที่ชอบด้วยกฎหมาย เหมาะสม และสอดคล้องกับระบบคุณธรรมตามมาตรา ๖๐ และมาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ แล้ว",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  } else {
-    // Neutral / balanced analysis before committee sets final flag
-    discAnalysis = [
-      `พิจารณาแล้วเห็นว่า ข้อเท็จจริงฝ่ายผู้ร้องทุกข์มีสาระสำคัญคือ ${claimExcerpt}`,
-      ...(respExcerpts.length
-        ? respExcerpts.map(
-            (r) =>
-              `${r} ซึ่งจำเป็นต้องชั่งน้ำหนักพยานหลักฐานเปรียบเทียบระหว่างคุณสมบัติ ความรู้ความสามารถ อาวุโส ประสบการณ์ตรง และรายงานการประชุมคณะกรรมการพิจารณาการแต่งตั้งอย่างรอบคอบ`,
-          )
-        : [
-            "อย่างไรก็ดี ยังไม่ปรากฏคำแก้คำร้องทุกข์หรือเอกสารรายงานการประชุมคณะกรรมการพิจารณาการแต่งตั้งครบถ้วน จึงต้องตรวจสอบข้อเท็จจริงจากฝ่ายคู่กรณีเพิ่มเติมตามข้อ ๖๗ แห่งกฎ ก.พ.ค.ตร. พ.ศ. ๒๕๖๗",
-          ]),
-      rebuttalExcerpt,
-      guidanceLine,
-      "จึงเห็นควรพิจารณาชั่งน้ำหนักพยานหลักฐานทั้งสองฝ่ายประกอบมาตรฐานความเสมอภาคและระบบคุณธรรมตามมาตรา ๖๐ (๒) และ (๓) และมาตรา ๘๒ แห่งพระราชบัญญัติตำรวจแห่งชาติ พ.ศ. ๒๕๖๕ เพื่อวินิจฉัยชี้ขาดต่อไป",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+      : `${respondentTerm}${responseDocs.length > 1 ? `ที่ ${toThaiDigits(String(idx + 1))}` : ""}`;
+    discParagraphs.push(
+      `สำหรับกรณีที่ ${label} ชี้แจง (เอกสาร ${d.originalFilename || "คำแก้คำร้องทุกข์"}) ปรากฏสาระสำคัญว่า ${condenseExcerpt(d, 320)}`,
+    );
   }
-  const meritDiscretionContent = toThaiDigits(`${pb.discretionHeading}\n\n${discLaw}\n\n${discAnalysis}`);
 
-  // --- Stage 5: จึงวินิจฉัย ---
+  if (rebuttalDocs.length > 0) {
+    discParagraphs.push(
+      `ส่วนที่${petitionerTerm}ชี้แจงโต้แย้งเพิ่มเติม (เอกสาร ${rebuttalDocs[0].originalFilename || "คำโต้แย้ง"}) ปรากฏสาระสำคัญว่า ${condenseExcerpt(rebuttalDocs[0], 280)}`,
+    );
+  }
+
+  // Neutral framing in rule engine — NO pre-baked reasoning supporting a verdict flag without evidence!
+  if (options.verdictDirection === "inadmissible" && timeliness.status === "fail_late") {
+    discParagraphs.push(
+      "พิจารณาแล้วเห็นว่า หากคณะกรรมการมีมติไม่รับคำร้องทุกข์ไว้พิจารณาในประเด็นเงื่อนไขเบื้องต้นแล้ว ย่อมไม่จำต้องพิจารณาวินิจฉัยประเด็นการใช้ดุลพินิจอีกต่อไป",
+    );
+  } else {
+    discParagraphs.push(
+      `พิจารณาแล้วเห็นว่า ประเด็นนี้คณะกรรมการพึงชั่งน้ำหนักพยานหลักฐานและข้อเท็จจริงจากทั้งสองฝ่ายประกอบหลักเกณฑ์ตามระบบคุณธรรม ความเสมอภาค ความรู้ความสามารถ และลำดับอาวุโสตามบทบัญญัติข้างต้นเพื่อวินิจฉัยต่อไป`,
+    );
+    discNotes.push({
+      id: makeNoteId("merit_discretion", discNotes.length + 1),
+      severity: "info",
+      category: "structure",
+      blockType: "merit_discretion",
+      title: "รอกรรมการชั่งน้ำหนักพยานหลักฐานและระบุเหตุผลในประเด็นที่ ๒",
+      detail:
+        complaintDocs.length === 0
+          ? "ยังขาดคำร้องทุกข์และพยานหลักฐาน กรุณานำเข้าเอกสารก่อนกำหนดเหตุผล"
+          : "สามารถบันทึกเหตุผลด้วยตนเอง หรือบันทึกแนวทางผลโดยกรรมการแล้วเรียกผู้ช่วยเสนอเหตุผลที่ผูกหลักฐานจริงในสำนวน",
+    });
+  }
+
+  const meritDiscretionContent = toThaiDigits(discParagraphs.join("\n\n"));
+
+  // --- Stage 5: จึงวินิจฉัย (ข้อ ๑๘ (๘)) ---
+  const verdictNotes: DraftReviewNote[] = [];
   let verdictContent = "";
   if (options.verdictDirection === "remedy") {
     verdictContent = options.nearRetirement
@@ -567,17 +643,27 @@ function buildDeterministicStages(
     verdictContent = pb.verdictDismiss;
   } else if (options.verdictDirection === "inadmissible") {
     verdictContent = pb.verdictInadmissible;
+    if (timeliness.status !== "fail_late") {
+      verdictNotes.push({
+        id: makeNoteId("verdict", 1),
+        severity: "blocker",
+        category: "missing_evidence",
+        blockType: "verdict",
+        title: "ตั้งแนวทางไม่รับคำร้องทุกข์แต่ยังไม่มีข้อยุติด้านเงื่อนไขรับเรื่อง",
+        detail: "กรุณาระบุเหตุต้องห้ามรับไว้พิจารณาตามข้อ ๔๘ (๑)–(๖) และพยานหลักฐานประกอบให้ชัดก่อนลงนาม",
+      });
+    }
   } else {
     verdictContent = pb.verdictNeutralPending;
   }
   verdictContent = toThaiDigits(verdictContent);
 
-  const stageMap: Record<DecisionStageBlockType, string> = {
-    established_facts: establishedFactsContent,
-    admissibility: admissibilityContent,
-    merit_procedure: meritProcedureContent,
-    merit_discretion: meritDiscretionContent,
-    verdict: verdictContent,
+  const stageContentMap: Record<DecisionStageBlockType, { content: string; notes: DraftReviewNote[]; citations: VerbatimStatuteEntry[] }> = {
+    established_facts: { content: establishedFactsContent, notes: factsNotes, citations: [] },
+    admissibility: { content: admissibilityContent, notes: admNotes, citations: admLaw.resolved },
+    merit_procedure: { content: meritProcedureContent, notes: procNotes, citations: procLaw.resolved },
+    merit_discretion: { content: meritDiscretionContent, notes: discNotes, citations: discLaw.resolved },
+    verdict: { content: verdictContent, notes: verdictNotes, citations: [] },
   };
 
   const requested =
@@ -586,36 +672,77 @@ function buildDeterministicStages(
       : [...DECISION_STAGE_ORDER];
 
   const stages: SynthesizedStageOutput[] = requested.map((blockType) => {
-    const content = stageMap[blockType];
-    const toneWarnings = proofreadText(content)
-      .issues.filter((i) => i.type === "judicial_tone")
+    const entry = stageContentMap[blockType];
+    const pr = proofreadText(entry.content, { caseKind });
+    const toneWarnings = pr.issues
+      .filter((i) => i.type === "judicial_tone")
       .map((i) => `"${i.found}" → ${i.suggestion}`);
+    const styleWarnings = pr.issues
+      .filter((i) => i.type === "style_wordiness" || i.type === "party_term_mismatch")
+      .map((i) => `"${i.found}" → ${i.suggestion}`);
+    allReviewNotes.push(...entry.notes);
     return {
       blockType,
       title: DECISION_STAGE_LABELS[blockType],
-      content,
+      content: entry.content,
       toneWarnings,
+      styleWarnings,
+      reviewNotes: entry.notes,
+      statuteCitations: entry.citations,
+      aiCallStatus: "not_applicable",
     };
   });
 
-  return { stages, matchedDoctrines, admissibility, gaps };
+  // Deduplicate citations by citationKey
+  const uniqueCitations = Array.from(
+    new Map(allCitations.map((c) => [c.citationKey, c])).values(),
+  );
+
+  return {
+    stages,
+    matchedDoctrines,
+    timeliness,
+    gaps,
+    allReviewNotes,
+    allCitations: uniqueCitations,
+  };
 }
 
+/**
+ * Lane A — Pure Language & Paragraph Polishing (NO verdict direction, NO customGuidance,
+ * NO verdict stage, NO whole-case dump, 2-layer PII & confidentiality gate, quote protection,
+ * and post-AI meaning/citation/number/negation integrity guard).
+ */
 async function polishWithFreeAi(params: {
   caseData: IntakeCase;
   baseStages: SynthesizedStageOutput[];
-  matchedDoctrines: DeepDoctrine[];
   options: SynthesizeGrievanceOptions;
-}): Promise<{ stages: SynthesizedStageOutput[]; modeUsed: SynthesisMode }> {
-  const { caseData, baseStages, matchedDoctrines, options } = params;
+}): Promise<{
+  stages: SynthesizedStageOutput[];
+  modeUsed: SynthesisMode;
+  aiCallStatus: "not_applicable" | "applied" | "rejected_by_guard" | "blocked_pii" | "failed";
+  notices: string[];
+}> {
+  const { caseData, baseStages, options } = params;
   const mode = options.mode || "gemini_free";
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const notices: string[] = [];
 
+  if (mode === "rule_free") {
+    return { stages: baseStages, modeUsed: "rule_free", aiCallStatus: "not_applicable", notices };
+  }
+
+  // Lane A NEVER polishes the operative verdict stage and NEVER sends verdict direction or case-wide docs
+  const polishableStages = baseStages.filter((s) => s.blockType !== "verdict" && s.content.trim().length > 0);
+  if (polishableStages.length === 0) {
+    notices.push("ไม่มีส่วนเนื้อหาที่อยู่ในขอบเขตการเกลาสำนวน (ส่วนสรุปคำวินิจฉัยไม่ส่งให้ AI เกลาภาษา)");
+    return { stages: baseStages, modeUsed: "rule_free", aiCallStatus: "not_applicable", notices };
+  }
+
+  // Strictly FREE-ONLY providers (Gemini Free Tier or local Ollama). NEVER touches paid API keys!
   let endpoint = "";
   let apiKey = "";
   let model = "";
-
-  // Strictly FREE-ONLY providers (Gemini Free Tier or local Ollama). NEVER touches paid OpenAI/DeepSeek keys!
   if (mode === "gemini_free") {
     apiKey = String(options.geminiApiKey || process.env.GEMINI_API_KEY || "").trim();
     if (!apiKey) {
@@ -625,7 +752,7 @@ async function polishWithFreeAi(params: {
     }
     endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
     model = (process.env.GEMINI_FREE_MODEL || "gemini-2.5-flash").trim();
-  } else if (mode === "ollama_free") {
+  } else {
     const base = String(
       options.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1",
     )
@@ -634,62 +761,71 @@ async function polishWithFreeAi(params: {
     endpoint = `${base}/chat/completions`;
     apiKey = "ollama";
     model = String(options.ollamaModel || process.env.OLLAMA_MODEL || "qwen2.5:7b").trim();
-  } else {
-    return { stages: baseStages, modeUsed: "rule_free" };
   }
 
-  const sensitiveValues: Array<{ kind: "PERSON" | "CASE" | "ID"; value: string }> = [
-    { kind: "PERSON", value: caseData.petitionerName || "" },
-    { kind: "PERSON", value: toThaiDigits(caseData.petitionerName || "") },
-    ...(caseData.respondents || []).flatMap((r) => [
-      { kind: "PERSON" as const, value: r.name || "" },
-      { kind: "PERSON" as const, value: toThaiDigits(r.name || "") },
-    ]),
-    { kind: "CASE", value: caseData.blackNumber || "" },
-    { kind: "CASE", value: toThaiDigits(caseData.blackNumber || "") },
-    { kind: "CASE", value: toArabicDigits(caseData.blackNumber || "") },
-    { kind: "CASE", value: caseData.redNumber || "" },
-    { kind: "CASE", value: toThaiDigits(caseData.redNumber || "") },
-  ];
-
-  const docContext = (caseData.documents || [])
-    .map((d) => {
-      const slot = INTAKE_SLOT_CATALOG[d.slotType]?.label || d.slotType;
-      return `[${slot}${d.respondentName ? ` · ${d.respondentName}` : ""}${d.docDateText ? ` · ลงวันที่ ${d.docDateText}` : ""}]\n${condenseExcerpt(d, 1600)}`;
-    })
-    .join("\n\n");
-
-  const payloadObj = {
-    petitioner_name: caseData.petitionerName || "",
-    black_number: caseData.blackNumber || "",
-    respondents: (caseData.respondents || []).map((r) => r.name),
-    verdict_direction: options.verdictDirection,
-    near_retirement: Boolean(options.nearRetirement),
-    custom_guidance: options.customGuidance || "",
-    subject: caseData.subject || "",
-    matched_doctrines: matchedDoctrines.map((d) => ({
-      code: d.code,
-      title: d.title,
-      coreThesis: d.coreThesis || "",
-    })),
-    case_documents_condensed: docContext,
-    baseline_draft_stages: baseStages.map((s) => ({
+  // Protect verbatim statutory quotes in each stage before PII masking
+  const quoteMapsByStage = new Map<string, Array<{ token: string; original: string }>>();
+  const protectedStages = polishableStages.map((s) => {
+    const q = protectVerbatimQuotes(s.content);
+    quoteMapsByStage.set(s.blockType, q.quoteMap);
+    return {
       blockType: s.blockType,
       title: s.title,
-      content: s.content,
-    })),
+      content: q.protectedText,
+    };
+  });
+
+  // Minimal polishing payload: ONLY selected prose stages — NO verdict_direction, NO custom_guidance, NO whole-case dump!
+  const payloadObj = {
+    task: "polish_thai_administrative_decision_prose",
+    stages: protectedStages,
   };
 
-  const { text: maskedInput, mapping } = pseudonymizeText(JSON.stringify(payloadObj), sensitiveValues);
+  // Run 2-layer PII & confidentiality gate over BOTH the payload AND all case documents/guidance
+  const sensitiveValues = buildCaseSensitiveValues(caseData);
+  const fullPiiScanText = [
+    JSON.stringify(payloadObj),
+    ...(caseData.documents || []).map((d) => getDocText(d)),
+  ].join("\n");
+  const fullScan = inspectAndRedactForAi(fullPiiScanText, sensitiveValues, {
+    blockOnThirdPartyPerson: mode === "gemini_free",
+  });
 
-  const systemPrompt =
-    "คุณเป็นผู้ช่วยนิติกรอาวุโส ก.พ.ค.ตร. มีหน้าที่เกลาและเชื่อมโยงร่างคำวินิจฉัยเรื่องร้องทุกข์ภาษาไทยจาก baseline_draft_stages และ case_documents_condensed ให้กระชับ สละสลวย สมบูรณ์ และเป็นกลางทางศาล\n" +
-    "กฎเหล็ก:\n" +
-    "1. คง token ปิดบังชื่อในรูป [[PERSON_1]], [[CASE_1]] ไว้ตรงตามเดิมทุกตัว ห้ามดัดแปลงหรือแปล token\n" +
-    "2. อ้างอิงเฉพาะมาตราและกฎที่ปรากฏใน baseline_draft_stages หรือ case_documents_condensed เท่านั้น ห้ามแต่งมาตราใหม่เอง\n" +
-    "3. ใช้ตัวเลขไทยทั้งหมด และคงโครงสร้าง พิเคราะห์แล้วเห็นว่า (เรียงศักดิ์กฎหมายและมาตรา) → พิจารณาแล้วเห็นว่า (ปรับข้อเท็จจริง) → จึงวินิจฉัย ตาม verdict_direction ที่กำหนด\n" +
-    "4. มาตรฐานถ้อยคำทางศาลเป็นกลาง: ห้ามใช้คำว่า ด่างพร้อย, หักล้างได้ดังนี้, หักล้างข้อต่อสู้, โดยอำเภอใจ, โดยพลการ, เอื้อประโยชน์แก่พวกพ้อง, ข้ออ้างลอย ๆ, ฟังไม่ขึ้นอย่างยิ่ง, แต่กลับ\n" +
-    '5. ตอบกลับเป็น JSON เท่านั้นในรูป {"stages":[{"blockType":"...","content":"..."}]} โดยครบทุก blockType ที่ส่งเข้าไป';
+  const payloadGate = inspectAndRedactForAi(JSON.stringify(payloadObj), sensitiveValues, {
+    blockOnThirdPartyPerson: mode === "gemini_free",
+  });
+
+  if (!payloadGate.allowed || !fullScan.allowed) {
+    const combinedReasons = Array.from(
+      new Set([...payloadGate.blockedReasons, ...fullScan.blockedReasons]),
+    );
+    notices.push(...combinedReasons);
+    const blockedStages = baseStages.map((s) => ({
+      ...s,
+      aiCallStatus: "blocked_pii" as const,
+      reviewNotes: [
+        ...s.reviewNotes,
+        ...(s.blockType === polishableStages[0]?.blockType
+          ? [
+              {
+                id: makeNoteId(s.blockType, s.reviewNotes.length + 1),
+                severity: "warning" as const,
+                category: "pii_blocked" as const,
+                blockType: s.blockType,
+                title: "หยุดการส่งข้อมูลไปเกลาภาษาด้วย AI ตามแนวทางข้อ ๒",
+                detail: combinedReasons.join(" | "),
+              },
+            ]
+          : []),
+      ],
+    }));
+    return {
+      stages: blockedStages,
+      modeUsed: "rule_free",
+      aiCallStatus: "blocked_pii",
+      notices,
+    };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 55_000);
@@ -702,11 +838,11 @@ async function polishWithFreeAi(params: {
       },
       body: JSON.stringify({
         model,
-        temperature: 0.2,
+        temperature: 0.15,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: maskedInput },
+          { role: "system", content: SHARED_POLISHING_SYSTEM_PROMPT },
+          { role: "user", content: payloadGate.maskedText },
         ],
       }),
       signal: controller.signal,
@@ -738,23 +874,84 @@ async function polishWithFreeAi(params: {
     const byType = new Map<string, string>();
     for (const s of parsed?.stages || []) {
       if (s?.blockType && typeof s?.content === "string" && s.content.trim()) {
-        byType.set(s.blockType, restorePseudonyms(s.content.trim(), mapping));
+        byType.set(s.blockType, s.content.trim());
       }
     }
 
+    const caseKind = detectCaseKind(caseData);
+    let anyAccepted = false;
+    let anyRejected = false;
+
     const polished: SynthesizedStageOutput[] = baseStages.map((base) => {
-      const nextContent = toThaiDigits(byType.get(base.blockType) || base.content);
-      const toneWarnings = proofreadText(nextContent)
-        .issues.filter((i) => i.type === "judicial_tone")
+      if (base.blockType === "verdict") {
+        return { ...base, aiCallStatus: "not_applicable" };
+      }
+
+      const aiMaskedCandidate = byType.get(base.blockType);
+      if (!aiMaskedCandidate) {
+        return { ...base, aiCallStatus: "not_applicable" };
+      }
+
+      const quoteMap = quoteMapsByStage.get(base.blockType) || [];
+      const quoteRestore = restoreVerbatimQuotes(aiMaskedCandidate, quoteMap);
+      const restoredCandidate = toThaiDigits(restorePseudonyms(quoteRestore.text, payloadGate.mapping));
+
+      const integrity = verifyPolishedTextIntegrity(base.content, restoredCandidate, {
+        quoteTokens: quoteRestore.missingTokens.length > 0 ? quoteRestore.missingTokens : [],
+      });
+
+      if (quoteRestore.missingTokens.length > 0 || !integrity.accepted) {
+        anyRejected = true;
+        const rejectReasons = [
+          ...(quoteRestore.missingTokens.length > 0
+            ? [`คำตอบ AI ลบหรือแก้ไขข้อความตัวบทคัดตรง (${quoteRestore.missingTokens.join(", ")})`]
+            : []),
+          ...integrity.reasons,
+        ];
+        notices.push(`คงร่างเดิมส่วน "${base.title}": ${rejectReasons.join("; ")}`);
+        return {
+          ...base,
+          aiCallStatus: "rejected_by_guard",
+          reviewNotes: [
+            ...base.reviewNotes,
+            {
+              id: makeNoteId(base.blockType, base.reviewNotes.length + 1),
+              severity: "warning",
+              category: "ai_diff_rejected",
+              blockType: base.blockType,
+              title: "ปฏิเสธข้อความเกลาภาษาจาก AI เพราะเปลี่ยนสาระหรือเพิ่มข้อกฎหมาย",
+              detail: rejectReasons.join(" | "),
+              originalSnippet: base.content.slice(0, 200),
+              suggestedSnippet: restoredCandidate.slice(0, 200),
+            },
+          ],
+        };
+      }
+
+      anyAccepted = true;
+      const pr = proofreadText(restoredCandidate, { caseKind });
+      const toneWarnings = pr.issues
+        .filter((i) => i.type === "judicial_tone")
         .map((i) => `"${i.found}" → ${i.suggestion}`);
+      const styleWarnings = pr.issues
+        .filter((i) => i.type === "style_wordiness" || i.type === "party_term_mismatch")
+        .map((i) => `"${i.found}" → ${i.suggestion}`);
+
       return {
         ...base,
-        content: nextContent,
+        content: restoredCandidate,
         toneWarnings,
+        styleWarnings,
+        aiCallStatus: "applied",
       };
     });
 
-    return { stages: polished, modeUsed: mode };
+    return {
+      stages: polished,
+      modeUsed: anyAccepted ? mode : "rule_free",
+      aiCallStatus: anyAccepted ? "applied" : anyRejected ? "rejected_by_guard" : "not_applicable",
+      notices,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -769,26 +966,37 @@ export async function synthesizeGrievanceDecision(
 
   let finalStages = deterministic.stages;
   let modeUsed: SynthesisMode = "rule_free";
+  let aiCallStatus: SynthesizeGrievanceResult["aiCallStatus"] = "not_applicable";
   let fallbackNotice: string | undefined;
+  const aiGuardNotices: string[] = [];
 
   if (mode === "gemini_free" || mode === "ollama_free") {
     try {
       const polished = await polishWithFreeAi({
         caseData,
         baseStages: deterministic.stages,
-        matchedDoctrines: deterministic.matchedDoctrines,
         options,
       });
       finalStages = polished.stages;
       modeUsed = polished.modeUsed;
+      aiCallStatus = polished.aiCallStatus;
+      aiGuardNotices.push(...polished.notices);
+      if (polished.aiCallStatus === "blocked_pii" || polished.aiCallStatus === "rejected_by_guard") {
+        fallbackNotice = polished.notices.join(" · ");
+      }
     } catch (err) {
       fallbackNotice = `${err instanceof Error ? err.message : "เกลาด้วย AI ฟรีไม่สำเร็จ"} — ระบบใช้ผลสังเคราะห์จากฐานคิดเชิงลึก 0 บาทออฟไลน์ให้แทนเรียบร้อยแล้ว`;
-      finalStages = deterministic.stages;
+      finalStages = deterministic.stages.map((s) => ({ ...s, aiCallStatus: "failed" as const }));
       modeUsed = "rule_free";
+      aiCallStatus = "failed";
+      aiGuardNotices.push(fallbackNotice);
     }
   }
 
   const toneWarningCount = finalStages.reduce((sum, s) => sum + s.toneWarnings.length, 0);
+  const styleWarningCount = finalStages.reduce((sum, s) => sum + s.styleWarnings.length, 0);
+  const allReviewNotes = finalStages.flatMap((s) => s.reviewNotes);
+
   const summary: SynthesisSummaryMetadata = {
     mode: modeUsed,
     verdictDirection: options.verdictDirection,
@@ -797,10 +1005,20 @@ export async function synthesizeGrievanceDecision(
       code: d.code,
       title: d.shortTitle || d.title,
     })),
-    admissibilityStatus: deterministic.admissibility.status,
-    dayDelta: deterministic.admissibility.dayDelta,
+    admissibilityStatus: deterministic.timeliness.status,
+    dayDelta: deterministic.timeliness.dayDelta,
     gaps: deterministic.gaps,
     toneWarningCount,
+    styleWarningCount,
+    reviewNotes: allReviewNotes,
+    statuteCitations: deterministic.allCitations.map((c) => ({
+      citationKey: c.citationKey,
+      actTitle: c.actTitle,
+      sectionLabel: c.sectionLabel,
+      source: c.source,
+      verificationLevel: c.verificationLevel,
+    })),
+    aiGuardNotices: aiGuardNotices.length ? aiGuardNotices : undefined,
     customGuidance: (options.customGuidance || "").trim() || undefined,
     generatedBy: options.actorName || "แอดมิน / กรรมการ ก.พ.ค.ตร.",
     generatedAt: new Date().toISOString(),
@@ -809,7 +1027,9 @@ export async function synthesizeGrievanceDecision(
   return {
     stages: finalStages,
     summary,
+    timeliness: deterministic.timeliness,
     modeUsed,
+    aiCallStatus,
     fallbackNotice,
   };
 }

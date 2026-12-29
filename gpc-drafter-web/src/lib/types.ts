@@ -170,9 +170,20 @@ export interface NumericAuditItem {
   verified: boolean;
 }
 
+export type DecisionCaseKind = "grievance" | "appeal";
+
 export interface ProofreadIssue {
-  type: "sara_am" | "typo" | "duplicate" | "digits" | "orthography" | "ocr_noise" | "judicial_tone";
-  severity: "critical" | "warning";
+  type:
+    | "sara_am"
+    | "typo"
+    | "duplicate"
+    | "digits"
+    | "orthography"
+    | "ocr_noise"
+    | "judicial_tone"
+    | "style_wordiness"
+    | "party_term_mismatch";
+  severity: "critical" | "warning" | "info";
   found: string;
   suggestion: string;
   reason: string;
@@ -230,6 +241,7 @@ export interface DraftBlock {
   isLocked: boolean;
   /** True when system suggested a procedural transition that must be confirmed by officer before Word export (GPC-13) */
   pendingConfirmation?: boolean;
+  reviewStatus?: "unreviewed" | "reviewed";
   /** Previous content preserved when a block is replaced after explicit unlock (GPC-04) */
   previousContent?: string;
   previousUpdatedAt?: string;
@@ -250,6 +262,7 @@ export interface ExportHistoryEntry {
 export interface IntakeCase {
   id: string;
   version: number;
+  caseKind?: DecisionCaseKind;
   title: string;
   petitionerName: string;
   petitionerPosition: string;

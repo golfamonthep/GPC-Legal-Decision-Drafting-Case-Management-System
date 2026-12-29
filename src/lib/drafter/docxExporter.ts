@@ -18,10 +18,12 @@ import {
   VerticalAlign,
   WidthType,
 } from "docx";
+import { INTERNAL_MARKER_REGEX } from "../../../shared/gpc-drafting-policy.mjs";
 import { assembleFullPreviewModel } from "./draftComposer";
 import { toThaiDigits } from "./proofreader";
+import { checkDecisionStructure, lintStatuteCitations } from "./statuteRegistry";
 import { upgradeDocxBufferToNativeThai } from "../export/thaiDocxPolish";
-import type { IntakeCase } from "./types";
+import type { ExportMode, IntakeCase } from "./types";
 
 const FONT_NAME = "TH SarabunPSK";
 const CM = 567; // 1 cm = ~567 twips
@@ -101,6 +103,102 @@ export interface DocxBuildOptions {
   garudaPath?: string;
   requireGaruda?: boolean;
   strictCommitteeCount?: boolean;
+  exportMode?: ExportMode;
+  includeDraftStatusBanner?: boolean;
+}
+
+export interface ExportValidationResult {
+  canExport: boolean;
+  exportMode: ExportMode;
+  blockers: string[];
+  warnings: string[];
+}
+
+/**
+ * Validates a case before exporting Word (.docx).
+ * - `working_draft`: allowed for continued review; reports all warnings without silently omitting items.
+ * - `signing_ready`: enforces strict server-side checks (no unreviewed blocks, no pending confirmations,
+ *   no internal bracket markers, no unresolved statute citations, no missing statutory elements or party mix-ups).
+ */
+export function validateDecisionForExport(
+  caseData: IntakeCase,
+  exportMode: ExportMode = "working_draft",
+): ExportValidationResult {
+  const blockers: string[] = [];
+  const warnings: string[] = [];
+  const blocks = caseData.draftBlocks || [];
+
+  const pendingBlocks = blocks.filter((b) => b.pendingConfirmation);
+  if (pendingBlocks.length > 0) {
+    const msg = `มีข้อความเชื่อมกระบวนพิจารณาที่ยังไม่ยืนยัน ${toThaiDigits(String(pendingBlocks.length))} รายการ (${pendingBlocks.map((b) => b.title).join(", ")})`;
+    if (exportMode === "signing_ready") blockers.push(msg);
+    else warnings.push(msg);
+  }
+
+  const unreviewedBlocks = blocks.filter((b) => b.reviewStatus === "unreviewed");
+  if (unreviewedBlocks.length > 0) {
+    const msg = `มีบล็อกที่ยังไม่ผ่านการตรวจรับรองโดยผู้รับผิดชอบ ${toThaiDigits(String(unreviewedBlocks.length))} ส่วน (${unreviewedBlocks.map((b) => b.title).join(", ")})`;
+    if (exportMode === "signing_ready") blockers.push(msg);
+    else warnings.push(msg);
+  }
+
+  for (const blk of blocks) {
+    const markerRe = new RegExp(INTERNAL_MARKER_REGEX.source, "g");
+    const markers = Array.from((blk.content || "").matchAll(markerRe), (m) => m[0]);
+    if (markers.length > 0) {
+      const msg = `พบข้อความรอตรวจภายในในส่วน "${blk.title}": ${markers[0]}`;
+      if (exportMode === "signing_ready") blockers.push(msg);
+      else warnings.push(msg);
+    }
+
+    const citeIssues = lintStatuteCitations(blk.content || "");
+    if (citeIssues.length > 0) {
+      const msg = `ส่วน "${blk.title}" มีการอ้างข้อกฎหมายที่ยังไม่พบในคลัง: ${citeIssues.map((c) => c.raw).join(", ")}`;
+      if (exportMode === "signing_ready") blockers.push(msg);
+      else warnings.push(msg);
+    }
+
+    const blockerNotes = (blk.reviewNotes || []).filter((n) => n.severity === "blocker");
+    if (blockerNotes.length > 0 && blk.reviewStatus !== "reviewed") {
+      const msg = `ส่วน "${blk.title}" มีประเด็นรอตรวจสำคัญค้างอยู่: ${blockerNotes.map((n) => n.title).join("; ")}`;
+      if (exportMode === "signing_ready") blockers.push(msg);
+      else warnings.push(msg);
+    }
+  }
+
+  const structure = checkDecisionStructure(caseData);
+  if (structure.missingRequired.length > 0) {
+    const msg = `องค์ประกอบขั้นต่ำตาม${structure.ruleRef} ยังไม่ครบ: ${structure.missingRequired.join(", ")}`;
+    if (exportMode === "signing_ready") blockers.push(msg);
+    else warnings.push(msg);
+  }
+  if (structure.wrongPartyTermHits.length > 0) {
+    const msg = `พบคำเรียกคู่กรณีไม่ตรงประเภทเรื่อง (${structure.wrongPartyTermHits.join(", ")})`;
+    if (exportMode === "signing_ready") blockers.push(msg);
+    else warnings.push(msg);
+  }
+
+  if (!(caseData.meetingNo || "").trim() || !(caseData.meetingDateText || "").trim()) {
+    const msg = "ยังไม่ได้ระบุครั้งที่ประชุมและวันที่ประชุม ก.พ.ค.ตร. ในหัวเรื่องสำนวน";
+    if (exportMode === "signing_ready") blockers.push(msg);
+    else warnings.push(msg);
+  }
+
+  return {
+    canExport: exportMode === "working_draft" || blockers.length === 0,
+    exportMode,
+    blockers,
+    warnings,
+  };
+}
+
+export class ExportBlockedError extends Error {
+  blockers: string[];
+  code = "EXPORT_SIGNING_BLOCKED";
+  constructor(blockers: string[]) {
+    super(`ยังไม่สามารถส่งออกฉบับเสนอลงนามได้ เนื่องจากมีรายการค้างตรวจ ${toThaiDigits(String(blockers.length))} รายการ`);
+    this.blockers = blockers;
+  }
 }
 
 export async function buildOfficialDecisionDocxBuffer(
@@ -111,11 +209,18 @@ export async function buildOfficialDecisionDocxBuffer(
   filename: string;
   skippedPendingBlocks: number;
   warnings: string[];
+  exportMode: ExportMode;
 }> {
+  const exportMode: ExportMode = options.exportMode || "working_draft";
+  const validation = validateDecisionForExport(caseData, exportMode);
+  if (!validation.canExport) {
+    throw new ExportBlockedError(validation.blockers);
+  }
+
   const model = assembleFullPreviewModel(caseData);
   const hdr = model.header;
   const closing = model.closingSkeleton;
-  const warnings: string[] = [];
+  const warnings: string[] = [...validation.warnings];
 
   // GPC-23: Verify required official Garuda emblem asset before exporting
   const [garudaBuf, circleBuf, braceBuf] = await Promise.all([
@@ -468,6 +573,40 @@ export async function buildOfficialDecisionDocxBuffer(
     ),
   });
 
+  const extraClosingParagraphs: Paragraph[] = [];
+  if (closing.unableToSignNote) {
+    extraClosingParagraphs.push(
+      makeBodyParagraph(`หมายเหตุ (ข้อ ๑๘ วรรคสาม / ข้อ ๕๒ วรรคสาม): ${closing.unableToSignNote}`, {
+        beforePt: 10,
+        afterPt: 6,
+      }),
+    );
+  }
+  for (const op of closing.dissentingOpinions || []) {
+    extraClosingParagraphs.push(
+      makeBodyParagraph(`ความเห็นแย้งของ ${op.memberName}: ${op.text}`, {
+        beforePt: 8,
+        afterPt: 6,
+      }),
+    );
+  }
+
+  const draftStatusParagraphs: Paragraph[] =
+    exportMode === "working_draft" && options.includeDraftStatusBanner
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 100 },
+            children: [
+              makeRun("— ฉบับร่างเพื่อตรวจทาน (ยังมิใช่ฉบับเสนอลงนาม) —", {
+                sizePt: 14,
+                italics: true,
+              }),
+            ],
+          }),
+        ]
+      : [];
+
   const doc = new Document({
     styles: {
       default: {
@@ -529,6 +668,7 @@ export async function buildOfficialDecisionDocxBuffer(
           first: new Header({ children: [new Paragraph({ children: [] })] }),
         },
         children: [
+          ...draftStatusParagraphs,
           topTable,
           new Paragraph({
             alignment: AlignmentType.CENTER,
@@ -561,6 +701,7 @@ export async function buildOfficialDecisionDocxBuffer(
           ...decisionStageParagraphs,
           makeBodyParagraph(closing.courtRight, { beforePt: 4, afterPt: 18 }),
           sigTable,
+          ...extraClosingParagraphs,
         ],
       },
     ],
@@ -575,6 +716,7 @@ export async function buildOfficialDecisionDocxBuffer(
       .slice(0, 48) || caseData.id;
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-  const filename = `ร่างคำวินิจฉัย_${safeName}_${stamp}.docx`;
-  return { buffer, filename, skippedPendingBlocks, warnings };
+  const prefixLabel = exportMode === "signing_ready" ? "คำวินิจฉัย_เสนอลงนาม" : "ร่างคำวินิจฉัย";
+  const filename = `${prefixLabel}_${safeName}_${stamp}.docx`;
+  return { buffer, filename, skippedPendingBlocks, warnings, exportMode };
 }

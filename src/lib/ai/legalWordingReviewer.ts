@@ -2,6 +2,7 @@ import prisma from '@/lib/db';
 import { searchChunks } from '@/lib/rag/retrieval/searchChunks';
 import { auditLog } from '@/lib/audit';
 import { createAiHarness, pseudonymizeText } from '../../../shared/ai-harness.mjs';
+import { SHARED_AI_STYLE_POLICY_PROMPT } from '../../../shared/gpc-drafting-policy.mjs';
 import {
   assertChunkRevisionUnchanged,
   assertDraftRevisionUnchanged,
@@ -133,7 +134,8 @@ CRITICAL RULES:
 1. You are NOT deciding the case. You are NOT changing facts. You are NOT changing the legal outcome.
 2. You MUST preserve names, ranks, dates, case numbers, order numbers, and legal references unless the user explicitly edits them or they contain obvious typos.
 3. You must not change "ฟังขึ้น" to "ฟังไม่ขึ้น" or vice-versa. Do not change the conclusion.
-4. If a sentence is legally risky because it overstates facts or evidence, or uses non-neutral, personal-opinion, colloquial, adversarial, or accusatory language unsuitable for a judicial/quasi-judicial decision (such as "ด่างพร้อย", "หักล้างได้ดังนี้", "หักล้างข้อต่อสู้", "โดยอำเภอใจ", "เอื้อประโยชน์แก่พวกพ้อง", "ข้ออ้างลอย ๆ", "ละเลยอย่างสิ้นเชิง", "ไม่นำพา", "แต่กลับ", "ที่สำคัญยิ่ง"), flag it explicitly and rewrite it into calm, neutral, dignified Thai administrative-court / ก.พ.ค.ตร. wording without accusing any party (e.g., "ไม่ปรากฏประวัติการกระทำผิดทางวินัย", "สำหรับกรณีที่... ชี้แจงว่า ... นั้น เห็นว่า ...", "ยังไม่ปรากฏเหตุผลและความจำเป็นอันสมควร", "ยังมิได้นำมาพิจารณาประกอบอย่างครบถ้วน").
+4. Flag wording that overstates facts or evidence, uses redundant connectors/translationese, mixes up grievance/appeal terminology, or uses non-neutral/accusatory language — NEVER label text as "AI-written" and NEVER modify verbatim statutory quotes, testimony, or original orders automatically. Follow the shared GPC drafting policy:
+${SHARED_AI_STYLE_POLICY_PROMPT}
 5. All suggestions are drafts for human legal review.
 6. Do not invent facts, laws, cases, dates, ranks, names, or decision results.
 7. Do not use general model knowledge for legal authority. If no source supports a legal wording, say that source support is insufficient.

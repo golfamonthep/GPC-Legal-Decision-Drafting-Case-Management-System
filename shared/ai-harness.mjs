@@ -1,6 +1,10 @@
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
+import {
+  isLikelyThaiPersonNameMatch,
+  THAI_PERSON_NAME_REGEX,
+} from './gpc-drafting-policy.mjs';
 
 const DEFAULTS = Object.freeze({
   provider: 'deepseek',
@@ -112,40 +116,63 @@ export function getAiHarnessStatus(env = process.env) {
 }
 
 function collectDetectedIdentifiers(text) {
-  const patterns = [
-    /(?<!\d)(?:\d[\s-]?){12}\d(?!\d)/g,
-    /(?:\+66|0)\d(?:[\s-]?\d){7,9}(?!\d)/g,
+  const idPatterns = [
+    /(?<![0-9๐-๙])(?:[0-9๐-๙][\s-]?){12}[0-9๐-๙](?![0-9๐-๙])/g,
+    /(?:\+66|0|๐)[0-9๐-๙](?:[\s-]?[0-9๐-๙]){7,9}(?![0-9๐-๙])/g,
     /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
   ];
-  return patterns.flatMap(pattern => Array.from(text.matchAll(pattern), match => match[0]));
+  const detected = idPatterns.flatMap(pattern =>
+    Array.from(text.matchAll(pattern), match => ({kind: 'ID', value: match[0]})),
+  );
+
+  // Also redact third-party Thai person names (witnesses, officers, civilians) detected by rank/title
+  const personRe = new RegExp(THAI_PERSON_NAME_REGEX.source, 'g');
+  for (const match of text.matchAll(personRe)) {
+    const full = match[0].trim();
+    if (!isLikelyThaiPersonNameMatch(full)) continue;
+    detected.push({kind: 'PERSON', value: full});
+  }
+  return detected;
 }
 
 function buildMapping(text, sensitiveValues) {
   const counters = {PERSON: 0, CASE: 0, ID: 0};
   const seen = new Set();
-  const entries = [];
+  const explicitEntries = [];
   for (const item of sensitiveValues || []) {
     const kind = ['PERSON', 'CASE', 'ID'].includes(item?.kind) ? item.kind : 'ID';
     const value = typeof item?.value === 'string' ? item.value.trim() : '';
     if (value && text.includes(value) && !seen.has(value)) {
       seen.add(value);
-      entries.push({kind, value});
+      explicitEntries.push({kind, value});
     }
   }
-  for (const value of collectDetectedIdentifiers(text)) {
+  // Preserve longest-first token ordering among caller-provided explicit values, then append auto-detected PII
+  explicitEntries.sort((a, b) => b.value.length - a.value.length);
+
+  const detectedEntries = [];
+  for (const item of collectDetectedIdentifiers(text)) {
+    const value = item?.value?.trim() || '';
     if (value && !seen.has(value)) {
       seen.add(value);
-      entries.push({kind: 'ID', value});
+      detectedEntries.push({kind: item.kind || 'ID', value});
     }
   }
-  entries.sort((a, b) => b.value.length - a.value.length);
-  return entries.map(({kind, value}) => ({kind, value, token: `[[${kind}_${++counters[kind]}]]`}));
+  detectedEntries.sort((a, b) => b.value.length - a.value.length);
+
+  return [...explicitEntries, ...detectedEntries].map(({kind, value}) => ({
+    kind,
+    value,
+    token: `[[${kind}_${++counters[kind]}]]`,
+  }));
 }
 
 function replaceWithTokens(text, mapping) {
   let output = text;
-  for (const item of mapping) output = output.split(item.value).join(item.token);
-  for (const item of mapping) {
+  // Sort longest-first only during replacement to prevent partial-substring collisions
+  const byLongest = [...mapping].sort((a, b) => b.value.length - a.value.length);
+  for (const item of byLongest) output = output.split(item.value).join(item.token);
+  for (const item of byLongest) {
     if (output.includes(item.value)) throw new AiHarnessError('AI_PSEUDONYM_ERROR', 400);
   }
   return output;

@@ -1370,7 +1370,7 @@ export default function DrafterWorkspace({
     await patchCase({ action: "reorder_blocks", blockIds: arr.map((b) => b.id) });
   }
 
-  async function executeExportDocx(alerts: number) {
+  async function executeExportDocx(alerts: number, exportMode: "working_draft" | "signing_ready" = "working_draft") {
     if (!activeCaseId || !bundle) return;
     try {
       let res: Response;
@@ -1383,14 +1383,24 @@ export default function DrafterWorkspace({
         res = await fetch("/api/drafter/export-docx", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ caseData: compactCase }),
+          body: JSON.stringify({
+            caseData: compactCase,
+            exportMode,
+            includeDraftStatusBanner: exportMode === "working_draft",
+          }),
         });
       } else {
-        res = await fetch(`/api/drafter/cases/${activeCaseId}/export-docx`);
+        const qs = new URLSearchParams({ mode: exportMode });
+        if (exportMode === "working_draft") qs.set("banner", "1");
+        res = await fetch(`/api/drafter/cases/${activeCaseId}/export-docx?${qs.toString()}`);
       }
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `ส่งออก Word ไม่สำเร็จ (HTTP ${res.status})`);
+        const blockerText =
+          Array.isArray(errData.blockers) && errData.blockers.length > 0
+            ? ` — ${errData.blockers.slice(0, 3).join(" | ")}`
+            : "";
+        throw new Error((errData.error || `ส่งออก Word ไม่สำเร็จ (HTTP ${res.status})`) + blockerText);
       }
       const blob = await res.blob();
       const cd = res.headers.get("Content-Disposition") || "";
@@ -3659,6 +3669,8 @@ export default function DrafterWorkspace({
                                       ocr_noise: "อักขระปน OCR",
                                       typo: "คำสะกดผิด",
                                       judicial_tone: "ถ้อยคำทางศาล/ความเป็นกลาง",
+                                      style_wordiness: "สำนวนทางปกครอง/คำฟุ่มเฟือย",
+                                      party_term_mismatch: "คำเรียกคู่กรณีไม่ตรงประเภทเรื่อง",
                                       sara_am: "สระอำแยกส่วน",
                                       duplicate: "คำซ้ำ",
                                       digits: "เลขอารบิก",
@@ -3724,10 +3736,19 @@ export default function DrafterWorkspace({
                       <button
                         type="button"
                         onClick={handleExportDocx}
+                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-50 inline-flex items-center gap-1.5"
+                      >
+                        <FileText className="h-4 w-4 text-[#991b1b]" />
+                        ส่งออกฉบับร่าง (.docx)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void executeExportDocx(0, "signing_ready")}
+                        title="ตรวจฝั่งเซิร์ฟเวอร์ครบทุกเงื่อนไขก่อนออกฉบับเสนอลงนาม"
                         className="exec-red-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
                       >
                         <FileText className="h-4 w-4" />
-                        ดาวน์โหลด Word (.docx)
+                        ฉบับเสนอลงนาม (.docx)
                       </button>
                     </div>
                   </div>

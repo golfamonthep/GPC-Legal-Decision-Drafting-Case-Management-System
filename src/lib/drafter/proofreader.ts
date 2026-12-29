@@ -1,5 +1,11 @@
+import {
+  DECISION_ELEMENTS,
+  JUDICIAL_TONE_RULES as POLICY_JUDICIAL_TONE_RULES,
+  STYLE_WORDINESS_RULES as POLICY_STYLE_WORDINESS_RULES,
+} from "../../../shared/gpc-drafting-policy.mjs";
 import type {
   CrossDocDiscrepancy,
+  DecisionCaseKind,
   IntakeDocument,
   IntakePageRecord,
   NumericAuditItem,
@@ -89,88 +95,15 @@ export const LEGAL_TYPO_RULES: Array<[string, string, string]> = [
 ];
 
 /**
- * Advisory judicial-tone rules for ก.พ.ค.ตร. decision drafting:
- * Flags colloquial, personal-opinion, adversarial, or accusatory wording so legal officers
- * can replace them with dignified, neutral administrative-court language without altering
- * verbatim OCR quotes automatically.
+ * Advisory judicial-tone rules (sourced from shared/gpc-drafting-policy.mjs).
  */
-export const JUDICIAL_TONE_RULES: Array<[string, string, string]> = [
-  [
-    "ด่างพร้อย",
-    "ไม่ปรากฏประวัติการกระทำผิดทางวินัยหรือข้อบกพร่องในการปฏิบัติหน้าที่",
-    "ถ้อยคำไม่เป็นทางการ ไม่เหมาะกับสำนวนคำวินิจฉัยทางศาล ควรระบุข้อเท็จจริงทางราชการโดยตรง",
-  ],
-  [
-    "หักล้างได้ดังนี้",
-    "เมื่อพิจารณาแล้วเห็นว่า (หรือนำความอธิบายเหตุผลโดยตรง)",
-    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้การอธิบายเหตุผลตามข้อเท็จจริงและข้อกฎหมายอย่างเป็นกลาง",
-  ],
-  [
-    "หักล้างข้อต่อสู้",
-    "พิจารณาอธิบายเหตุผลประกอบข้อชี้แจง",
-    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
-  ],
-  [
-    "หักล้างข้อกล่าวอ้าง",
-    "พิจารณาอธิบายเหตุผลประกอบข้อกล่าวอ้าง",
-    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
-  ],
-  [
-    "วินิจฉัยหักล้าง",
-    "พิจารณาวินิจฉัย",
-    "หลีกเลี่ยงคำเชิงโต้แย้งในคำวินิจฉัย ใช้ถ้อยคำราชการที่เป็นกลางทางศาล",
-  ],
-  [
-    "โดยอำเภอใจ",
-    "โดยมิได้คำนึงถึงหลักเกณฑ์และเหตุผลอันสมควรตามกฎหมาย",
-    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุความไม่สอดคล้องกับหลักเกณฑ์อย่างเป็นกลาง",
-  ],
-  [
-    "ตามอำเภอใจ",
-    "โดยมิได้คำนึงถึงหลักเกณฑ์และเหตุผลอันสมควรตามกฎหมาย",
-    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุความไม่สอดคล้องกับหลักเกณฑ์อย่างเป็นกลาง",
-  ],
-  [
-    "โดยพลการ",
-    "โดยมิได้เป็นไปตามหลักเกณฑ์และขั้นตอนที่กฎหมายกำหนด",
-    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือกล่าวหาฝ่ายใด ควรระบุข้อเท็จจริงและข้อกฎหมายอย่างเป็นกลาง",
-  ],
-  [
-    "เอื้อประโยชน์แก่พวกพ้อง",
-    "ไม่สอดคล้องกับหลักความเสมอภาคและระบบคุณธรรม",
-    "หลีกเลี่ยงถ้อยคำเชิงกล่าวหาที่เกินข้อเท็จจริงและพยานหลักฐานในสำนวน",
-  ],
-  [
-    "ข้ออ้างเพียงลอย ๆ",
-    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
-    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
-  ],
-  [
-    "ข้ออ้างลอย ๆ",
-    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
-    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
-  ],
-  [
-    "ข้ออ้างลอยๆ",
-    "ข้อกล่าวอ้างที่มิได้มีพยานหลักฐานยืนยัน",
-    "ใช้ถ้อยคำทางศาลที่เป็นกลางและอ้างอิงน้ำหนักพยานหลักฐานโดยตรง",
-  ],
-  [
-    "เพิกเฉยละเลย",
-    "ยังมิได้นำมาพิจารณาประกอบตามหลักเกณฑ์",
-    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือแสดงความเห็นส่วนตัวในคำวินิจฉัย",
-  ],
-  [
-    "ไม่นำพา",
-    "ยังมิได้คำนึงถึงหลักเกณฑ์ดังกล่าวอย่างครบถ้วน",
-    "หลีกเลี่ยงถ้อยคำเชิงตำหนิหรือไม่เป็นทางการในคำวินิจฉัยทางศาล",
-  ],
-  [
-    "สะท้อนให้เห็นเป็นประจักษ์",
-    "แสดงให้เห็นว่า",
-    "ปรับระดับภาษาให้สุขุมเป็นกลางตามแบบแผนคำวินิจฉัยทางศาล",
-  ],
-];
+export const JUDICIAL_TONE_RULES: Array<[string, string, string]> = POLICY_JUDICIAL_TONE_RULES;
+
+/**
+ * Advisory administrative-decision style rules (sourced from shared/gpc-drafting-policy.mjs).
+ * Preserves necessary Thai connectors such as standalone "อย่างไรก็ตาม" or "กล่าวคือ".
+ */
+export const STYLE_WORDINESS_RULES: Array<[string, string, string]> = POLICY_STYLE_WORDINESS_RULES;
 
 export function toThaiDigits(text: string): string {
   return String(text || "").replace(/[0-9]/g, (d) => THAI_DIGITS[Number(d)] || d);
@@ -431,7 +364,25 @@ const THAI_WORD_DUP_RE = /([\u0e01-\u0e4e]{2,15})\s+\1(?=\s|$|[.,)])/g;
 // GPC-11: Standalone Arabic numbers only — never touches digits embedded inside Latin codes like "A123B" or "ID99"
 const STANDALONE_ARABIC_RE = /(?<![A-Za-z0-9])[0-9]+(?:[./,-][0-9]+)*(?![A-Za-z0-9])/g;
 
-export function proofreadText(text: string): {
+function buildQuotedRanges(text: string): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  const re = /(?:“[^”]+”|"[^"]+")/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    ranges.push([m.index, m.index + m[0].length]);
+  }
+  return ranges;
+}
+
+function isInsideRanges(idx: number, len: number, ranges: Array<[number, number]>): boolean {
+  const end = idx + len;
+  return ranges.some(([a, b]) => idx >= a && end <= b);
+}
+
+export function proofreadText(
+  text: string,
+  options?: { caseKind?: DecisionCaseKind },
+): {
   issues: ProofreadIssue[];
   summary: {
     total: number;
@@ -443,6 +394,8 @@ export function proofreadText(text: string): {
     digits: number;
     duplicate: number;
     judicial_tone: number;
+    style_wordiness: number;
+    party_term_mismatch: number;
   };
 } {
   const issues: ProofreadIssue[] = [];
@@ -459,9 +412,12 @@ export function proofreadText(text: string): {
         digits: 0,
         duplicate: 0,
         judicial_tone: 0,
+        style_wordiness: 0,
+        party_term_mismatch: 0,
       },
     };
   }
+  const quotedRanges = buildQuotedRanges(text);
 
   // 1. Decomposed sara-am
   const saraRe = /[^\s]{0,12}\u0e4d[\u0e48-\u0e4b]?\u0e32[^\s]{0,12}/g;
@@ -597,7 +553,7 @@ export function proofreadText(text: string): {
     }
   }
 
-  // 2b. Judicial neutrality & court-grade tone advisory checks
+  // 2b. Judicial neutrality & court-grade tone advisory checks (skip verbatim quotes)
   const seenToneSpans = new Set<string>();
   for (const [phrase, suggestion, reason] of JUDICIAL_TONE_RULES) {
     let start = 0;
@@ -605,7 +561,7 @@ export function proofreadText(text: string): {
       const idx = text.indexOf(phrase, start);
       if (idx === -1) break;
       const key = `${idx}:${idx + phrase.length}`;
-      if (!seenToneSpans.has(key)) {
+      if (!seenToneSpans.has(key) && !isInsideRanges(idx, phrase.length, quotedRanges)) {
         seenToneSpans.add(key);
         issues.push({
           type: "judicial_tone",
@@ -618,6 +574,74 @@ export function proofreadText(text: string): {
         });
       }
       start = idx + phrase.length;
+    }
+  }
+
+  // 2c. Administrative-decision style & redundant connector advisory checks (skip verbatim quotes & overlaps)
+  const seenStyleRanges: Array<[number, number]> = [];
+  const sortedStyleRules = [...STYLE_WORDINESS_RULES].sort((a, b) => b[0].length - a[0].length);
+  for (const [phrase, suggestion, reason] of sortedStyleRules) {
+    let start = 0;
+    while (true) {
+      const idx = text.indexOf(phrase, start);
+      if (idx === -1) break;
+      const end = idx + phrase.length;
+      const overlaps = seenStyleRanges.some(([a, b]) => idx < b && end > a);
+      if (!overlaps && !isInsideRanges(idx, phrase.length, quotedRanges)) {
+        seenStyleRanges.push([idx, end]);
+        issues.push({
+          type: "style_wordiness",
+          severity: "info",
+          found: phrase,
+          suggestion,
+          reason,
+          offset: idx,
+          context: text.slice(Math.max(0, idx - 22), Math.min(text.length, end + 22)),
+        });
+      }
+      start = end;
+    }
+  }
+
+  // 2d. Em-dash / Markdown / bullet formatting check outside verbatim quotes
+  const fmtRe = /(?:^|\n)\s*(?:[-•*]\s+|#{1,3}\s+)|\*\*[^*\n]{2,60}\*\*|\s—\s/g;
+  for (const m of text.matchAll(fmtRe)) {
+    const idx = m.index ?? 0;
+    const raw = m[0];
+    if (isInsideRanges(idx, raw.length, quotedRanges)) continue;
+    issues.push({
+      type: "style_wordiness",
+      severity: "info",
+      found: raw.trim(),
+      suggestion: "ปรับเป็นความเรียงย่อหน้าเต็มตามแบบแผนคำวินิจฉัยทางปกครอง",
+      reason: "พบสัญลักษณ์รายการ หัวข้อ Markdown หรือเส้นขีดยาว (—) ซึ่งไม่เหมาะกับความเรียงคำวินิจฉัย",
+      offset: idx,
+      context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + raw.length + 22)),
+    });
+  }
+
+  // 2e. Grievance vs Appeal party terminology mismatch check (Rule 18 vs Rule 52)
+  if (options?.caseKind) {
+    const spec = DECISION_ELEMENTS[options.caseKind];
+    for (const wrongTerm of spec.wrongPartyTerms) {
+      let start = 0;
+      while (true) {
+        const idx = text.indexOf(wrongTerm, start);
+        if (idx === -1) break;
+        if (!isInsideRanges(idx, wrongTerm.length, quotedRanges)) {
+          const replacement = wrongTerm.includes("คู่กรณี") ? spec.respondentTerm : spec.petitionerTerm;
+          issues.push({
+            type: "party_term_mismatch",
+            severity: "warning",
+            found: wrongTerm,
+            suggestion: replacement,
+            reason: `คำเรียกคู่กรณีไม่ตรงประเภทเรื่องตาม ${spec.ruleRef}`,
+            offset: idx,
+            context: text.slice(Math.max(0, idx - 18), Math.min(text.length, idx + wrongTerm.length + 18)),
+          });
+        }
+        start = idx + wrongTerm.length;
+      }
     }
   }
 
@@ -659,10 +683,21 @@ export function proofreadText(text: string): {
   const noiseCount = issues.filter((i) => i.type === "ocr_noise").length;
   const dupCount = issues.filter((i) => i.type === "duplicate").length;
   const toneCount = issues.filter((i) => i.type === "judicial_tone").length;
+  const styleCount = issues.filter((i) => i.type === "style_wordiness").length;
+  const partyMismatchCount = issues.filter((i) => i.type === "party_term_mismatch").length;
   return {
     issues,
     summary: {
-      total: typoCount + saraCount + orthoCount + noiseCount + dupCount + toneCount + totalArabic,
+      total:
+        typoCount +
+        saraCount +
+        orthoCount +
+        noiseCount +
+        dupCount +
+        toneCount +
+        styleCount +
+        partyMismatchCount +
+        totalArabic,
       charCount: text.replace(/\s+/g, "").length,
       typo: typoCount,
       sara_am: saraCount,
@@ -671,6 +706,8 @@ export function proofreadText(text: string): {
       digits: totalArabic,
       duplicate: dupCount,
       judicial_tone: toneCount,
+      style_wordiness: styleCount,
+      party_term_mismatch: partyMismatchCount,
     },
   };
 }
