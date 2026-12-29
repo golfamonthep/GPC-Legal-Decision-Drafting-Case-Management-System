@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T03:47:21.174Z",
+  "updatedAt": "2026-12-29T03:50:22.376Z",
   "summary": {
     "total": 238,
     "complaint": 125,
@@ -7127,12 +7127,12 @@
       "redNumber": null,
       "registryRedText": null,
       "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
-      "respondentName": "ผบช.ภ.2",
-      "subject": "ไม่ได้เลื่อนระดับ รอง ผบก.\nประจำปี 2570",
+      "respondentName": "ผบช.สตม. ที่ ๑\nผบก.อก. ที่ ๒",
+      "subject": "ไม่ได้เลื่อนระดับ สว.\nประจำปี 25๖๙",
       "legalCategory": "ร้องทุกข์",
       "legalOfficerName": null,
       "committeeOwnerName": null,
-      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๒",
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง สว.ฝอ.๖ บก.อก.สตม.",
       "receivedDate": null,
       "dueDate30": null,
       "dueDate60": null,
@@ -7148,7 +7148,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-29T03:47:21.174Z",
-      "updatedAt": "2026-12-29T03:47:21.174Z"
+      "updatedAt": "2026-12-29T03:50:22.376Z"
     }
   ],
   "recentChanges": [
@@ -7156,9 +7156,9 @@
       "type": "ร้องทุกข์",
       "blackNumber": "248/70",
       "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๒",
-      "updatedAt": "2026-12-29T03:47:21.174Z"
+      "changeLabel": "อัปเดตการดำเนินการ",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง สว.ฝอ.๖ บก.อก.สตม.",
+      "updatedAt": "2026-12-29T03:50:22.376Z"
     },
     {
       "type": "ร้องทุกข์",
