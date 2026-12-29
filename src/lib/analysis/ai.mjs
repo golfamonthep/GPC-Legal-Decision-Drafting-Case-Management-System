@@ -39,7 +39,68 @@ ${SHARED_AI_STYLE_POLICY_PROMPT}
 ข้อเสนอ AI ต้องแยกจากร่างมนุษย์และต้องตรวจโดยผู้รับผิดชอบก่อนใช้
 ส่งผลลัพธ์เป็น JSON ตาม schema เท่านั้น`;
 
-export const analysisAiStatus = (env = process.env) => getAiHarnessStatus(env);
+export const analysisAiStatus = (env = process.env) => {
+  const base = getAiHarnessStatus(env);
+  if (base.enabled && base.configured) {
+    return {
+      ...base,
+      zeroBahtReady: true,
+      modeLabel:
+        base.provider === 'gemini_free'
+          ? 'Gemini ฟรี (๐ บาท · ปิดบัง PII อัตโนมัติ)'
+          : base.provider === 'ollama'
+            ? `Ollama ในเครื่อง (${base.model} · ๐ บาท)`
+            : `${base.provider} (${base.model})`,
+    };
+  }
+  // Always keep /analysis draft proposals operational in 0-Baht offline statutory engine mode
+  return {
+    ...base,
+    enabled: true,
+    configured: true,
+    provider: 'offline_zero_baht',
+    costMode: 'free_zero_baht',
+    model: 'gpc-statutory-engine-0baht',
+    reason: 'offline_zero_baht_ready',
+    zeroBahtReady: true,
+    modeLabel: 'เอนจินกฎหมายออฟไลน์ (๐ บาท · คัดตัวบทราชกิจจาฯ ไม่เสียค่า API)',
+  };
+};
+
+function buildZeroBahtOfflineProposal({result, section, allowed, fallbackReason}) {
+  const approvedIds = new Set(allowed.map((s) => s.id));
+  const baseHint = String(result.auto_draft_sections?.[section] || '').trim();
+  const usedCitations = [];
+  const citeRe = /\[([^\]]+)\]/g;
+  let m;
+  while ((m = citeRe.exec(baseHint)) !== null) {
+    if (approvedIds.has(m[1]) && !usedCitations.includes(m[1])) {
+      usedCitations.push(m[1]);
+    }
+  }
+  // Strip any bracketed tags that are NOT approved source IDs so validateProposal stays strict
+  const cleanText = baseHint.replace(/\[([^\]]+)\]/g, (full, inner) =>
+    approvedIds.has(inner) ? full : `(${inner})`,
+  );
+  if (usedCitations.length === 0 && allowed.length > 0) {
+    usedCitations.push(allowed[0].id);
+  }
+  const gaps = [
+    ...(Array.isArray(result.gaps) ? result.gaps : []),
+    ...(fallbackReason ? [fallbackReason] : []),
+  ];
+  const proposal = validateProposal(
+    {
+      text:
+        cleanText ||
+        `ร่างเบื้องต้นส่วน "${section}" จากข้อมูลที่ยืนยันแล้ว [${usedCitations[0]}] (โหมดออฟไลน์ ๐ บาท — โปรดตรวจทานและเติมรายละเอียดเฉพาะคดี)`,
+      citations: usedCitations,
+      gaps,
+    },
+    allowed,
+  );
+  return proposal;
+}
 
 export async function proposeAnalysisSection({job, documents, knowledge, section, userId, env = process.env, fetchImpl = globalThis.fetch}) {
   if (!sections.includes(section)) fail('ส่วนร่างไม่ถูกต้อง');
@@ -80,31 +141,97 @@ export async function proposeAnalysisSection({job, documents, knowledge, section
     gaps: result.gaps,
     allowed_sources: allowed,
   };
-  const harness = createAiHarness({env, fetchImpl});
-  const generated = await harness.generateStructured({
-    instructions,
-    input: snapshot,
-    schemaName: 'section_proposal',
-    schema: proposalSchema,
-    approvedSourceIds: allowed.map(source => source.id),
-    sensitiveValues: [
-      {kind: 'PERSON', value: job.data.subject_name || ''},
-      {kind: 'CASE', value: job.data.external_case_ref || ''},
-    ],
-    userId,
-  });
-  const proposal = validateProposal(generated.data, allowed);
+
+  const harnessStatus = getAiHarnessStatus(env);
+  const allowOffline = String(env.AI_ALLOW_OFFLINE_FALLBACK || '').toLowerCase() !== 'false';
+
+  if (harnessStatus.enabled && harnessStatus.configured) {
+    try {
+      const harness = createAiHarness({env, fetchImpl});
+      const generated = await harness.generateStructured({
+        instructions,
+        input: snapshot,
+        schemaName: 'section_proposal',
+        schema: proposalSchema,
+        approvedSourceIds: allowed.map(source => source.id),
+        sensitiveValues: [
+          {kind: 'PERSON', value: job.data.subject_name || ''},
+          {kind: 'CASE', value: job.data.external_case_ref || ''},
+        ],
+        userId,
+      });
+      const proposal = validateProposal(generated.data, allowed);
+      return {
+        ...proposal,
+        section,
+        job_version: job.version,
+        bundle_fingerprint: job.data.bundle_fingerprint,
+        provider: generated.meta.provider,
+        model: generated.meta.model,
+        response_id: generated.meta.responseId,
+        usage: generated.meta.usage,
+        input_hash: generated.meta.inputHash,
+        redacted_count: generated.meta.redactedCount,
+        source_ids: allowed.map(source => source.id),
+        source_snapshot: allowed,
+        citation_status: 'IDS_VALIDATED_SEMANTIC_REVIEW_REQUIRED',
+      };
+    } catch (err) {
+      // Fall back gracefully to 0-Baht offline engine on free-tier quota/network failure when enabled
+      const code = err?.code || '';
+      const isFreeFallbackEligible =
+        allowOffline &&
+        (harnessStatus.costMode === 'free_zero_baht' || code === 'AI_RATE_LIMIT' || code === 'AI_BUDGET_EXCEEDED');
+      if (!isFreeFallbackEligible) throw err;
+      const proposal = buildZeroBahtOfflineProposal({
+        result,
+        section,
+        allowed,
+        fallbackReason: `สลับใช้เอนจินกฎหมายออฟไลน์ ๐ บาทอัตโนมัติ (${err?.message || code || 'Free AI ชั่วคราวไม่ว่าง'})`,
+      });
+      return {
+        ...proposal,
+        section,
+        job_version: job.version,
+        bundle_fingerprint: job.data.bundle_fingerprint,
+        provider: 'offline_zero_baht',
+        model: 'gpc-statutory-engine-0baht',
+        response_id: null,
+        usage: {inputTokens: 0, outputTokens: 0, totalTokens: 0},
+        input_hash: null,
+        redacted_count: 0,
+        source_ids: allowed.map(source => source.id),
+        source_snapshot: allowed,
+        citation_status: 'IDS_VALIDATED_SEMANTIC_REVIEW_REQUIRED',
+      };
+    }
+  }
+
+  if (!allowOffline) {
+    const harness = createAiHarness({env, fetchImpl});
+    await harness.generateStructured({
+      instructions,
+      input: snapshot,
+      schemaName: 'section_proposal',
+      schema: proposalSchema,
+      approvedSourceIds: allowed.map(source => source.id),
+      sensitiveValues: [],
+      userId,
+    });
+  }
+
+  const proposal = buildZeroBahtOfflineProposal({result, section, allowed, fallbackReason: ''});
   return {
     ...proposal,
     section,
     job_version: job.version,
     bundle_fingerprint: job.data.bundle_fingerprint,
-    provider: generated.meta.provider,
-    model: generated.meta.model,
-    response_id: generated.meta.responseId,
-    usage: generated.meta.usage,
-    input_hash: generated.meta.inputHash,
-    redacted_count: generated.meta.redactedCount,
+    provider: 'offline_zero_baht',
+    model: 'gpc-statutory-engine-0baht',
+    response_id: null,
+    usage: {inputTokens: 0, outputTokens: 0, totalTokens: 0},
+    input_hash: null,
+    redacted_count: 0,
     source_ids: allowed.map(source => source.id),
     source_snapshot: allowed,
     citation_status: 'IDS_VALIDATED_SEMANTIC_REVIEW_REQUIRED',

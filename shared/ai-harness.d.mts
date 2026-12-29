@@ -23,7 +23,14 @@ export class AiHarnessError extends Error {
   status: number;
   constructor(code: string, status?: number, options?: ErrorOptions);
 }
-export function getAiHarnessStatus(env?: Record<string, string | undefined>): {enabled: boolean; configured: boolean; provider: string; model: string; reason: 'disabled' | 'ready' | 'missing_key'};
+export function getAiHarnessStatus(env?: Record<string, string | undefined>): {
+  enabled: boolean;
+  configured: boolean;
+  provider: string;
+  model: string;
+  costMode?: 'free_zero_baht' | 'paid' | string;
+  reason: 'disabled' | 'ready' | 'missing_key' | string;
+};
 export function pseudonymizeText(value: unknown, sensitiveValues?: SensitiveValue[]): {text: string; mapping: PseudonymMapping[]};
 export function restorePseudonyms(value: unknown, mapping?: PseudonymMapping[]): string;
 export function createAiHarness(options?: {env?: Record<string, string | undefined>; fetchImpl?: typeof fetch}): {

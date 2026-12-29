@@ -48,6 +48,7 @@ export default function Workbench({
   initialTier = null,
   canAI = false,
   aiUnavailableReason = null,
+  aiModeLabel = null,
   canAttach = false,
 }) {
   const defaultTier = normalizeTierParam(initialTier) || 'general';
@@ -297,6 +298,23 @@ export default function Workbench({
       setExported(await api('/jobs/' + job.id + '/export', 'POST', { revision_id: revision.id }));
     });
 
+  const openInDrafter = (revision) =>
+    operate(async () => {
+      const res = await fetch('/api/drafter/from-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          analysisJobId: job.id,
+          sections: revision?.data?.sections || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        throw new Error(data?.error || 'ส่งต่อไปหน้าจัดทำร่าง Word (/drafter) ไม่สำเร็จ');
+      }
+      window.location.assign(data.url);
+    });
+
   const attach = (revision) =>
     operate(async () => {
       if (!window.confirm('แนบร่างฉบับนี้เข้าสำนวนเดิม โดยไม่เปลี่ยนสถานะคดี ต้องการยืนยันไหม?')) return;
@@ -321,8 +339,8 @@ export default function Workbench({
           <p className="muted">
             โหมดที่เลือก: <strong>{activeTierCard.title}</strong> · ผลทั้งหมดเป็นร่างสำหรับตรวจทาน ·{' '}
             {canAI
-              ? 'AI Harness พร้อมใช้งาน (Pseudonymization + Citation Allowlist)'
-              : `โหมดร่างด้วยมือ (${aiUnavailableReason || 'AI ปิดใช้งาน'})`}
+              ? aiModeLabel || 'เอนจินกฎหมายออฟไลน์ (๐ บาท · ไม่เสียค่า API)'
+              : `โหมดร่างด้วยมือ (${aiUnavailableReason || 'ระบบเสนอร่างปิดใช้งาน'})`}
           </p>
         </div>
         <Link href="/dashboard" className="outline-link">
@@ -508,6 +526,7 @@ export default function Workbench({
               onDirty={setDraftDirty}
               canAI={canAI}
               aiUnavailableReason={aiUnavailableReason}
+              aiModeLabel={aiModeLabel}
             />
           </div>
           <div hidden={tab !== 4}>
@@ -534,6 +553,11 @@ export default function Workbench({
                   {selectedRevision ? (
                     <button disabled={busy} onClick={() => exportDraft(selectedRevision)}>
                       สร้างไฟล์ Word
+                    </button>
+                  ) : null}
+                  {selectedRevision ? (
+                    <button className="outline" disabled={busy} onClick={() => openInDrafter(selectedRevision)}>
+                      เปิดต่อในระบบร่าง A4 &amp; Word (/drafter) →
                     </button>
                   ) : null}
                   {selectedRevision && job.case_id && canAttach ? (

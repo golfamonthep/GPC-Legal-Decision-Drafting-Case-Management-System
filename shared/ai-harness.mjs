@@ -44,15 +44,68 @@ function positiveInt(value, fallback, min, max) {
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
 }
 
+const FREE_PROVIDERS = new Set(['gemini_free', 'gemini', 'ollama', 'ollama_free']);
+
 function configFrom(env) {
-  const provider = String(env.AI_PROVIDER || DEFAULTS.provider).trim().toLowerCase();
-  const rawKey = Object.prototype.hasOwnProperty.call(env, 'AI_API_KEY')
-    ? env.AI_API_KEY
-    : (env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || '');
+  const explicitProvider = String(env.AI_PROVIDER || '').trim().toLowerCase();
+  const explicitEnabled = String(env.AI_ENABLED || '').trim().toLowerCase();
+  const hasExplicitKey = Object.prototype.hasOwnProperty.call(env, 'AI_API_KEY');
+  const paidKey = hasExplicitKey
+    ? String(env.AI_API_KEY || '').trim()
+    : String(env.DEEPSEEK_API_KEY || env.OPENAI_API_KEY || '').trim();
+  const geminiKey = String(env.GEMINI_API_KEY || '').trim();
+  const ollamaUrl = String(env.OLLAMA_BASE_URL || '').trim();
+
+  // Explicit free provider OR zero-cost auto-selection when no paid key is configured
+  const wantGeminiFree =
+    explicitProvider === 'gemini_free' ||
+    explicitProvider === 'gemini' ||
+    ((!explicitProvider || explicitProvider === 'auto_free') && !paidKey && Boolean(geminiKey));
+  const wantOllamaFree =
+    !wantGeminiFree &&
+    (explicitProvider === 'ollama' ||
+      explicitProvider === 'ollama_free' ||
+      ((!explicitProvider || explicitProvider === 'auto_free') && !paidKey && Boolean(ollamaUrl)));
+
+  if (wantGeminiFree) {
+    const apiKey = hasExplicitKey ? String(env.AI_API_KEY || '').trim() : geminiKey;
+    return {
+      enabled: explicitEnabled !== 'false',
+      provider: 'gemini_free',
+      costMode: 'free_zero_baht',
+      apiKey,
+      baseUrl: String(env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai')
+        .trim()
+        .replace(/\/+$/, ''),
+      model: String(env.AI_MODEL || env.GEMINI_FREE_MODEL || 'gemini-2.5-flash').trim(),
+      timeoutMs: positiveInt(env.AI_TIMEOUT_MS, DEFAULTS.timeoutMs, 1000, 120000),
+      maxOutputTokens: positiveInt(env.AI_MAX_OUTPUT_TOKENS, DEFAULTS.maxOutputTokens, 1, 20000),
+      maxBudgetUsd: 0,
+    };
+  }
+
+  if (wantOllamaFree) {
+    return {
+      enabled: explicitEnabled !== 'false',
+      provider: 'ollama',
+      costMode: 'free_zero_baht',
+      apiKey: 'ollama',
+      baseUrl: String(env.AI_BASE_URL || ollamaUrl || 'http://127.0.0.1:11434/v1')
+        .trim()
+        .replace(/\/+$/, ''),
+      model: String(env.AI_MODEL || env.OLLAMA_MODEL || 'qwen2.5:7b').trim(),
+      timeoutMs: positiveInt(env.AI_TIMEOUT_MS, DEFAULTS.timeoutMs, 1000, 120000),
+      maxOutputTokens: positiveInt(env.AI_MAX_OUTPUT_TOKENS, DEFAULTS.maxOutputTokens, 1, 20000),
+      maxBudgetUsd: 0,
+    };
+  }
+
+  const provider = explicitProvider || DEFAULTS.provider;
   return {
-    enabled: String(env.AI_ENABLED || '').toLowerCase() === 'true',
+    enabled: explicitEnabled === 'true',
     provider,
-    apiKey: String(rawKey || '').trim(),
+    costMode: FREE_PROVIDERS.has(provider) ? 'free_zero_baht' : 'paid',
+    apiKey: paidKey,
     baseUrl: String(env.AI_BASE_URL || (provider === 'openai' ? 'https://api.openai.com/v1' : DEFAULTS.baseUrl)).trim().replace(/\/+$/, ''),
     model: String(env.AI_MODEL || (provider === 'openai' ? 'gpt-4o-mini' : DEFAULTS.model)).trim(),
     timeoutMs: positiveInt(env.AI_TIMEOUT_MS, DEFAULTS.timeoutMs, 1000, 120000),
@@ -108,6 +161,7 @@ export function getAiHarnessStatus(env = process.env) {
     enabled: config.enabled,
     configured,
     provider: config.provider,
+    costMode: config.costMode,
     model: config.model,
     maxBudgetUsd: config.maxBudgetUsd || null,
     currentSpendUsd: currentSpend,
@@ -344,7 +398,9 @@ export function createAiHarness({env = process.env, fetchImpl = globalThis.fetch
             response_format: {type: 'json_object'},
             max_tokens: config.maxOutputTokens,
             stream: false,
-            ...(request.userId ? {user: `u_${createHash('sha256').update(String(request.userId)).digest('hex').slice(0, 32)}`} : {})
+            ...(request.userId && config.provider !== 'gemini_free'
+              ? {user: `u_${createHash('sha256').update(String(request.userId)).digest('hex').slice(0, 32)}`}
+              : {})
           };
 
       try {

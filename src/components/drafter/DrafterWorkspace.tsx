@@ -159,11 +159,13 @@ export interface DrafterPrefill {
 
 interface DrafterWorkspaceProps {
   initialPrefill?: DrafterPrefill | null;
+  initialOpenCaseId?: string | null;
   initialView?: "dashboard" | "registry" | "guide";
 }
 
 export default function DrafterWorkspace({
   initialPrefill = null,
+  initialOpenCaseId = null,
   initialView = "dashboard",
 }: DrafterWorkspaceProps = {}) {
   // Authenticated Legal Officer Session State
@@ -222,6 +224,7 @@ export default function DrafterWorkspace({
   const [activeTab, setActiveTab] = useState<"intake" | "review" | "draft">("intake");
   const [cfMasterCaseId, setCfMasterCaseId] = useState<string>("");
   const prefillAppliedRef = useRef(false);
+  const openCaseAppliedRef = useRef(false);
 
   // Upload Panel State
   const [selectedSlot, setSelectedSlot] = useState<IntakeSlotType | null>(null);
@@ -525,6 +528,19 @@ export default function DrafterWorkspace({
     setCfMeetingDate("");
     setModalOpen(true);
   }, [initialPrefill, casesLoaded, cases, loadCaseBundle, notify]);
+
+  // Auto-open a transferred case when launched via /drafter?openCase=<id> (e.g. from /analysis)
+  useEffect(() => {
+    if (!initialOpenCaseId || !casesLoaded || openCaseAppliedRef.current) return;
+    openCaseAppliedRef.current = true;
+    setActiveCaseId(initialOpenCaseId);
+    setActiveTab("draft");
+    setSelectedSlot(null);
+    setActiveDocId(null);
+    setPagePreviews({});
+    void loadCaseBundle(initialOpenCaseId);
+    notify("เปิดสำนวนที่ส่งต่อจากส่วนวิเคราะห์ในหน้าฉบับร่างและ Word แล้ว", "info");
+  }, [initialOpenCaseId, casesLoaded, loadCaseBundle, notify]);
 
   // Automatic silent background sync whenever internet is connected (Local Officer Mode)
   useEffect(() => {

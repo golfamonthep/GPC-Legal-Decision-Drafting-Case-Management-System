@@ -11,6 +11,6 @@ export default async function Page({searchParams}:{searchParams:Promise<{job?:st
  const status=analysisAiStatus();
  const permitted=hasPermission(user.role,'USE_AI_DRAFT');
  const canAI=permitted&&status.enabled&&status.configured;
- const aiUnavailableReason=!permitted?'บัญชีนี้ไม่มีสิทธิ์ใช้ AI':status.reason==='disabled'?'ผู้ดูแลยังไม่เปิดบริการ AI':'ระบบ AI ยังไม่ได้ตั้งค่า API key';
- return <Workbench initialJobId={p.job||null} caseId={p.case||null} initialTier={p.tier||null} canAI={canAI} aiUnavailableReason={canAI?null:aiUnavailableReason} canAttach={hasPermission(user.role,'EDIT_DRAFT')}/>;
+ const aiUnavailableReason=!permitted?'บัญชีนี้ไม่มีสิทธิ์ใช้ระบบเสนอร่างอัตโนมัติ':status.reason==='disabled'?'ผู้ดูแลยังไม่เปิดบริการเสนอร่างอัตโนมัติ':'ระบบยังไม่ได้ตั้งค่าคีย์ AI';
+ return <Workbench initialJobId={p.job||null} caseId={p.case||null} initialTier={p.tier||null} canAI={canAI} aiUnavailableReason={canAI?null:aiUnavailableReason} aiModeLabel={status.modeLabel||null} canAttach={hasPermission(user.role,'EDIT_DRAFT')}/>;
 }

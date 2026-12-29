@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {proposeAnalysisSection} from './ai.mjs';
+import {analysisAiStatus, proposeAnalysisSection} from './ai.mjs';
+import {auditAnalysisDraftStyle, buildAutoDraftSections} from './engine.mjs';
 
 const env = {
   AI_ENABLED: 'true',
@@ -88,5 +89,154 @@ test('analysis proposal refuses a stale knowledge bundle', async () => {
   await assert.rejects(
     proposeAnalysisSection({job: baseJob(), documents: [], knowledge: {summary: {fingerprint: 'bundle-new'}}, section: 'การวิเคราะห์', userId: 'u1', env, fetchImpl: async () => response({})}),
     /ฐานอ้างอิงเปลี่ยน/,
+  );
+});
+
+test('0-Baht offline mode works with zero API keys and zero external calls', async () => {
+  const status = analysisAiStatus({});
+  assert.equal(status.enabled, true);
+  assert.equal(status.configured, true);
+  assert.equal(status.provider, 'offline_zero_baht');
+  assert.equal(status.costMode, 'free_zero_baht');
+  assert.equal(status.zeroBahtReady, true);
+
+  let called = false;
+  const proposal = await proposeAnalysisSection({
+    job: baseJob(),
+    documents: [],
+    knowledge: {summary: {fingerprint: 'bundle-current'}},
+    section: 'การวิเคราะห์',
+    userId: 'officer-1',
+    env: {},
+    fetchImpl: async () => {
+      called = true;
+      return response({});
+    },
+  });
+  assert.equal(called, false);
+  assert.equal(proposal.provider, 'offline_zero_baht');
+  assert.equal(proposal.usage.totalTokens, 0);
+  assert.ok(proposal.text.includes('พิจารณาแล้วเห็นว่า'));
+  assert.ok(proposal.citations.includes('law-1'));
+});
+
+test('0-Baht Gemini Free auto-selects, redacts PII, and falls back to offline on HTTP 429', async () => {
+  const freeEnv = {GEMINI_API_KEY: 'free-gemini-key'};
+  const status = analysisAiStatus(freeEnv);
+  assert.equal(status.provider, 'gemini_free');
+  assert.equal(status.costMode, 'free_zero_baht');
+
+  let calledUrl = '';
+  let sentBody = '';
+  const proposal = await proposeAnalysisSection({
+    job: baseJob(),
+    documents: [],
+    knowledge: {summary: {fingerprint: 'bundle-current'}},
+    section: 'การวิเคราะห์',
+    userId: 'officer-1',
+    env: freeEnv,
+    fetchImpl: async (url: unknown, init?: RequestInit) => {
+      calledUrl = String(url);
+      sentBody = String(init?.body || '');
+      return new Response(
+        JSON.stringify({
+          id: 'gem-1',
+          model: 'gemini-2.5-flash',
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  text: 'พิจารณาแล้วเห็นว่า กรณีของ [[PERSON_1]] เลข [[CASE_1]] [law-1]',
+                  citations: ['law-1'],
+                  gaps: [],
+                }),
+              },
+            },
+          ],
+          usage: {prompt_tokens: 15, completion_tokens: 10, total_tokens: 25},
+        }),
+        {status: 200, headers: {'Content-Type': 'application/json'}},
+      );
+    },
+  });
+  assert.match(calledUrl, /generativelanguage\.googleapis\.com\/v1beta\/openai\/chat\/completions$/);
+  assert.equal(sentBody.includes('สมชาย ใจดี'), false);
+  assert.equal(sentBody.includes('123/68'), false);
+  assert.equal(JSON.parse(sentBody).user, undefined);
+  assert.equal(proposal.provider, 'gemini_free');
+  assert.equal(proposal.text, 'พิจารณาแล้วเห็นว่า กรณีของ สมชาย ใจดี เลข 123/68 [law-1]');
+
+  // HTTP 429 rate-limit falls back automatically to 0-Baht offline statutory engine
+  const fallback = await proposeAnalysisSection({
+    job: baseJob(),
+    documents: [],
+    knowledge: {summary: {fingerprint: 'bundle-current'}},
+    section: 'การวิเคราะห์',
+    userId: 'officer-1',
+    env: freeEnv,
+    fetchImpl: async () => new Response('rate limited', {status: 429}),
+  });
+  assert.equal(fallback.provider, 'offline_zero_baht');
+  assert.equal(fallback.usage.totalTokens, 0);
+  assert.ok(fallback.gaps.some((g: string) => g.includes('ออฟไลน์ ๐ บาท')));
+});
+
+test('0-Baht Ollama local auto-selects when OLLAMA_BASE_URL is configured', async () => {
+  const ollamaEnv = {OLLAMA_BASE_URL: 'http://127.0.0.1:11434/v1', OLLAMA_MODEL: 'qwen2.5:7b'};
+  const status = analysisAiStatus(ollamaEnv);
+  assert.equal(status.provider, 'ollama');
+  assert.equal(status.costMode, 'free_zero_baht');
+
+  let calledUrl = '';
+  const proposal = await proposeAnalysisSection({
+    job: baseJob(),
+    documents: [],
+    knowledge: {summary: {fingerprint: 'bundle-current'}},
+    section: 'การวิเคราะห์',
+    userId: 'officer-1',
+    env: ollamaEnv,
+    fetchImpl: async (url: unknown) => {
+      calledUrl = String(url);
+      return new Response(
+        JSON.stringify({
+          id: 'oll-1',
+          model: 'qwen2.5:7b',
+          choices: [{message: {content: JSON.stringify({text: 'พิจารณาแล้วเห็นว่า [law-1]', citations: ['law-1'], gaps: []})}}],
+          usage: {prompt_tokens: 10, completion_tokens: 8, total_tokens: 18},
+        }),
+        {status: 200, headers: {'Content-Type': 'application/json'}},
+      );
+    },
+  });
+  assert.equal(calledUrl, 'http://127.0.0.1:11434/v1/chat/completions');
+  assert.equal(proposal.provider, 'ollama');
+});
+
+test('0-Baht offline engine embeds verbatim Royal Gazette provisions and audits style cleanly', () => {
+  const sections = buildAutoDraftSections(baseJob(), [], {
+    summary: {fingerprint: 'bundle-current'},
+    seniority: [],
+    accounts: [],
+    appointments: [],
+  });
+  assert.ok(sections['กฎหมายและหลักเกณฑ์'].includes('“'), 'must embed verbatim Royal Gazette text in Thai quotes');
+  assert.ok(sections['กฎหมายและหลักเกณฑ์'].includes('พิเคราะห์แล้วเห็นว่า'));
+  assert.ok(sections['การวิเคราะห์'].includes('พิจารณาแล้วเห็นว่า'));
+
+  const findings = auditAnalysisDraftStyle(
+    'ดังนั้นจึงสามารถสรุปได้ว่า “กล่าวคือ ยกมาตรงจากตัวบท” อย่างไรก็ตาม ด่างพร้อย ในแง่ของหลักเกณฑ์',
+  );
+  assert.ok(findings.some((f: {found: string}) => f.found === 'ดังนั้นจึงสามารถสรุปได้ว่า'));
+  assert.ok(findings.some((f: {found: string}) => f.found === 'ด่างพร้อย'));
+  assert.ok(findings.some((f: {found: string}) => f.found === 'ในแง่ของ'));
+  assert.equal(
+    findings.some((f: {found: string}) => f.found === 'กล่าวคือ'),
+    false,
+    'must skip verbatim quotes',
+  );
+  assert.equal(
+    findings.some((f: {found: string}) => f.found === 'อย่างไรก็ตาม'),
+    false,
+    'must not flag neutral standalone อย่างไรก็ตาม',
   );
 });

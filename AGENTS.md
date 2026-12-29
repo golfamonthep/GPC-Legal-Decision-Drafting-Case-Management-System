@@ -41,6 +41,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - ชื่อระบบ/อัตลักษณ์หน้าเว็บปัจจุบัน: **`พล.ต.อ.วิเชียร พจน์โพธิ์ศรี กรรมการ ก.พ.ค.ตร.`**
    - โครงสร้างหลักที่พัฒนาเสร็จแล้ว:
 
+- **อัปเกรดส่วนวิเคราะห์เว็บ (`/analysis`) เป็นโหมดฟรี ๐ บาท ๓ ชั้น + สะพาน ๑ คลิกเข้า `/drafter` (2026-12-29)**:
+  - อัปเกรด `shared/ai-harness.mjs` + `src/lib/analysis/ai.mjs` รองรับ `gemini_free`/`ollama` และสลับลง `offline_zero_baht` อัตโนมัติ (๐ บาท ไม่ต้องใช้ API เสียเงิน); อัปเกรด `engine.mjs` ฝังตัวบทคัดตรงราชกิจจาฯ + `auditAnalysisDraftStyle` + แถบตรวจสำนวนออฟไลน์ ๐ บาทใน `Drafts.jsx`; เพิ่ม `POST /api/drafter/from-analysis` + `?openCase=<id>` ใน `/drafter` เปิดตรงแท็บร่าง/A4/Word (60/60 tests, 11/11 acceptance, `typecheck`/`eslint` 0, `next build` ผ่าน)
+
 - **ยกระดับความถูกต้องทางกฎหมาย/ข้อเท็จจริง + ด่านจริยธรรม AI ๒ ลู่ + โครงสร้างข้อ ๑๘/๕๒ + ลดปุ่มโปรแกรมนิติกร OTA `v2.2.0` (2026-12-29)**:
   - เพิ่ม `shared/gpc-drafting-policy.mjs` (ซิงก์ตรวจ hash เข้า `gpc-drafter-web`), `timeliness.ts` (ข้อ ๘/๑๐/๑๕/๓๓/๔๘(๔)), `statuteRegistry.ts` (ตัวบทคัดตรงราชกิจจาฯ + ข้อ ๑๘/๕๒), `aiGuard.ts` (PII ๒ ชั้น + quote lock + meaning-diff), ลู่ ข `reasoningAssistant.ts` + `/api/drafter/cases/[id]/reasoning-suggestions`, `ReviewQueue.tsx`, ส่งออก Word ๒ โหมด (`working_draft`/`signing_ready`), และลดปุ่มซ้ำซ้อนใน `gpc-drafter-web` `v2.2.0` + ปล่อย OTA (11/11 acceptance, 41/41 tests, `gpc-drafter-web` 19/19, `typecheck` 0, `next build` ผ่าน)
 

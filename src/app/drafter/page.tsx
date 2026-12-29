@@ -14,10 +14,11 @@ export const metadata = {
 export default async function DrafterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fromCase?: string; view?: string }>;
+  searchParams: Promise<{ fromCase?: string; openCase?: string; view?: string }>;
 }) {
   const params = await searchParams;
   const fromCaseId = String(params?.fromCase || "").trim();
+  const openCaseId = String(params?.openCase || "").trim();
   const initialView =
     params?.view === "registry" || params?.view === "guide" ? params.view : "dashboard";
 
@@ -58,5 +59,11 @@ export default async function DrafterPage({
     }
   }
 
-  return <DrafterWorkspace initialPrefill={initialPrefill} initialView={initialView} />;
+  return (
+    <DrafterWorkspace
+      initialPrefill={initialPrefill}
+      initialOpenCaseId={openCaseId || null}
+      initialView={initialView}
+    />
+  );
 }

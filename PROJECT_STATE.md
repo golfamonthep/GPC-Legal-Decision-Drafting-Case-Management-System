@@ -2,6 +2,11 @@
 
 ## สรุปสถานะระบบล่าสุด (2026-12-29)
 
+- **อัปเกรดส่วนวิเคราะห์เว็บ (`/analysis`) เป็นโหมดฟรี ๐ บาท ๓ ชั้นเต็มประสิทธิภาพ + สะพาน ๑ คลิกเข้า `/drafter` (2026-12-29)**:
+  - **ชั้น ๑**: อัปเกรด `shared/ai-harness.mjs` และ `src/lib/analysis/ai.mjs` ให้รองรับ `gemini_free` (`GEMINI_API_KEY`, `gemini-2.5-flash`) และ `ollama` (`OLLAMA_BASE_URL`) ในโหมด `free_zero_baht` พร้อม fallback ลง `offline_zero_baht` อัตโนมัติเมื่อไม่มี API key หรือติด 429 โดยคงด่าน PII และ Citation Allowlist ครบทุกจุด
+  - **ชั้น ๒**: อัปเกรด `src/lib/analysis/engine.mjs` ฝังตัวบทคัดตรงราชกิจจานุเบกษาใน `“...”` (ข้อ ๘ วรรคสอง, ข้อ ๑๐, ข้อ ๓๓, ข้อ ๔๘ (๔) / ข้อ ๓๐, ข้อ ๕๑), ปรับร่าง ๘ หมวดเป็นย่อหน้าสำนวนทางปกครอง, และเพิ่ม `auditAnalysisDraftStyle` + แถบ **"ตรวจสำนวนทางปกครอง (๐ บาท)"** แบบคลิกแก้ทีละจุดใน `Drafts.jsx`
+  - **ชั้น ๓**: สร้าง `POST /api/drafter/from-analysis` + `?openCase=<id>` ใน `src/app/drafter/page.tsx` และ `DrafterWorkspace.tsx` + ปุ่มส่งต่อเข้า `/drafter` ใน `Drafts.jsx` และแท็บส่งออก `Workbench.jsx` (60/60 core tests, 11/11 acceptance x2, `typecheck` 0, `eslint` 0, `next build` ผ่าน)
+
 - **ยกระดับความถูกต้องทางกฎหมาย/ข้อเท็จจริง + ด่านจริยธรรม AI ๒ ลู่ + โครงสร้างข้อ ๑๘/ข้อ ๕๒ + ลดปุ่มโปรแกรมนิติกร OTA `v2.2.0` (2026-12-29)**:
   - สร้างกติกากลางชุดเดียว `shared/gpc-drafting-policy.mjs` (ซิงก์ตรวจ SHA-256 ตรงกันระหว่างเว็บมาสเตอร์กับ `gpc-drafter-web`), เอนจินตรวจระยะเวลาตามตัวบท `src/lib/drafter/timeliness.ts` (ข้อ ๘ วรรคสอง, ข้อ ๑๐, ข้อ ๑๕, ข้อ ๓๓ วันหยุดราชการ, ข้อ ๔๘ (๔)), คลังตัวบทคัดตรงราชกิจจานุเบกษาและตรวจองค์ประกอบข้อ ๑๘/๕๒ `src/lib/drafter/statuteRegistry.ts`, ด่าน PII ๒ ชั้น + quote lock + meaning-diff `src/lib/drafter/aiGuard.ts` (และ `shared/ai-harness.mjs`)
   - แยก AI ๒ ลู่ชัดเจน: **ลู่ ก เกลาสำนวน** (ไม่ส่ง `verdict_direction`/ไม่ส่ง `verdict`/ไม่ส่งทั้งสำนวน) และ **ลู่ ข ผู้ช่วยเสนอเหตุผลอิงหลักฐาน** (`reasoningAssistant.ts` + `POST /api/drafter/cases/[id]/reasoning-suggestions` บังคับบันทึก `committeeDirection` ก่อน ทุกข้อต้องอ้างคำพูดตรงในเอกสาร+ตัวบทจากคลัง+แสดงข้อโต้แย้งอีกฝ่ายคู่กัน ให้กรรมการเลือกใช้ทีละข้อ) พร้อมคิวตรวจคู่ขนานและบันทึกการใช้เทคโนโลยี (`ReviewQueue.tsx`), การรักษาฟิลด์ฝั่งกรรมการใน `/api/sync/push`, และด่านส่งออก Word ๒ โหมด (`working_draft` / `signing_ready` 422)
