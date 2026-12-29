@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T03:50:22.376Z",
+  "updatedAt": "2026-12-29T03:52:23.982Z",
   "summary": {
     "total": 238,
     "complaint": 125,
@@ -7100,7 +7100,7 @@
       "respondentName": "ผบช.ภ.1",
       "subject": "ไม่ได้เลื่อนระดับ รอง ผบก.\nประจำปี 2569",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": "ว่าที่ พ.ต.ท.ชรินทร์ พันธชิต",
+      "legalOfficerName": "พ.ต.ท.ดุสิต ส่งแสง",
       "committeeOwnerName": null,
       "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๑",
       "receivedDate": null,
@@ -7118,7 +7118,7 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-29T03:45:02.114Z",
-      "updatedAt": "2026-12-29T03:45:02.114Z"
+      "updatedAt": "2026-12-29T03:52:23.982Z"
     },
     {
       "id": "case-complaint-248-70",
@@ -7130,7 +7130,7 @@
       "respondentName": "ผบช.สตม. ที่ ๑\nผบก.อก. ที่ ๒",
       "subject": "ไม่ได้เลื่อนระดับ สว.\nประจำปี 25๖๙",
       "legalCategory": "ร้องทุกข์",
-      "legalOfficerName": null,
+      "legalOfficerName": "พ.ต.ท.ดุสิต ส่งแสง",
       "committeeOwnerName": null,
       "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : รอง สว.ฝอ.๖ บก.อก.สตม.",
       "receivedDate": null,
@@ -7148,25 +7148,25 @@
       "isAdminCourt": false,
       "adminCourtSource": null,
       "createdAt": "2026-12-29T03:47:21.174Z",
-      "updatedAt": "2026-12-29T03:50:22.376Z"
+      "updatedAt": "2026-12-29T03:52:23.982Z"
     }
   ],
   "recentChanges": [
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "248/70",
-      "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
-      "changeLabel": "อัปเดตการดำเนินการ",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง สว.ฝอ.๖ บก.อก.สตม.",
-      "updatedAt": "2026-12-29T03:50:22.376Z"
+      "blackNumber": "243/69",
+      "petitionerName": "พ.ต.อ.ธนายุทธ ภูมิงาม",
+      "changeLabel": "นิติกร: พ.ต.ท.ดุสิต ส่งแสง",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๑",
+      "updatedAt": "2026-12-29T03:52:23.982Z"
     },
     {
       "type": "ร้องทุกข์",
-      "blackNumber": "243/69",
-      "petitionerName": "พ.ต.อ.ธนายุทธ ภูมิงาม",
-      "changeLabel": "เพิ่มคดีใหม่",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๑",
-      "updatedAt": "2026-12-29T03:45:02.114Z"
+      "blackNumber": "248/70",
+      "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
+      "changeLabel": "นิติกร: พ.ต.ท.ดุสิต ส่งแสง",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง สว.ฝอ.๖ บก.อก.สตม.",
+      "updatedAt": "2026-12-29T03:52:23.982Z"
     },
     {
       "type": "ร้องทุกข์",
