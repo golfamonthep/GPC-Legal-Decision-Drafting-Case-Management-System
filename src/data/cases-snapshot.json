@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-29T03:45:02.114Z",
+  "updatedAt": "2026-12-29T03:47:21.174Z",
   "summary": {
-    "total": 237,
-    "complaint": 124,
+    "total": 238,
+    "complaint": 125,
     "appeal": 113,
     "completed": 172,
-    "pending": 65,
-    "withProceedingNotes": 216,
+    "pending": 66,
+    "withProceedingNotes": 217,
     "adminCourt": 18
   },
   "cases": [
@@ -7119,9 +7119,47 @@
       "adminCourtSource": null,
       "createdAt": "2026-12-29T03:45:02.114Z",
       "updatedAt": "2026-12-29T03:45:02.114Z"
+    },
+    {
+      "id": "case-complaint-248-70",
+      "type": "ร้องทุกข์",
+      "blackNumber": "248/70",
+      "redNumber": null,
+      "registryRedText": null,
+      "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
+      "respondentName": "ผบช.ภ.2",
+      "subject": "ไม่ได้เลื่อนระดับ รอง ผบก.\nประจำปี 2570",
+      "legalCategory": "ร้องทุกข์",
+      "legalOfficerName": null,
+      "committeeOwnerName": null,
+      "proceedingNote": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๒",
+      "receivedDate": null,
+      "dueDate30": null,
+      "dueDate60": null,
+      "dueDate90": null,
+      "dueDate120": null,
+      "dueDate240": null,
+      "meetingDate": null,
+      "currentStatus": "อยู่ระหว่างดำเนินการ",
+      "decisionResult": null,
+      "oneDriveUrl": null,
+      "remarks": null,
+      "isOrangeRow": false,
+      "isAdminCourt": false,
+      "adminCourtSource": null,
+      "createdAt": "2026-12-29T03:47:21.174Z",
+      "updatedAt": "2026-12-29T03:47:21.174Z"
     }
   ],
   "recentChanges": [
+    {
+      "type": "ร้องทุกข์",
+      "blackNumber": "248/70",
+      "petitionerName": "ร.ต.อ.หญิง จุฑาพรวงศ์วัฒนเดช",
+      "changeLabel": "เพิ่มคดีใหม่",
+      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : ผกก.(สอบสวน) บก.สส.ภ.๒",
+      "updatedAt": "2026-12-29T03:47:21.174Z"
+    },
     {
       "type": "ร้องทุกข์",
       "blackNumber": "243/69",
@@ -7265,14 +7303,6 @@
       "changeLabel": "อัปเดตการดำเนินการ",
       "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : สว.อก.สภ.โพธิ์ทอง จ.อ่างทอง",
       "updatedAt": "2026-12-23T09:43:16.133Z"
-    },
-    {
-      "type": "ร้องทุกข์",
-      "blackNumber": "173/69",
-      "petitionerName": "พ.ต.ท.วีระศักดิ์ เมืองสุวรรณ",
-      "changeLabel": "อัปเดตการดำเนินการ, นิติกร: ร.ต.อ.พีระชัย ลือวงศ์ประยูร",
-      "proceedingSnippet": "ตำแหน่งขณะร้องทุกข์ : รอง ผกก.ป. สภ.ท่าอากาศยานสุวรรณภูมิ",
-      "updatedAt": "2026-12-23T09:32:13.714Z"
     },
     {
       "type": "ร้องทุกข์",
